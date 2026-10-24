@@ -29,9 +29,7 @@ class PatrolLootTask:
         # task_name 非空时走 get_task_view 沿 extends 链合并（变体节点不在固定路径上），
         # 为空则按固定路径取基础任务节点
         self.cfg = (
-            get_task_view(cfg, task_name)
-            if task_name
-            else cfg["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
+            get_task_view(cfg, task_name) if task_name else cfg["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
         )
         self.dm = dm or create_dm_client()
         self._stop_event = stop_event
@@ -84,7 +82,9 @@ class PatrolLootTask:
         self.hover_wait_time = self.chest_cfg.get("hover_wait_time", 1.5)
         self.mouse_avoid_pos = self.cfg.get("mouse_avoid_pos", [200, 200])
         self.feed_only_interval = self.cfg.get("feed_only_interval", 10)
-        self.combat_timeout = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("game", {}).get("combat_timeout", 120)
+        self.combat_timeout = (
+            self.task_cfg.get("war3", {}).get("jiubing2", {}).get("game", {}).get("combat_timeout", 120)
+        )
 
         # 预启动战斗检测线程（与移动等待并行）
         self._combat_check_thread = None
@@ -191,7 +191,10 @@ class PatrolLootTask:
         interval = atomic_task_cfg.get("monitor_interval", 0.2)
         # 监测线程截图出错 → set stop_event 让主线程尽快中断，异常由 monitor.stop() 抛出
         monitor = TextMonitor(
-            self.war3, self.task_cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text"), interval=interval, on_error=self._on_monitor_error
+            self.war3,
+            self.task_cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text"),
+            interval=interval,
+            on_error=self._on_monitor_error,
         )
         monitor.start(hwnd)
         return monitor
@@ -376,7 +379,9 @@ class PatrolLootTask:
                 break
 
         if not self.storage_full:
-            self.war3.send_msg(self.task_cfg.get("war3", {}).get("jiubing2", {}).get("command", {}).get("clear_nearby", ""))
+            self.war3.send_msg(
+                self.task_cfg.get("war3", {}).get("jiubing2", {}).get("command", {}).get("clear_nearby", "")
+            )
             logger.info("已清理地面物品")
 
     def _try_pickup_chest(self, idx, cx, cy, conf, monitor: TextMonitor) -> Optional[bool]:
@@ -629,11 +634,16 @@ def main():
 
     def task_wrapper(stop_event, progress_callback=None, **kwargs):
         task = PatrolLootTask(
-            cfg, stop_event=stop_event, progress_lines_callback=kwargs.get("progress_lines_callback"), task_name=task_name
+            cfg,
+            stop_event=stop_event,
+            progress_lines_callback=kwargs.get("progress_lines_callback"),
+            task_name=task_name,
         )
         task.run()
 
-    run_with_float_window(title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {}))
+    run_with_float_window(
+        title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {})
+    )
 
 
 if __name__ == "__main__":

@@ -150,7 +150,9 @@ class TestLoadItemsAndCommands:
 
     def test_load_items(self, services_config_dir):
         """应从 base.toml 读取物品定义表。"""
-        _write_base(services_config_dir, '[[this.items]]\nid = 1\nname = "铁剑"\n[[this.items]]\nid = 2\nname = "木盾"\n')
+        _write_base(
+            services_config_dir, '[[this.items]]\nid = 1\nname = "铁剑"\n[[this.items]]\nid = 2\nname = "木盾"\n'
+        )
         result = services.load_items()
         assert len(result) == 2
         assert result[0] == {"id": 1, "name": "铁剑"}

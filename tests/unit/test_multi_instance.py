@@ -309,9 +309,7 @@ class TestClaimRoomWindow(unittest.TestCase):
         reg = MagicMock()
         reg.kk_pid_of.return_value = kk_pid_of
         with ExitStack() as stack:
-            stack.enter_context(
-                patch("GameBot.runner.business.kk.multi_instance.ensure_registered", return_value=reg)
-            )
+            stack.enter_context(patch("GameBot.runner.business.kk.multi_instance.ensure_registered", return_value=reg))
             m_pid = stack.enter_context(
                 patch("GameBot.runner.business.kk.multi_instance.self_kk_pid", return_value=kk_pid_of)
             )

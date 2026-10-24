@@ -280,4 +280,3 @@ class TestDoWar3TimeoutError(unittest.TestCase):
 
         self.assertFalse(result)
         task.war3.quit_game.assert_called_once()
-

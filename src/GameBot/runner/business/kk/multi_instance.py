@@ -290,7 +290,6 @@ class MultiInstanceMixin:
             logger.debug(f"KK 房间窗口 token 行未解析出归属名: {text}")
         return saw_marker, ""
 
-
     @contextmanager
     def _pid_identify_lock(self, pid: int, stop_event=None):
         """按 KK 进程 PID 串行化玩家 ID 下拉框操作。"""

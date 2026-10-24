@@ -55,6 +55,7 @@ def watch_frames(cap: WgcCapture, seconds: int, log_path: Path, client, stop_eve
     stall_since = None  # 帧流停止的起始时间戳（帧龄首次超阈值）
     errors = 0
     with log_path.open("w", encoding="utf-8") as f:
+
         def out(msg):
             line = f"{time.strftime('%H:%M:%S')} {msg}"
             print(line, flush=True)
@@ -92,7 +93,9 @@ def main():
     ap.add_argument("--hwnd", type=int)
     ap.add_argument("--out", default="logs/wgc_smoke.png")
     ap.add_argument("--frames", type=int, default=10, help="连续取帧次数（观察帧龄）")
-    ap.add_argument("--watch", type=int, default=0, help="帧流监测秒数：每0.25s采样帧龄+grab_client，写 logs/wgc_watch.log")
+    ap.add_argument(
+        "--watch", type=int, default=0, help="帧流监测秒数：每0.25s采样帧龄+grab_client，写 logs/wgc_watch.log"
+    )
     ap.add_argument("--delay", type=int, default=5, help="浮窗倒计时秒数（期间按 Num- 可直接退出）")
     a = ap.parse_args()
 
@@ -112,7 +115,9 @@ def main():
             print(f"客户区偏移=({ox},{oy}) 客户区={cw}x{ch}")
 
             if a.watch:
-                watch_frames(cap, a.watch, log_path=Path("logs/wgc_watch.log"), client=(0, 0, cw, ch), stop_event=stop_event)
+                watch_frames(
+                    cap, a.watch, log_path=Path("logs/wgc_watch.log"), client=(0, 0, cw, ch), stop_event=stop_event
+                )
                 return
 
             t0 = time.perf_counter()

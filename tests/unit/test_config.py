@@ -516,7 +516,7 @@ class TestNamespaceRoots(TestConfigBase):
 
     def test_unregistered_top_level_entry_warns(self):
         """config 目录下未登记的一级条目应告警（不静默改变合并语义）。"""
-        _write_toml(self.config_dir, "unreg/unreg.toml", 'extends = []\n')
+        _write_toml(self.config_dir, "unreg/unreg.toml", "extends = []\n")
         with self.assertLogs("GameBot.config.system.loader", level="WARNING") as cm:
             self.cfg._ns_roots = None  # 清缓存触发重扫
             self.cfg.namespace_roots

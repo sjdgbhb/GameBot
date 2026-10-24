@@ -208,9 +208,7 @@ class AtomicTaskBase:
                     self.dm.left_click()
                     self._interruptible_wait(swt)
                     return True
-            logger.warning(
-                f"未找到{desc}「{keyword}」，OCR: {[l.get('text') for l in lines]}"
-            )
+            logger.warning(f"未找到{desc}「{keyword}」，OCR: {[l.get('text') for l in lines]}")
             return False
 
         # 1) -rw 打开任务弹窗，点击本任务名行
@@ -240,12 +238,16 @@ class AtomicTaskBase:
         中途检测到完成时，不再按路线依次走，立刻执行最后一个路线点（回 NPC 附近，
         不中断、走完整等待时间）以自动提交；路线正常走完则最后一点已执行，无需再走。
         """
-        complete_text = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
+        complete_text = (
+            self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
+        )
         if self.monitor is not None:
             complete_event = self.monitor.watch(complete_text)
         else:
             # 无持续监测器时回退到起停式后台监测线程
-            interval = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("monitor_interval", 0.2)
+            interval = (
+                self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("monitor_interval", 0.2)
+            )
             complete_event = self.war3.start_text_watcher(
                 self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text"), complete_text, interval=interval
             )

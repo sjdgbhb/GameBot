@@ -263,9 +263,7 @@ class ClaimRegistry:
             if player:
                 for other_pid, info in data["instances"].items():
                     if other_pid != pid_str and info.get("player") == player:
-                        raise ClaimError(
-                            f"玩家 {player} 已被存活脚本实例 pid={other_pid} 注册，拒绝重复启动"
-                        )
+                        raise ClaimError(f"玩家 {player} 已被存活脚本实例 pid={other_pid} 注册，拒绝重复启动")
             data["instances"][pid_str] = {
                 "player": player,
                 "task": task,

@@ -177,6 +177,5 @@ def claim_window(
             break
         _wait(retry_interval)
     raise ClaimError(
-        f"认领 {kind} 窗口超时（{timeout}s）：共 {last_candidates} 个候选，"
-        f"{last_occupied} 个已被占用，归属判定均未命中"
+        f"认领 {kind} 窗口超时（{timeout}s）：共 {last_candidates} 个候选，{last_occupied} 个已被占用，归属判定均未命中"
     )

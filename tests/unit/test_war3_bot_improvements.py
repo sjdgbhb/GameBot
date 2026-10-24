@@ -88,9 +88,9 @@ class TestDmClientScreenshot(unittest.TestCase):
         dm = _make_dm_client()
         dm.get_foreground_window = MagicMock(return_value=123)
         wgc, cap = self._wgc_mock()
-        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), \
-             patch("GameBot.runner.driver.screenshot.WgcCapture", wgc), \
-             patch("GameBot.runner.driver.screenshot.time") as mock_time:
+        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), patch(
+            "GameBot.runner.driver.screenshot.WgcCapture", wgc
+        ), patch("GameBot.runner.driver.screenshot.time") as mock_time:
             mock_time.time.return_value = 1000
             result = dm.save_screenshot((0, 0, 100, 100), label="test")
 
@@ -104,9 +104,9 @@ class TestDmClientScreenshot(unittest.TestCase):
         dm = _make_dm_client()
         dm.get_foreground_window = MagicMock(return_value=123)
         wgc, _ = self._wgc_mock()
-        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), \
-             patch("GameBot.runner.driver.screenshot.WgcCapture", wgc), \
-             patch("GameBot.runner.driver.screenshot.time") as mock_time:
+        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), patch(
+            "GameBot.runner.driver.screenshot.WgcCapture", wgc
+        ), patch("GameBot.runner.driver.screenshot.time") as mock_time:
             mock_time.time.side_effect = [1000, 1000.5]
             result1 = dm.save_screenshot(label="test")
             result2 = dm.save_screenshot(label="test2")
@@ -122,9 +122,9 @@ class TestDmClientScreenshot(unittest.TestCase):
         dm.get_foreground_window = MagicMock(return_value=123)
         wgc, _ = self._wgc_mock()
         wgc.for_hwnd.side_effect = CaptureError("窗口最小化")
-        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), \
-             patch("GameBot.runner.driver.screenshot.WgcCapture", wgc), \
-             patch("GameBot.runner.driver.screenshot.time") as mock_time:
+        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), patch(
+            "GameBot.runner.driver.screenshot.WgcCapture", wgc
+        ), patch("GameBot.runner.driver.screenshot.time") as mock_time:
             mock_time.time.return_value = 1000
             result = dm.save_screenshot((0, 0, 100, 100), label="test")
 
@@ -135,8 +135,9 @@ class TestDmClientScreenshot(unittest.TestCase):
         dm = _make_dm_client()
         dm.get_foreground_window = MagicMock(return_value=123)
         wgc, cap = self._wgc_mock()
-        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), \
-             patch("GameBot.runner.driver.screenshot.WgcCapture", wgc):
+        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), patch(
+            "GameBot.runner.driver.screenshot.WgcCapture", wgc
+        ):
             result = dm.save_active_window_screenshot(label="active")
 
         self.assertIsNotNone(result)
@@ -148,8 +149,9 @@ class TestDmClientScreenshot(unittest.TestCase):
         dm = _make_dm_client()
         dm.get_foreground_window = MagicMock(return_value=0)
         wgc, cap = self._wgc_mock()
-        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), \
-             patch("GameBot.runner.driver.screenshot.WgcCapture", wgc):
+        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), patch(
+            "GameBot.runner.driver.screenshot.WgcCapture", wgc
+        ):
             result = dm.save_active_window_screenshot(label="no_window")
 
         self.assertIsNone(result)
@@ -243,9 +245,9 @@ class TestDmClientNewMethods(unittest.TestCase):
         dm = _make_dm_client()
         dm.get_foreground_window = MagicMock(return_value=123)
         wgc, _ = TestDmClientScreenshot._wgc_mock()
-        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), \
-             patch("GameBot.runner.driver.screenshot.WgcCapture", wgc), \
-             patch("GameBot.runner.driver.screenshot.time") as mock_time:
+        with patch.object(_TestDmClient, "_screenshot_dir", return_value=Path(__file__).parent), patch(
+            "GameBot.runner.driver.screenshot.WgcCapture", wgc
+        ), patch("GameBot.runner.driver.screenshot.time") as mock_time:
             mock_time.time.side_effect = [1000, 1000.5]
             result1 = dm.save_screenshot(label="first")
             result2 = dm.save_screenshot(label="second", force=True)

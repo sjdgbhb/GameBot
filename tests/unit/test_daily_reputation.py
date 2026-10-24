@@ -335,6 +335,7 @@ class TestEffectiveTimes(TestDailyReputationBase):
     def _make_reputation_task(self, sub_cfg):
         """构造一个最小可用的 ReputationTask 实例（不触发 DmClient 初始化）。"""
         from GameBot.runner.tasks.war3.jiubing2.base import ReputationTask
+
         task = ReputationTask.__new__(ReputationTask)
         task.cfg = sub_cfg
         task.atomic_name = "测试"
@@ -411,6 +412,7 @@ class TestDailyReputationRun(TestDailyReputationBase):
 
         # 用 __new__ 跳过 __init__ 中的 BlackstoneReputationTask / ForestReputationTask 创建
         from GameBot.runner.tasks.war3.jiubing2.reputation.daily_reputation import DailyReputationTask
+
         task = DailyReputationTask.__new__(DailyReputationTask)
         task.cfg = daily_cfg
         task.blackstone = MagicMock()
