@@ -86,7 +86,9 @@ class GameCountTask:
         # 未找到房间，清理主界面弹窗后创建
         logger.info("未找到 KK 房间，开始自动创建房间")
         self.kk.dismiss_hall_popups(self.dm)
-        map_name = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("game", {}).get("map_name", "九种兵器2诸神战场")
+        map_name = (
+            self.task_cfg.get("war3", {}).get("jiubing2", {}).get("game", {}).get("map_name", "九种兵器2诸神战场")
+        )
         room_hwnd = self.kk.create_room(self.dm, map_name=map_name)
         if not room_hwnd:
             logger.error(
@@ -218,7 +220,9 @@ def main():
     def task_wrapper(stop_event, progress_callback=None):
         GameCountTask(cfg, task_name=task_name).run(stop_event=stop_event, progress_callback=progress_callback)
 
-    run_with_float_window(title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {}))
+    run_with_float_window(
+        title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {})
+    )
 
 
 if __name__ == "__main__":

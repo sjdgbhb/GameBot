@@ -27,9 +27,7 @@ class _UserEdgeConfigTestBase(unittest.TestCase):
         self.tmp_root = Path(tempfile.mkdtemp(prefix="jiubing2_user_edge_"))
         self.config_dir = self.tmp_root / "a" / "b" / "c" / "config"
         self.config_dir.mkdir(parents=True)
-        _write_toml(
-            self.config_dir, "base.toml", '\nextends = []\n[this.paths]\nresources_path = "resources"\n'
-        )
+        _write_toml(self.config_dir, "base.toml", '\nextends = []\n[this.paths]\nresources_path = "resources"\n')
         _write_toml(
             self.config_dir,
             "war3/war3.toml",

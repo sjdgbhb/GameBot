@@ -24,7 +24,7 @@ from GameBot.runner.ui import run_with_float_window
 MOVE_COORDS = [1039, 405]
 
 # 框选区域 [x1, y1, x2, y2]（客户区坐标，基于 1902x1033）
-BOX_COORDS = [971,371,991,389]
+BOX_COORDS = [971, 371, 991, 389]
 
 # 每次操作后停留时间（秒），供观察
 HOLD_TIME = 5

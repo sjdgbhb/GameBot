@@ -61,9 +61,7 @@ def _make_kk():
     kk.dm = MagicMock()
 
     def _ocr_kk_lines(self, hwnd, ocr_cfg, merge_lines=True):
-        raw = _base.get_inference_client().ocr_lines_from_array(
-            MagicMock(), merge_lines=merge_lines
-        )
+        raw = _base.get_inference_client().ocr_lines_from_array(MagicMock(), merge_lines=merge_lines)
         # 模拟 Base.ocr_lines 行为：OCR 坐标相对于截图区域，不额外偏移
         import copy
 
@@ -144,9 +142,7 @@ class TestDismissHallPopups(unittest.TestCase):
 
         kk.dismiss_hall_popups(kk.dm)
 
-        kk.dm.close_window_by_x.assert_called_once_with(
-            popup_hwnd, 15, 15, bind_cfg={"bind_mode": "foreground"}
-        )
+        kk.dm.close_window_by_x.assert_called_once_with(popup_hwnd, 15, 15, bind_cfg={"bind_mode": "foreground"})
 
     # U-09: 不关闭创建房间弹窗（OCR 关键词保护）
     @patch("GameBot.runner.business.base.get_inference_client")
@@ -278,12 +274,8 @@ class TestClaimHallWindow(unittest.TestCase):
         reg = MagicMock()
         reg.kk_pid_of.return_value = kk_pid_of
         with ExitStack() as stack:
-            stack.enter_context(
-                patch("GameBot.runner.business.kk.hall_manager.ensure_registered", return_value=reg)
-            )
-            stack.enter_context(
-                patch("GameBot.runner.business.kk.hall_manager.self_kk_pid", return_value=kk_pid_of)
-            )
+            stack.enter_context(patch("GameBot.runner.business.kk.hall_manager.ensure_registered", return_value=reg))
+            stack.enter_context(patch("GameBot.runner.business.kk.hall_manager.self_kk_pid", return_value=kk_pid_of))
             m_wpid = stack.enter_context(patch("GameBot.runner.business.kk.hall_manager.window_pid"))
             m_claim = stack.enter_context(patch("GameBot.runner.business.kk.hall_manager.claim_window"))
             if claim_side_effect is not None:
@@ -396,9 +388,7 @@ class TestClaimHallWindow(unittest.TestCase):
             {"hwnd": 500, "title": "KKTitle", "class": "KKClass", "rect": (0, 0, 1332, 945)},
             {"hwnd": 600, "title": "KKTitle", "class": "KKClass", "rect": (0, 0, 1332, 945)},
         ]
-        kk.dm.get_client_rect.side_effect = lambda h: (
-            (0, 0, 100, 100) if h == 100 else (0, 0, 1332, 945)
-        )
+        kk.dm.get_client_rect.side_effect = lambda h: (0, 0, 100, 100) if h == 100 else (0, 0, 1332, 945)
         kk.dm.is_window_minimized.return_value = False
         kk._is_room_window = MagicMock(side_effect=lambda dm, h: h == 600)
         with self._patched() as (reg, m_wpid, m_claim):

@@ -64,6 +64,7 @@ def _probe_dm_shot() -> str:
     path = os.path.join(tempfile.gettempdir(), f"probe_watch_{os.getpid()}_{uuid.uuid4().hex}.bmp")
     return path
 
+
 # 默认点击测试点：城门骚扰首个路线点「小道入口附近」（小地图 + 主屏目标坐标）
 DEFAULT_CLICK = "173,828,1158,314"
 
@@ -243,9 +244,7 @@ def probe(
             mini_coords, target_coords = click
             watch_evt = None
             if watch_area:
-                watch_evt, _ = _start_capture_pressure(
-                    war3, watch_area, watch_interval, capture_dm, dm, stop_event
-                )
+                watch_evt, _ = _start_capture_pressure(war3, watch_area, watch_interval, capture_dm, dm, stop_event)
             try:
                 # 检查②：系统→游戏方向隔离（绑定态下、脚本无操作时晃动物理鼠标）
                 input("  [绑定中] 请晃动你的物理鼠标后回车——游戏光标是否跟随了物理鼠标？ ")

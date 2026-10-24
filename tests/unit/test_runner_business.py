@@ -159,9 +159,7 @@ class TestResourceManager(unittest.TestCase):
 
         mgr = ResourceManager()
         with patch("GameBot.runner.resource_manager.config") as mock_config:
-            mock_config.load_task.return_value = {
-                "base": {"paths": {"resources_path": str(tmp_path)}}
-            }
+            mock_config.load_task.return_value = {"base": {"paths": {"resources_path": str(tmp_path)}}}
             mock_config.resolve_path.side_effect = lambda v: Path(v)
             mgr._ensure_initialized()
         return mgr

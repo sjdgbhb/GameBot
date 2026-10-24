@@ -97,7 +97,9 @@ class WindDragonTask:
             if not base and s.get("id") is not None:
                 base = by_id.get(s["id"], {})  # 兼容旧数值 id 引用
             if not base and not (s.get("key") and s.get("image") and s.get("grid")):
-                logger.warning(f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过')
+                logger.warning(
+                    f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过'
+                )
                 continue
             merged = {**base, **s}
             merged["key"] = str(merged.get("key", "")).lower()
@@ -343,7 +345,9 @@ def main():
             progress_lines_callback=kwargs.get("progress_lines_callback"),
         ).run()
 
-    run_with_float_window("风龙挂机", task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {}))
+    run_with_float_window(
+        "风龙挂机", task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {})
+    )
 
 
 if __name__ == "__main__":

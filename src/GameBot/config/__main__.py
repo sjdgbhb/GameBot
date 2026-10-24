@@ -192,8 +192,11 @@ def _cmd_lint() -> int:
         name0 = entry.name if entry.is_dir() else (entry.stem if entry.suffix == ".toml" else None)
         if name0 and name0 not in NAMESPACE_ROOTS:
             findings.append(
-                ("错误", entry.name, "未登记的一级命名空间条目；"
-                 "其顶层键会提升为共享键。请登记到 base.py 的 NAMESPACE_ROOTS")
+                (
+                    "错误",
+                    entry.name,
+                    "未登记的一级命名空间条目；其顶层键会提升为共享键。请登记到 base.py 的 NAMESPACE_ROOTS",
+                )
             )
 
     for name, path in names.items():
@@ -258,8 +261,11 @@ def _cmd_lint() -> int:
                 )
                 if not hit:
                     findings.append(
-                        ("警告", rel, f"绝对寻址段 [{sec}] 在闭包中无对应节点；"
-                         "若意图是给已有节点打补丁，请检查路径是否笔误")
+                        (
+                            "警告",
+                            rel,
+                            f"绝对寻址段 [{sec}] 在闭包中无对应节点；若意图是给已有节点打补丁，请检查路径是否笔误",
+                        )
                     )
 
     if not findings:
@@ -311,7 +317,7 @@ target_player = ""      # 多开认领目标玩家名
 # y = 500               # 错开浮窗位置
 '''
     else:
-        content = '''extends = ["war3.jiubing2", "kk"]
+        content = """extends = ["war3.jiubing2", "kk"]
 
 [this]
 name = ""               # 任务显示名（浮窗/日志）
@@ -321,7 +327,7 @@ name = ""               # 任务显示名（浮窗/日志）
 # 物品栏（按需）：
 # [hero]
 # inventory = [{{slot = 0, item = "物品名"}}]   # 物品名见 jiubing2.toml 的 items
-'''
+"""
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_text(content, encoding="utf-8")
     print(f"已创建 {filepath}" + (f"（变体，extends {base}）" if base else ""))

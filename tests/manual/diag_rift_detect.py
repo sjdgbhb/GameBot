@@ -69,13 +69,15 @@ def main():
         scores = mixin._match_scores(reg, tpl, _parse_rgb(delta))
         best = float(scores.max())
         idx = np.unravel_index(int(np.argmax(scores)), scores.shape)
-        print(f"delta_color={delta}: 最高匹配分数 {best:.3f} @ 区内({idx[1]},{idx[0]}) → 客户区({region[0]+idx[1]},{region[1]+idx[0]})")
+        print(
+            f"delta_color={delta}: 最高匹配分数 {best:.3f} @ 区内({idx[1]},{idx[0]}) → 客户区({region[0] + idx[1]},{region[1] + idx[0]})"
+        )
         # 周边大范围也试一下（防区域配错）
         if wide_img.shape[0] >= tpl.shape[0]:
             scores_w = mixin._match_scores(wide_img, tpl, _parse_rgb(delta))
             bw = float(scores_w.max())
             iw = np.unravel_index(int(np.argmax(scores_w)), scores_w.shape)
-            print(f"    大范围: 最高 {bw:.3f} @ 客户区({wide[0]+iw[1]},{wide[1]+iw[0]})")
+            print(f"    大范围: 最高 {bw:.3f} @ 客户区({wide[0] + iw[1]},{wide[1] + iw[0]})")
 
     cap.close()
 

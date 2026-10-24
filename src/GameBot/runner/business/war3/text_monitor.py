@@ -157,7 +157,9 @@ class TextMonitorMixin:
 
     # ── 后台 OCR 文字监测 ─────────────────────────────────
 
-    def start_text_watcher(self, ocr_cfg: dict, expected_text: str, interval: float = 1.0, hwnd: int = None) -> WatchEvent:
+    def start_text_watcher(
+        self, ocr_cfg: dict, expected_text: str, interval: float = 1.0, hwnd: int = None
+    ) -> WatchEvent:
         """启动后台线程持续 OCR 监测指定文字，检测到后设置返回的 Event。
 
         子线程走 WGC 取帧 + OCR，不碰大漠。截图出错时线程退出并把异常记在
