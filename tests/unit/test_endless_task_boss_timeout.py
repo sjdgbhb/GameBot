@@ -1,0 +1,282 @@
+"""EndlessTask do_war3 BossDeathTimeoutError 测试 + EndlessSingleTask 测试。
+
+覆盖：
+- U-20: do_war3 捕获 BossDeathTimeoutError 后 quit_game 并返回 False
+- U-19: do_kk 无房间时调用 create_room（已在 test_war3_bot_improvements.py 中覆盖）
+- U-21: endless_single 捕获 BossDeathTimeoutError 后 quit_game
+"""
+
+import sys
+import unittest
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+pytestmark = [pytest.mark.unit]
+
+_DM_MODULES = (
+    "win32com",
+    "win32com.client",
+    "pythoncom",
+    "pywintypes",
+    "winreg",
+    "win32gui",
+    "win32con",
+    "win32api",
+)
+
+
+def _mock_dm_modules():
+    originals = {name: sys.modules.get(name) for name in _DM_MODULES}
+    for name in _DM_MODULES:
+        sys.modules[name] = MagicMock()
+    return originals
+
+
+def _restore_dm_modules(originals):
+    for name, mod in originals.items():
+        if mod is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = mod
+
+
+class TestDoWar3BossTimeout(unittest.TestCase):
+    """EndlessTask.do_war3 BossDeathTimeoutError 处理测试。"""
+
+    def setUp(self):
+        self._orig = _mock_dm_modules()
+
+    def tearDown(self):
+        _restore_dm_modules(self._orig)
+
+    def _make_task(self):
+        from GameBot.runner.tasks.war3.jiubing2.endless.endless import EndlessTask
+
+        task = EndlessTask.__new__(EndlessTask)
+        task.dm = MagicMock()
+        task.war3 = MagicMock()
+        task.runner = MagicMock()
+        task.ui = MagicMock()
+        task.nav = MagicMock()
+        task.kk = MagicMock()
+        task.endless_cfg = {"loop_interval_time": 0}
+        task.war3_cfg = {"window_class": "War3Class", "window_title": "War3Title"}
+        task.target_player = ""
+        task.room_hwnd = 0
+        task.owner_pid = 0
+        task._stop_event = None
+        return task
+
+    # U-20: BossDeathTimeoutError 触发 quit_game 并返回 False
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless.time")
+    def test_do_war3_catches_boss_timeout_quits_game(self, mock_time):
+        """BossDeathTimeoutError 应触发 quit_game 并返回 False。"""
+        from GameBot.runner.business.war3.jiubing2.endless_runner import BossDeathTimeoutError
+
+        task = self._make_task()
+        task.war3.claim_war3_window.return_value = 123
+        # bind_window 上下文管理器
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        # start_endless 抛出 BossDeathTimeoutError
+        task.runner.start_endless.side_effect = BossDeathTimeoutError("超时")
+
+        result = task.do_war3(1)
+
+        self.assertFalse(result)
+        task.war3.quit_game.assert_called_once()
+
+    # 正常完成时也应调用 quit_game
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless.time")
+    def test_do_war3_normal_complete_quits_game(self, mock_time):
+        """正常完成时也应调用 quit_game。"""
+        task = self._make_task()
+        task.war3.claim_war3_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        task.runner.start_endless.return_value = None  # 正常完成
+
+        result = task.do_war3(1)
+
+        self.assertTrue(result)
+        task.war3.quit_game.assert_called_once()
+
+    # WindowLostError 时不调用 quit_game（窗口已消失）
+    def test_do_war3_window_lost_no_quit(self):
+        """WindowLostError 时不调用 quit_game（窗口已消失）。"""
+        from GameBot.utils import WindowLostError
+
+        task = self._make_task()
+        task.kk_cfg = {"create_room_window_class": "CreateClass", "window_title": "KKTitle"}
+        task.war3.claim_war3_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        task.runner.start_endless.side_effect = WindowLostError("窗口消失")
+
+        result = task.do_war3(1)
+
+        self.assertFalse(result)
+        task.war3.quit_game.assert_not_called()
+
+    # 多开：claim_war3_window 按 PPID 认领本账号窗口
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless.time")
+    def test_do_war3_multi_instance_claims_window(self, mock_time):
+        """target_player 配置时走 claim_war3_window 认领本账号窗口（无 identify 回调）。"""
+        task = self._make_task()
+        task.target_player = "Player1"
+        task.war3.claim_war3_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+
+        result = task.do_war3(1)
+
+        self.assertTrue(result)
+        task.war3.release_war3_claim.assert_called_once()
+        task.war3.claim_war3_window.assert_called_once()
+        task.war3.wait_for_game_window.assert_not_called()
+        # 认领不再传 identify 回调：归属判定由 ppid 比对/注册表完成
+        _, kwargs = task.war3.claim_war3_window.call_args
+        self.assertNotIn("identify", kwargs)
+
+    # 多开：认领失败抛 ClaimError 终止任务
+    def test_do_war3_multi_instance_claim_fail_raises(self):
+        """claim_war3_window 抛 ClaimError 时任务终止，不调用 quit_game（未绑定任何窗口）。"""
+        from GameBot.utils import ClaimError
+
+        task = self._make_task()
+        task.target_player = "Player2"
+        task.war3.claim_war3_window.side_effect = ClaimError("认领超时")
+
+        self.assertRaises(ClaimError, task.do_war3, 1)
+        task.war3.quit_game.assert_not_called()
+
+
+class TestEndlessSingleBossTimeout(unittest.TestCase):
+    """EndlessSingleTask BossDeathTimeoutError 处理测试。"""
+
+    def setUp(self):
+        self._orig = _mock_dm_modules()
+
+    def tearDown(self):
+        _restore_dm_modules(self._orig)
+
+    # U-21: 单局任务超时停止但不退出 War3
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless_single.time")
+    def test_run_catches_boss_timeout_no_quit(self, mock_time):
+        """单局任务捕获 BossDeathTimeoutError 后应停止任务，但不退出 War3。"""
+        from GameBot.runner.business.war3.jiubing2.endless_runner import BossDeathTimeoutError
+        from GameBot.runner.tasks.war3.jiubing2.endless.endless_single import EndlessSingleTask
+
+        task = EndlessSingleTask.__new__(EndlessSingleTask)
+        task.dm = MagicMock()
+        task.war3 = MagicMock()
+        task.runner = MagicMock()
+        task.ui = MagicMock()
+        task.endless_cfg = {}
+        task.war3_cfg = {"window_class": "War3Class", "window_title": "War3Title"}
+        task._stop_event = None
+        task._progress_callback = MagicMock()
+
+        task.dm.get_active_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        task.runner.clear_endless_monster_loop.side_effect = BossDeathTimeoutError("超时")
+
+        # 不应重新抛出异常
+        task.run()
+
+        task.war3.quit_game.assert_not_called()
+
+    # 单局无尽正常完成时不退出 War3
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless_single.time")
+    def test_run_normal_complete_no_quit(self, mock_time):
+        """单局无尽正常完成时不应调用 quit_game。"""
+        from GameBot.runner.tasks.war3.jiubing2.endless.endless_single import EndlessSingleTask
+
+        task = EndlessSingleTask.__new__(EndlessSingleTask)
+        task.dm = MagicMock()
+        task.war3 = MagicMock()
+        task.runner = MagicMock()
+        task.ui = MagicMock()
+        task.endless_cfg = {}
+        task.war3_cfg = {"window_class": "War3Class", "window_title": "War3Title"}
+        task._stop_event = None
+        task._progress_callback = MagicMock()
+
+        task.dm.get_active_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        task.runner.clear_endless_monster_loop.return_value = None
+
+        task.run()
+
+        task.war3.quit_game.assert_not_called()
+
+    # StopTaskError 时不调用 quit_game
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless_single.time")
+    def test_run_stop_task_error_no_quit(self, mock_time):
+        """StopTaskError 时不应调用 quit_game，正常结束任务。"""
+        from GameBot.runner.tasks.war3.jiubing2.endless.endless_single import EndlessSingleTask
+        from GameBot.utils import StopTaskError
+
+        task = EndlessSingleTask.__new__(EndlessSingleTask)
+        task.dm = MagicMock()
+        task.war3 = MagicMock()
+        task.runner = MagicMock()
+        task.ui = MagicMock()
+        task.endless_cfg = {}
+        task.war3_cfg = {"window_class": "War3Class", "window_title": "War3Title"}
+        task._stop_event = None
+        task._progress_callback = MagicMock()
+
+        task.dm.get_active_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        task.runner.clear_endless_monster_loop.side_effect = StopTaskError("停止")
+
+        task.run()
+
+        task.war3.quit_game.assert_not_called()
+
+
+class TestDoWar3TimeoutError(unittest.TestCase):
+    """EndlessTask.do_war3 TimeoutError 处理测试。"""
+
+    def setUp(self):
+        self._orig = _mock_dm_modules()
+
+    def tearDown(self):
+        _restore_dm_modules(self._orig)
+
+    def _make_task(self):
+        from GameBot.runner.tasks.war3.jiubing2.endless.endless import EndlessTask
+
+        task = EndlessTask.__new__(EndlessTask)
+        task.dm = MagicMock()
+        task.war3 = MagicMock()
+        task.runner = MagicMock()
+        task.ui = MagicMock()
+        task.nav = MagicMock()
+        task.kk = MagicMock()
+        task.endless_cfg = {"loop_interval_time": 0}
+        task.war3_cfg = {"window_class": "War3Class", "window_title": "War3Title"}
+        task.target_player = ""
+        task.room_hwnd = 0
+        task.owner_pid = 0
+        task._stop_event = None
+        return task
+
+    @patch("GameBot.runner.tasks.war3.jiubing2.endless.endless.time")
+    def test_do_war3_timeout_error_quits_game(self, mock_time):
+        """TimeoutError 应触发 quit_game 并返回 False。"""
+        task = self._make_task()
+        task.war3.claim_war3_window.return_value = 123
+        ctx = MagicMock()
+        task.dm.bind_window.return_value = ctx
+        task.runner.start_endless.side_effect = TimeoutError("加载超时")
+
+        result = task.do_war3(1)
+
+        self.assertFalse(result)
+        task.war3.quit_game.assert_called_once()

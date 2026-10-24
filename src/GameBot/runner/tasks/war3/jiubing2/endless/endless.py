@@ -1,12 +1,24 @@
 """
 多局无尽刷分 — 完整流程：KK → War3 → 准备 → 进皇宫 → 进无尽 → 循环 → 退出
+
+多开用法（本机两个玩家各跑各的多局无尽，互不干扰）：
+    uv run python -m GameBot.runner.tasks.war3.jiubing2.endless.endless endless_善木木
+变体配置 tasks/endless/endless_<玩家名>.toml 需写 target_player、
+[war3]/[kk] bind_mode="background"（多开必须后台绑定）等差异字段：
+- KK 侧：认领本账号房间窗口——注册表命中 kk_pid 直接按 PID 判定，未知时
+  房间聊天 token 自举；认领后 kk_pid 入注册表，弹窗/掉线处理全按 PID 过滤
+- War3 侧：按 `ppid(war3_pid) == kk_pid` 直接父进程比对认领（纯只读，
+  读图期窗口零操作），无需加载页 OCR/聊天 token
+- 任一认领失败抛 ClaimError 终止任务，避免误操作另一账号窗口
+启动要求：账号停留在 KK 房间内（创建好密码房即可运行）
 """
 
+import sys
 import time
 
-from GameBot.config import config
-from GameBot.inference import get_ocr_client
-from GameBot.runner import DmClient
+from GameBot.config import config, get_task_view, resolve_bind_cfg
+from GameBot.inference import get_inference_client
+from GameBot.runner import create_dm_client
 from GameBot.runner.business.kk import KKBusiness
 from GameBot.runner.business.war3 import War3Business
 from GameBot.runner.business.war3.jiubing2 import (
@@ -15,22 +27,20 @@ from GameBot.runner.business.war3.jiubing2 import (
     GameUI,
     SceneNavigator,
 )
+from GameBot.runner.business.war3.jiubing2.endless_runner import BossDeathTimeoutError
 from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import StopTaskError, WindowLostError, logger, setup_log_file
-from GameBot.utils.exception_handler import setup_global_exception_hook
+from GameBot.utils.exception_handler import CaptureError, setup_global_exception_hook
 
 
 class EndlessTask:
     """无尽刷怪任务"""
 
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, task_name: str = "war3.jiubing2.tasks.endless.endless"):
         self.task_cfg = cfg
-        self.dm = DmClient()
-        # 自动无尽继承局内无尽配置，再用 [tasks.endless.endless] 中独有的字段覆盖
-        endless_cfg = {
-            **cfg["war3"]["jiubing2"]["tasks"]["endless"]["endless_single"],
-            **cfg["war3"]["jiubing2"]["tasks"]["endless"]["endless"],
-        }
+        self.dm = create_dm_client()
+        # 任务视图：沿 extends 链深合并（endless_single → endless → 变体）
+        endless_cfg = get_task_view(cfg, task_name)
 
         war3_cfg = self.task_cfg.get("war3", {})
         hero_cfg = self.task_cfg.get("hero", {})
@@ -53,13 +63,54 @@ class EndlessTask:
         self.war3_cfg = war3_cfg
         self.kk_cfg = kk_cfg
 
+        # 多开认领：target_player 在变体 [this] 里配置，注入 war3/kk 供认领链路读取
+        self.target_player = endless_cfg.get("target_player", "")
+        self.war3.target_player = self.target_player
+        self.war3.task_name = task_name
+        self.kk.target_player = self.target_player
+        self.kk.task_name = task_name
+        # 本账号 KK 房间窗口与进程 PID（认领后缓存；PID 过滤由 kk 业务层注册表兜底）
+        self.room_hwnd = 0
+        self.owner_pid = 0
+
         self.game_start_time = 0
         self.boss_death_time = 0
         self.pet_feed_time = 0
 
-    def do_kk(self) -> None:
-        # start_game 内部会先清理弹窗，再自行绑定 KK 房间窗口
-        self.kk.start_game(self.dm)
+    def _claim_kk_room(self) -> None:
+        """认领本账号 KK 房间窗口（kk.claim_own_room，认领失败抛 ClaimError 终止）。"""
+        self.room_hwnd, self.owner_pid = self.kk.claim_own_room(
+            self.dm, self.target_player, stop_event=self._stop_event
+        )
+
+    def do_kk(self) -> bool:
+        """KK 阶段：找到/创建本账号房间并开始游戏。
+
+        :return: True=已点击开始游戏, False=跳过本局
+        """
+        if self.target_player:
+            # 多开：认领本账号房间（失败抛 ClaimError 终止），弹窗按本账号 PID 过滤
+            self._claim_kk_room()
+            self.kk.dismiss_room_popups(self.dm)
+            return self.kk.start_game(self.dm, room_hwnd=self.room_hwnd, stop_event=self._stop_event)
+        # 先尝试找到已有房间
+        room_hwnd = self.kk.dismiss_room_popups(self.dm)
+        if room_hwnd:
+            # 找到房间，直接开始游戏（传入 room_hwnd 避免重复检测）
+            return self.kk.start_game(self.dm, room_hwnd=room_hwnd, stop_event=self._stop_event)
+        # 未找到房间，清理主界面弹窗后创建
+        logger.info("未找到 KK 房间，开始自动创建房间")
+        self.kk.dismiss_hall_popups(self.dm)
+        map_name = (
+            self.task_cfg.get("war3", {}).get("jiubing2", {}).get("game", {}).get("map_name", "九种兵器2诸神战场")
+        )
+        room_hwnd = self.kk.create_room(self.dm, map_name=map_name)
+        if not room_hwnd:
+            logger.error(
+                "创建房间失败，跳过本局。建议检查：1) KK 主界面是否正常显示 2) 搜索结果是否包含目标地图 3) 创建房间弹窗是否出现 4) 网络是否正常"
+            )
+            return False
+        return self.kk.start_game(self.dm, room_hwnd=room_hwnd, stop_event=self._stop_event)
 
     def _interruptible_wait(self, seconds: float):
         """可被停止信号中断的等待，检测到停止时抛出 StopTaskError。"""
@@ -75,41 +126,71 @@ class EndlessTask:
         :return: True=本局正常完成, False=本局异常已跳过
         """
         logger.debug("已进入war3，等待地图加载")
-        hwnd = self.war3.wait_for_game_window(self._stop_event, timeout=60)
-        if not hwnd:
-            logger.error("未找到 War3 窗口，跳过本局")
+        # war3 认领按 ppid(war3_pid) == kk_pid 直接父进程比对（纯只读，
+        # 读图期窗口零操作，任意游戏阶段可认领）；认领失败抛 ClaimError 终止。
+        # 上局窗口随 quit_game 销毁，先释放旧认领。
+        self.war3.release_war3_claim()
+        self._difficulty_selected_time = 0.0  # 每局重置，选完难度时打点
+        claim_timeout = float(self.war3_cfg.get("wait_for_game_window", {}).get("timeout", 60)) + float(
+            self.war3_cfg.get("in_game_detect", {}).get("timeout", 120)
+        )
+        hwnd = self.war3.claim_war3_window(
+            self.target_player,
+            stop_event=self._stop_event,
+            claim_timeout=claim_timeout,
+        )
+        # 等进游戏：无绑定 WGC 轮询，读图期不触碰窗口
+        try:
+            self.runner.wait_enter_game(self, self._stop_event, hwnd=hwnd)
+        except TimeoutError as e:
+            logger.error(f"卡在加载界面，关闭 War3：{e}")
+            # 窗口已认领为本账号（持互斥锁），可安全绑定发退出键
+            with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
+                self.war3.quit_game()
+            return False
+        except (WindowLostError, CaptureError):
+            logger.error("掉线，War3 窗口消失")
             self._handle_kk_disconnect()
             return False
         self.war3.set_client_size(hwnd)
         try:
-            with self.dm.bind_window(hwnd):
-                self.runner.wait_enter_game(self, self._stop_event)
-                self.runner.do_preparation_phase(self.endless_cfg, self._stop_event)
-                self.ui.switch_attribute_panel(is_fold=True)
-                self.nav.enter_palace(self._stop_event)
-                self.nav.enter_endless(self, self.endless_cfg, self._stop_event)
-                self.runner.start_endless(self, game_idx, self.endless_cfg)
+            with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
+                try:
+                    # 进游戏后按本账号配置选难度（界面不在场则跳过）
+                    if self.ui.wait_and_select_difficulty(hwnd, self.endless_cfg, self._stop_event):
+                        self._difficulty_selected_time = time.time()
+                    # init 等待扣除难度选定后已流逝的时间
+                    self.runner.do_preparation_phase(
+                        self.endless_cfg,
+                        self._stop_event,
+                        skip_select_difficulty=True,
+                        difficulty_selected_time=self._difficulty_selected_time,
+                    )
+                    self.ui.switch_attribute_panel(is_fold=True, stop_event=self._stop_event)
+                    self.nav.enter_palace(self._stop_event)
+                    self.nav.enter_endless(self, self.endless_cfg, self._stop_event)
+                    self.runner.start_endless(self, game_idx, self.endless_cfg)
+                except TimeoutError as e:
+                    logger.error(f"卡在加载界面，关闭 War3：{e}")
+                    self.war3.quit_game()
+                    return False
+                except BossDeathTimeoutError:
+                    logger.warning("BOSS 死亡超时，退出本局 War3")
+                    self.war3.quit_game()
+                    return False
+                # 正常退出
                 self.war3.quit_game()
-        except WindowLostError:
+        except (WindowLostError, CaptureError):
             logger.error("掉线，War3 窗口消失")
             self._handle_kk_disconnect()
-            return False
-        except TimeoutError as e:
-            logger.error(f"卡在加载界面，关闭 War3：{e}")
-            self.war3.quit_game()
             return False
 
         self._interruptible_wait(self.endless_cfg.get("loop_interval_time", 5))
         return True
 
     def _handle_kk_disconnect(self) -> None:
-        """检测并处理 KK 掉线重连弹窗。"""
-        hwnd = self.dm.find_window(
-            self.kk_cfg.get("create_room_window_class", ""),
-            self.kk_cfg.get("window_title", ""),
-        )
-        if hwnd:
-            self.kk.handle_disconnect_dialog(self.dm)
+        """检测并处理 KK 掉线重连弹窗（多开时按本账号 PID 过滤）。"""
+        self.kk.handle_disconnect_dialog(self.dm)
 
     def run(self, stop_event=None, progress_callback=None):
         self._stop_event = stop_event
@@ -121,8 +202,8 @@ class EndlessTask:
         try:
             for game_idx in range(1, games + 1):
                 self._progress_callback(f"第 {game_idx}/{games} 局 - 准备中")
-                self.do_kk()
-                self.do_war3(game_idx)
+                if self.do_kk():
+                    self.do_war3(game_idx)
         except StopTaskError:
             logger.info("收到停止信号，停止无尽刷怪")
         logger.info("无尽刷怪任务结束")
@@ -130,17 +211,32 @@ class EndlessTask:
 
 def main():
     setup_global_exception_hook()
-    setup_log_file("多局无尽")
-    logger.info("############################# 无尽刷怪任务 #############################")
-    cfg = config.load_task("war3.jiubing2.tasks.endless.endless")
+    # 命令行参数可指定变体配置名（如 endless_善木木 认领指定玩家窗口）
+    # 用法：python -m GameBot.runner.tasks.war3.jiubing2.endless.endless endless_善木木
+    task_name = "war3.jiubing2.tasks.endless.endless"
+    if len(sys.argv) > 1:
+        leaf_arg = sys.argv[1]
+        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.endless.{leaf_arg}"
+    cfg = config.load_task(task_name)
 
-    # 预加载推理子进程（OCR + 宝箱检测 + 战斗检测），避免首次使用时才启动
-    get_ocr_client()
+    # 显示名动态计算：变体配置带 target_player 时拼上玩家名
+    target_player = get_task_view(cfg, task_name).get("target_player", "")
+    title = f"多局无尽-{target_player}" if target_player else "多局无尽"
+
+    setup_log_file(title)
+    logger.info(f"############################# {title} #############################")
+    if task_name != "war3.jiubing2.tasks.endless.endless":
+        logger.info(f"使用指定配置: {task_name}")
+
+    # 预加载 OCR（无尽任务不需要宝箱和战斗模型）
+    get_inference_client(load_chest=False, load_combat=False)
 
     def task_wrapper(stop_event, progress_callback=None):
-        EndlessTask(cfg).run(stop_event=stop_event, progress_callback=progress_callback)
+        EndlessTask(cfg, task_name=task_name).run(stop_event=stop_event, progress_callback=progress_callback)
 
-    run_with_float_window("无尽刷怪", task_wrapper, countdown_seconds=5, float_cfg=cfg.get("float_window", {}))
+    run_with_float_window(
+        title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {})
+    )
 
 
 if __name__ == "__main__":

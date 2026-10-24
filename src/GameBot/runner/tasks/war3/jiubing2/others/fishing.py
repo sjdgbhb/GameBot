@@ -2,29 +2,45 @@
 钓鱼任务
 """
 
+import sys
 import time
+from typing import TYPE_CHECKING, Optional
 
-from GameBot.config import config as config
-from GameBot.runner import DmClient
+from GameBot.config import config, get_task_view, resolve_bind_cfg
 from GameBot.runner.business.war3 import War3Business
 from GameBot.runner.business.war3.jiubing2 import NearbyCleaner, get_inventory_hotkey
+from GameBot.runner.driver import create_dm_client
 from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import StopTaskError, logger, setup_global_exception_hook, setup_log_file
+
+if TYPE_CHECKING:
+    from GameBot.runner.driver.base import DmClientBase
 
 
 class FishingTask:
     __doc__ = "钓鱼业务"
 
-    def __init__(self, cfg: dict, stop_event=None, progress_callback=None):
+    def __init__(
+        self,
+        cfg: dict,
+        task_name: str = "war3.jiubing2.tasks.others.fishing",
+        stop_event=None,
+        progress_callback=None,
+        dm: Optional["DmClientBase"] = None,
+    ):
         self.task_cfg = cfg
-        self.dm = DmClient()
+        self.dm: "DmClientBase" = dm or create_dm_client()
         self._stop_event = stop_event
         self._progress_callback = progress_callback or (lambda text: None)
         self.war3_cfg = cfg.get("war3", {})
         self.war3 = War3Business(self.dm, self.war3_cfg)
-        self.fishing_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("tasks", {}).get("others", {}).get("fishing", {})
+        # 任务视图：沿 extends 链深合并（fishing → 变体），变体不写的参数自动从基任务继承
+        # target_player 在变体 [this] 里配置，注入 war3 做多开窗口认领
+        self.fishing_cfg = get_task_view(cfg, task_name)
+        self.war3.target_player = self.fishing_cfg.get("target_player", "")
+        self.war3.task_name = task_name
         self.check_cfg = self.fishing_cfg.get("check", {})
-        self.prompt_cfg = cfg.get("prompt_text", {})
+        self.prompt_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text", {})
         self.hero_cfg = cfg.get("hero", {})
         self.fishing_hotkey = get_inventory_hotkey(self.hero_cfg, 7)
         self._last_success_text = ""
@@ -36,7 +52,7 @@ class FishingTask:
         self.nearby_cleaner = (
             NearbyCleaner(
                 self.war3,
-                cfg.get("command", {}),
+                cfg.get("war3", {}).get("jiubing2", {}).get("command", {}),
                 probability=clear_nearby_probability,
             )
             if clear_nearby_probability > 0
@@ -53,9 +69,11 @@ class FishingTask:
 
     def test_check_area(self, duration=5):
         """抛竿后测试中钩检测区域：截图 + 检测 + 框选区域。"""
+        logger.info("测试模式：先抛竿再检测中钩区域")
+        self._cast_rod()
+        self._interruptible_wait(1)
         x1, y1, x2, y2 = self.check_cfg["status_area_coords"]
         detect_mode = self.fishing_cfg.get("mode", 0)
-        time.sleep(1)
         if detect_mode != 0:
             delta_color = self.check_cfg.get("hook_delta_color", "000000")
             sim = self.check_cfg["hook_sim"]
@@ -86,6 +104,7 @@ class FishingTask:
 
     def _cast_rod(self):
         # 双击 F1 以英雄为中心重置游戏窗口视角
+        logger.info(f"抛竿：F1×2 → 移动到 {self.fishing_cfg['hook_coords']} → 按键 {self.fishing_hotkey} → 左键点击")
         self.dm.key_press_char("f1")
         self._interruptible_wait(0.05)
         self.dm.key_press_char("f1")
@@ -200,8 +219,8 @@ class FishingTask:
 
         logger.warning(f"等待红色{'出现' if target else '消失'}超时（{timeout}s）— 请检查检测区域坐标和图片是否匹配")
 
-    def run(self):
-        """钓鱼主循环。"""
+    def run_fishing_loop(self):
+        """钓鱼主循环（不绑定窗口，需调用方已绑定）。"""
         logger.info("开始钓鱼")
         if self.fishing_cfg.get("is_test_check", False):
             self.test_check_area()
@@ -210,48 +229,67 @@ class FishingTask:
         max_times = self.fishing_cfg.get("max_times", 10000)
         interval = self.fishing_cfg.get("fishing_interval_time", 1)
 
-        hwnd = self.dm.get_active_window(self.war3_cfg["window_class"], self.war3_cfg["window_title"])
+        for i in range(max_times):
+            if self._stop_event is not None and self._stop_event.is_set():
+                raise StopTaskError("用户请求停止任务")
+
+            logger.info(f"抛竿 {i + 1}/{max_times}")
+            self._progress_callback(f"抛竿 {i + 1}/{max_times}")
+            self._cast_rod()
+
+            hooked = self._wait_and_retract()
+            if not hooked:
+                self._hook_no_success_count += 1
+                logger.warning(f"未检测到中钩，连续 {self._hook_no_success_count} 次未成功")
+            else:
+                self._hook_no_success_count = 0
+
+            # 清理附近物品
+            if self.nearby_cleaner is not None:
+                self.nearby_cleaner.tick()
+
+            self._interruptible_wait(interval)
+
+        logger.info(f"钓鱼结束，共抛竿 {max_times} 次")
+
+    def run(self):
+        """钓鱼主入口 — 查找窗口、绑定、运行钓鱼循环。"""
+        hwnd = self.war3.find_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        with self.dm.bind_window(hwnd):
-            self.war3.set_client_size(hwnd)
-
-            for i in range(max_times):
-                if self._stop_event is not None and self._stop_event.is_set():
-                    raise StopTaskError("用户请求停止任务")
-
-                logger.info(f"抛竿 {i + 1}/{max_times}")
-                self._progress_callback(f"抛竿 {i + 1}/{max_times}")
-                self._cast_rod()
-
-                hooked = self._wait_and_retract()
-                if not hooked:
-                    self._hook_no_success_count += 1
-                    logger.warning(f"未检测到中钩，连续 {self._hook_no_success_count} 次未成功")
-                else:
-                    self._hook_no_success_count = 0
-
-                # 清理附近物品
-                if self.nearby_cleaner is not None:
-                    self.nearby_cleaner.tick()
-
-                self._interruptible_wait(interval)
-
-        logger.info(f"钓鱼结束，共抛竿 {max_times} 次")
+        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
+        self.war3.set_client_size(hwnd)
+        with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
+            self.run_fishing_loop()
 
 
 def main():
     setup_global_exception_hook()
-    setup_log_file("钓鱼")
-    logger.info("############################# 钓鱼任务 #############################")
-    cfg = config.load_task("war3.jiubing2.tasks.others.fishing")
+    # 第一个命令行参数可指定任务配置名（变体配置，如 fishing_player_a 认领指定玩家窗口）
+    # 用法：python -m GameBot.runner.tasks.war3.jiubing2.others.fishing fishing_player_a
+    task_name = "war3.jiubing2.tasks.others.fishing"
+    if len(sys.argv) > 1:
+        leaf_arg = sys.argv[1]
+        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.others.{leaf_arg}"
+    cfg = config.load_task(task_name)
+
+    # 显示名动态计算：变体配置带 target_player 时拼上玩家名，如"钓鱼-玩家A"
+    target_player = get_task_view(cfg, task_name).get("target_player", "")
+    title = f"钓鱼-{target_player}" if target_player else "钓鱼"
+
+    setup_log_file(title)
+    logger.info(f"############################# {title} #############################")
+    if task_name != "war3.jiubing2.tasks.others.fishing":
+        logger.info(f"使用指定配置: {task_name}")
 
     def task_wrapper(stop_event, progress_callback):
-        FishingTask(cfg, stop_event=stop_event, progress_callback=progress_callback).run()
+        FishingTask(cfg, task_name=task_name, stop_event=stop_event, progress_callback=progress_callback).run()
 
-    run_with_float_window("钓鱼", task_wrapper, countdown_seconds=5, float_cfg=(cfg.get("float_window", {})))
+    run_with_float_window(
+        title, task_wrapper, countdown_seconds=5, float_cfg=(cfg.get("base", {}).get("float_window", {}))
+    )
 
 
 if __name__ == "__main__":

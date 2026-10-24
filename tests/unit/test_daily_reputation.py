@@ -11,7 +11,7 @@
 
 import math
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -22,17 +22,18 @@ pytestmark = [pytest.mark.unit]
 # ── 测试用 TOML 文件内容 ──
 
 BASE_TOML = """
-[paths]
+extends = []
+[this.paths]
 log_path = "logs"
 
-[dm]
+[this.dm]
 version = "3.1233"
 """
 
 WAR3_TOML = """
-dependencies = ["base"]
+extends = ["base"]
 
-[war3]
+[this]
 window_class = "War3Class"
 window_title = "Warcraft III"
 client_size = [1902, 1033]
@@ -42,27 +43,28 @@ small_window_response_time = 0.5
 """
 
 JIUBING2_TOML = """
-dependencies = ["war3"]
+extends = ["war3"]
 
-[game]
+[this.game]
 load_war3_time = 33
 
-[command]
+[this.command]
 clear_nearby = "-delh"
 
 [hero]
 inventory = ["A", "B", "C"]
 
-[atomic_task]
+[this.atomic_task]
 accept_text = "已领取"
 complete_text = "前往任务发布者处完成任务"
 monitor_interval = 0.2
 
-[prompt_text]
+[this.prompt_text]
 area_coords = [100, 100, 800, 600]
 """
 
 PALADIN_TOML = """
+extends = ["war3.jiubing2"]
 [[hero.inventory]]
 id = 6
 hotkey = "4"
@@ -78,9 +80,9 @@ attack = 120
 """
 
 BLACKSTONE_CITY_TOML = """
-dependencies = ["war3.jiubing2"]
+extends = ["war3.jiubing2"]
 
-[scenes.blackstone_city.npcs.guard_captain]
+[this.npcs.guard_captain]
 desc = "黑石城守卫队长"
 mini_coords = [254, 867]
 coords = [1018, 369]
@@ -89,7 +91,8 @@ time = 0.5
 """
 
 KAMI_VILLAGE_TOML = """
-[scenes.kami_village.npcs.jephite]
+extends = ["war3.jiubing2"]
+[this.npcs.jephite]
 desc = "村民杰菲特"
 mini_coords = [332, 845]
 coords = [1146, 245]
@@ -99,7 +102,8 @@ time = 0.5
 """
 
 FOREST_CITY_TOML = """
-[scenes.forest_city.npcs.diana]
+extends = ["war3.jiubing2"]
+[this.npcs.diana]
 desc = "月之女祭司狄安娜"
 mini_coords = [230, 986]
 coords = [936, 432]
@@ -108,7 +112,8 @@ time = 0.5
 """
 
 MENETHIL_TOML = """
-[scenes.menethil.teleport.forest_waygate]
+extends = ["war3.jiubing2"]
+[this.teleport.forest_waygate]
 desc = "远古森林入口传送圈"
 mini_coords = [100, 900]
 coords = [500, 400]
@@ -116,9 +121,9 @@ time = 3
 """
 
 GATE_HARASSMENT_TOML = """
-dependencies = ["war3.jiubing2.scenes.blackstone_city"]
+extends = ["war3.jiubing2.scenes.blackstone_city"]
 
-[tasks.atomic.blackstone_gate_harassment]
+[this]
 name = "城门骚扰"
 accept_timeout = 8
 route_complete_timeout = 120
@@ -126,9 +131,9 @@ combat_mode = "auto_attack"
 """
 
 SWIFT_BEAST_TOML = """
-dependencies = ["war3.jiubing2.scenes.forest_city", "war3.jiubing2.heroes.hxd"]
+extends = ["war3.jiubing2.scenes.forest_city", "war3.jiubing2.heroes.hxd"]
 
-[tasks.atomic.swift_beast]
+[this]
 name = "迅猛野兽"
 accept_timeout = 8
 route_complete_timeout = 120
@@ -136,26 +141,21 @@ combat_mode = "auto_attack"
 """
 
 DAILY_REPUTATION_TOML = """
-dependencies = [
-    "war3.jiubing2.tasks.atomic.blackstone_gate_harassment",
-    "war3.jiubing2.tasks.atomic.swift_beast",
-    "war3.jiubing2.scenes.menethil",
-    "war3.jiubing2.heroes.paladin",
-]
+extends = ["war3.jiubing2.tasks.atomic.blackstone_gate_harassment", "war3.jiubing2.tasks.atomic.swift_beast", "war3.jiubing2.scenes.menethil", "war3.jiubing2.heroes.paladin"]
 
-[tasks.reputation.daily_reputation]
+[this]
 name = "每日声望"
 enable_blackstone = true
 enable_forest = true
 clear_nearby_interval = 120
 
-[tasks.reputation.daily_reputation.blackstone]
+[this.blackstone]
 name = "每日黑石城声望"
 target_reputation = 150
 reputation_per_run = 5
 loop_interval_time = 1.5
 
-[tasks.reputation.daily_reputation.forest]
+[this.forest]
 name = "每日森之城声望"
 target_reputation = 150
 reputation_per_run = 10
@@ -164,6 +164,7 @@ loop_interval_time = 60
 
 # heroes.hxd — swift_beast 依赖（被 paladin 互斥）
 HXD_TOML = """
+extends = ["war3.jiubing2"]
 [[hero.inventory]]
 id = 0
 hotkey = "6"
@@ -229,14 +230,14 @@ class TestDailyReputationConfig(TestDailyReputationBase):
         """加载 daily_reputation 任务，应包含依赖闭包中的所有配置段。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
         # 任务自身命名空间
-        self.assertEqual(result["tasks"]["reputation"]["daily_reputation"]["name"], "每日声望")
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]["name"], "每日声望")
         # 嵌套子表
-        blackstone = result["tasks"]["reputation"]["daily_reputation"]["blackstone"]
+        blackstone = result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]["blackstone"]
         self.assertEqual(blackstone["name"], "每日黑石城声望")
         self.assertEqual(blackstone["target_reputation"], 150)
         self.assertEqual(blackstone["reputation_per_run"], 5)
 
-        forest = result["tasks"]["reputation"]["daily_reputation"]["forest"]
+        forest = result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]["forest"]
         self.assertEqual(forest["name"], "每日森之城声望")
         self.assertEqual(forest["target_reputation"], 150)
         self.assertEqual(forest["reputation_per_run"], 10)
@@ -245,12 +246,12 @@ class TestDailyReputationConfig(TestDailyReputationBase):
         """daily_reputation 的依赖链应包含原子任务和场景配置。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
         # 原子任务配置
-        self.assertIn("blackstone_gate_harassment", result.get("tasks", {}).get("atomic", {}))
-        self.assertIn("swift_beast", result.get("tasks", {}).get("atomic", {}))
+        self.assertIn("blackstone_gate_harassment", result["war3"]["jiubing2"]["tasks"].get("atomic", {}))
+        self.assertIn("swift_beast", result["war3"]["jiubing2"]["tasks"].get("atomic", {}))
         # 场景配置
-        self.assertIn("blackstone_city", result.get("scenes", {}))
-        self.assertIn("forest_city", result.get("scenes", {}))
-        self.assertIn("menethil", result.get("scenes", {}))
+        self.assertIn("blackstone_city", result["war3"]["jiubing2"].get("scenes", {}))
+        self.assertIn("forest_city", result["war3"]["jiubing2"].get("scenes", {}))
+        self.assertIn("menethil", result["war3"]["jiubing2"].get("scenes", {}))
 
     def test_hero_exclusivity_paladin(self):
         """heroes.paladin 置于最后加载，应覆盖 heroes.hxd。"""
@@ -261,12 +262,12 @@ class TestDailyReputationConfig(TestDailyReputationBase):
     def test_atomic_task_monitor_interval(self):
         """atomic_task 段的 monitor_interval 应在加载结果中可用。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        self.assertEqual(result.get("atomic_task", {}).get("monitor_interval"), 0.2)
+        self.assertEqual(result["war3"]["jiubing2"].get("atomic_task", {}).get("monitor_interval"), 0.2)
 
     def test_clear_nearby_interval_in_parent(self):
         """clear_nearby_interval 应在父级 daily_reputation 段中。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        daily = result["tasks"]["reputation"]["daily_reputation"]
+        daily = result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]
         self.assertEqual(daily.get("clear_nearby_interval"), 120)
         # 子表不应有 clear_nearby_interval
         self.assertNotIn("clear_nearby_interval", daily.get("blackstone", {}))
@@ -279,44 +280,26 @@ class TestReputationTaskConfigPath(TestDailyReputationBase):
 
     def test_blackstone_config_path(self):
         """BlackstoneReputationTask.task_config_path 应指向 daily_reputation.blackstone。"""
-        with patch.dict(
-            "sys.modules",
-            {
-                "win32com": MagicMock(),
-                "win32com.client": MagicMock(),
-                "pythoncom": MagicMock(),
-                "pywintypes": MagicMock(),
-            },
-        ):
-            from GameBot.runner.tasks.war3.jiubing2.reputation.blackstone_reputation import BlackstoneReputationTask
+        from GameBot.runner.tasks.war3.jiubing2.reputation.blackstone_reputation import BlackstoneReputationTask
 
-            self.assertEqual(
-                BlackstoneReputationTask.task_config_path,
-                ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "blackstone"),
-            )
+        self.assertEqual(
+            BlackstoneReputationTask.task_config_path,
+            ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "blackstone"),
+        )
 
     def test_forest_config_path(self):
         """ForestReputationTask.task_config_path 应指向 daily_reputation.forest。"""
-        with patch.dict(
-            "sys.modules",
-            {
-                "win32com": MagicMock(),
-                "win32com.client": MagicMock(),
-                "pythoncom": MagicMock(),
-                "pywintypes": MagicMock(),
-            },
-        ):
-            from GameBot.runner.tasks.war3.jiubing2.reputation.forest_reputation import ForestReputationTask
+        from GameBot.runner.tasks.war3.jiubing2.reputation.forest_reputation import ForestReputationTask
 
-            self.assertEqual(
-                ForestReputationTask.task_config_path,
-                ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "forest"),
-            )
+        self.assertEqual(
+            ForestReputationTask.task_config_path,
+            ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "forest"),
+        )
 
     def test_blackstone_cfg_extracted(self):
         """通过 task_config_path 从合并配置中提取黑石城子表。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        path = ("tasks", "reputation", "daily_reputation", "blackstone")
+        path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "blackstone")
         cfg = result
         for key in path:
             cfg = cfg.get(key, {})
@@ -327,7 +310,7 @@ class TestReputationTaskConfigPath(TestDailyReputationBase):
     def test_forest_cfg_extracted(self):
         """通过 task_config_path 从合并配置中提取森之城子表。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        path = ("tasks", "reputation", "daily_reputation", "forest")
+        path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "forest")
         cfg = result
         for key in path:
             cfg = cfg.get(key, {})
@@ -338,7 +321,7 @@ class TestReputationTaskConfigPath(TestDailyReputationBase):
     def test_parent_cfg_extracted(self):
         """_parent_cfg 应为 daily_reputation 段（子表的父级）。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        parent_path = ("tasks", "reputation", "daily_reputation")
+        parent_path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation")
         parent = result
         for key in parent_path:
             parent = parent.get(key, {})
@@ -351,16 +334,8 @@ class TestEffectiveTimes(TestDailyReputationBase):
 
     def _make_reputation_task(self, sub_cfg):
         """构造一个最小可用的 ReputationTask 实例（不触发 DmClient 初始化）。"""
-        with patch.dict(
-            "sys.modules",
-            {
-                "win32com": MagicMock(),
-                "win32com.client": MagicMock(),
-                "pythoncom": MagicMock(),
-                "pywintypes": MagicMock(),
-            },
-        ):
-            from GameBot.runner.tasks.war3.jiubing2.base import ReputationTask
+        from GameBot.runner.tasks.war3.jiubing2.base import ReputationTask
+
         task = ReputationTask.__new__(ReputationTask)
         task.cfg = sub_cfg
         task.atomic_name = "测试"
@@ -369,14 +344,14 @@ class TestEffectiveTimes(TestDailyReputationBase):
     def test_blackstone_times(self):
         """黑石城：150 / 5 = 30 次。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        sub = result["tasks"]["reputation"]["daily_reputation"]["blackstone"]
+        sub = result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]["blackstone"]
         task = self._make_reputation_task(sub)
         self.assertEqual(task._effective_times(), 30)
 
     def test_forest_times(self):
         """森之城：150 / 10 = 15 次。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        sub = result["tasks"]["reputation"]["daily_reputation"]["forest"]
+        sub = result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]["forest"]
         task = self._make_reputation_task(sub)
         self.assertEqual(task._effective_times(), 15)
 
@@ -400,7 +375,7 @@ class TestParentCfgFallback(TestDailyReputationBase):
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
 
         # 模拟 __init__ 中的 _parent_cfg 计算
-        path = ("tasks", "reputation", "daily_reputation", "blackstone")
+        path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "blackstone")
         sub_cfg = result
         for key in path:
             sub_cfg = sub_cfg.get(key, {})
@@ -431,21 +406,13 @@ class TestDailyReputationRun(TestDailyReputationBase):
     def _make_daily_task(self, cfg_override=None):
         """构造一个 mock 版 DailyReputationTask（不触发 DmClient 初始化）。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
-        daily_cfg = result["tasks"]["reputation"]["daily_reputation"]
+        daily_cfg = result["war3"]["jiubing2"]["tasks"]["reputation"]["daily_reputation"]
         if cfg_override:
             daily_cfg.update(cfg_override)
 
         # 用 __new__ 跳过 __init__ 中的 BlackstoneReputationTask / ForestReputationTask 创建
-        with patch.dict(
-            "sys.modules",
-            {
-                "win32com": MagicMock(),
-                "win32com.client": MagicMock(),
-                "pythoncom": MagicMock(),
-                "pywintypes": MagicMock(),
-            },
-        ):
-            from GameBot.runner.tasks.war3.jiubing2.reputation.daily_reputation import DailyReputationTask
+        from GameBot.runner.tasks.war3.jiubing2.reputation.daily_reputation import DailyReputationTask
+
         task = DailyReputationTask.__new__(DailyReputationTask)
         task.cfg = daily_cfg
         task.blackstone = MagicMock()

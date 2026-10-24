@@ -7,7 +7,7 @@
 - _resolve_order 边界：自依赖、菱形依赖、空依赖
 - load_task 缓存失效：user_configs.json 修改后缓存失效
 - _apply_user_overrides 边界：combat_mode 写入、route_scheme 写入、blackstone/forest_points
-- get_path 方法：相对路径解析、绝对路径、空值回退
+- resolve_path 方法：相对路径解析、绝对路径
 """
 
 import json
@@ -33,7 +33,8 @@ def _make_edge_config_dir() -> Path:
         tmp,
         "base.toml",
         """
-[paths]
+extends = []
+[this.paths]
 log_path = "logs"
 """,
     )
@@ -42,20 +43,20 @@ log_path = "logs"
         tmp,
         "war3/war3.toml",
         """
-dependencies = ["base"]
+extends = ["base"]
 
-[war3]
+[this]
 window_class = "War3Class"
 """,
     )
 
     _write_toml(
         tmp,
-        "war3/jiubing2/base.toml",
+        "war3/jiubing2/jiubing2.toml",
         """
-dependencies = ["war3"]
+extends = ["war3"]
 
-[game]
+[this.game]
 load_war3_time = 33
 
 [hero]
@@ -67,6 +68,7 @@ inventory = ["A", "B", "C"]
         tmp,
         "war3/jiubing2/heroes/mk.toml",
         """
+extends = []
 [hero]
 inventory = ["D", "E", "F"]
 attack = 100
@@ -77,6 +79,7 @@ attack = 100
         tmp,
         "war3/jiubing2/heroes/lancer.toml",
         """
+extends = []
 [hero]
 inventory = ["G", "H", "I"]
 attack = 80
@@ -88,9 +91,9 @@ defense = 50
         tmp,
         "war3/jiubing2/tasks/others/fishing.toml",
         """
-dependencies = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
+extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
-[war3.jiubing2.tasks.others.fishing]
+[this]
 name = "钓鱼"
 task_times = 5
 """,
@@ -100,9 +103,9 @@ task_times = 5
         tmp,
         "war3/jiubing2/tasks/others/patrol_loot.toml",
         """
-dependencies = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
+extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
 
-[war3.jiubing2.tasks.others.patrol_loot]
+[this]
 name = "巡逻拾取"
 task_times = 3
 """,
@@ -113,7 +116,7 @@ task_times = 3
         tmp,
         "self_circular.toml",
         """
-dependencies = ["self_circular"]
+extends = ["self_circular"]
 [x]
 val = 1
 """,
@@ -124,6 +127,7 @@ val = 1
         tmp,
         "diamond_a.toml",
         """
+extends = []
 [a]
 val = 1
 """,
@@ -132,7 +136,7 @@ val = 1
         tmp,
         "diamond_b.toml",
         """
-dependencies = ["diamond_a"]
+extends = ["diamond_a"]
 [b]
 val = 2
 """,
@@ -141,7 +145,7 @@ val = 2
         tmp,
         "diamond_c.toml",
         """
-dependencies = ["diamond_a", "diamond_b"]
+extends = ["diamond_a", "diamond_b"]
 [c]
 val = 3
 """,
@@ -150,7 +154,7 @@ val = 3
         tmp,
         "diamond_d.toml",
         """
-dependencies = ["diamond_c"]
+extends = ["diamond_c"]
 [d]
 val = 4
 """,
@@ -161,7 +165,7 @@ val = 4
         tmp,
         "empty_deps.toml",
         """
-dependencies = []
+extends = []
 [e]
 val = 5
 """,
@@ -172,7 +176,7 @@ val = 5
         tmp,
         "control_only.toml",
         """
-dependencies = ["base"]
+extends = ["base"]
 """,
     )
 
@@ -181,9 +185,9 @@ dependencies = ["base"]
         tmp,
         "war3/jiubing2/tasks/atomic/test_atomic.toml",
         """
-dependencies = ["war3.jiubing2"]
+extends = ["war3.jiubing2"]
 
-[war3.jiubing2.tasks.atomic.test_atomic]
+[this]
 name = "测试原子任务"
 """,
     )
@@ -193,6 +197,7 @@ name = "测试原子任务"
         tmp,
         "dir_same/dir_same.toml",
         """
+extends = []
 [same]
 val = 10
 """,
@@ -203,6 +208,7 @@ val = 10
         tmp,
         "dir_base/base.toml",
         """
+extends = []
 [base_fallback]
 val = 20
 """,
@@ -282,7 +288,7 @@ class TestSplitSectionsEdge(TestEdgeBase):
         self.assertEqual(namespaced, {})
 
     def test_control_only_file(self):
-        """仅含 dependencies 控制键的文件应返回两个空字典。"""
+        """仅含 name/extends 控制键的文件应返回两个空字典。"""
         raw = self.cfg._load_file("control_only")
         inheritable, namespaced = self.cfg._split_sections(raw)
         self.assertEqual(inheritable, {})
@@ -299,9 +305,9 @@ class TestSplitSectionsEdge(TestEdgeBase):
         """混合节点应正确拆分。"""
         raw = self.cfg._load_file("war3.jiubing2")
         inheritable, namespaced = self.cfg._split_sections(raw)
-        # game 和 hero 是可继承的
-        self.assertIn("game", inheritable)
+        # hero 是可继承顶层键；[this.game] 归入 war3 命名空间
         self.assertIn("hero", inheritable)
+        self.assertIn("game", namespaced["war3"]["jiubing2"])
         # war3 是命名空间
         self.assertNotIn("war3", inheritable)
 
@@ -356,8 +362,8 @@ class TestResolveOrderEdge(TestEdgeBase):
         # a 只出现一次
         self.assertEqual(order.count("diamond_a"), 1)
 
-    def test_empty_dependencies(self):
-        """空依赖列表应正常加载，只包含自身。"""
+    def test_empty_extends(self):
+        """空 extends 列表应正常加载，只包含自身。"""
         order = []
         self.cfg._resolve_order("empty_deps", order, [], set())
         self.assertEqual(order, ["empty_deps"])
@@ -534,27 +540,19 @@ class TestApplyUserOverridesEdge(TestEdgeBase):
             shutil.rmtree(fake_root, ignore_errors=True)
 
 
-class TestGetPath(TestEdgeBase):
-    """get_path 方法测试。"""
+class TestResolvePath(TestEdgeBase):
+    """resolve_path 方法测试。"""
 
-    def test_get_path_relative(self):
+    def test_resolve_path_relative(self):
         """相对路径应以 project_root 为基准解析。"""
-        self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-        path = self.cfg.get_path("paths.log_path")
+        path = self.cfg.resolve_path("logs")
         self.assertTrue(path.is_absolute())
-        self.assertEqual(path.name, "logs")
+        self.assertEqual(path, self.cfg.project_root / "logs")
 
-    def test_get_path_empty_returns_project_root(self):
-        """空值应返回 project_root。"""
-        self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-        path = self.cfg.get_path("nonexistent.key", "")
-        self.assertEqual(path, self.cfg.project_root)
-
-    def test_get_path_absolute(self):
+    def test_resolve_path_absolute(self):
         """绝对路径应直接返回。"""
-        self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         abs_path = "C:/some/absolute/path"
-        path = self.cfg.get_path("nonexistent.key", abs_path)
+        path = self.cfg.resolve_path(abs_path)
         self.assertEqual(str(path).replace("\\", "/"), abs_path)
 
 
@@ -568,9 +566,9 @@ class TestHeroShallowMerge(TestEdgeBase):
             self.config_dir,
             "war3/jiubing2/tasks/others/fishing.toml",
             """
-dependencies = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
+extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
-[war3.jiubing2.tasks.others.fishing]
+[this]
 name = "钓鱼"
 task_times = 5
 

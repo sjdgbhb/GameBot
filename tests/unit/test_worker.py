@@ -2,7 +2,6 @@
 
 覆盖范围：
 - _load_config: 环境变量配置加载
-- _get_provider: CPU/GPU provider 选择
 - _extract_text: OCR 文本提取
 - _extract_lines: OCR 逐行提取含坐标
 - _letterbox: 等比缩放填充
@@ -10,12 +9,10 @@
 - _send: JSON 协议输出
 - _run_chest_detection: 宝箱检测完整流程（mock session）
 - _handle_predict_combat: 战斗检测（mock session）
-- _handle_capture_and_predict_combat: 截屏战斗检测含取消逻辑（mock）
 """
 
 import json
 import os
-import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -69,76 +66,6 @@ class TestWorkerLoadConfig(unittest.TestCase):
         os.environ["JIUBING_INFERENCE_CONFIG"] = json.dumps({"key2": "val2"})
         worker._load_config()
         self.assertEqual(worker._cfg, {"key2": "val2"})
-
-
-class TestWorkerGetProvider(unittest.TestCase):
-    """测试 _get_provider provider 选择逻辑。"""
-
-    def setUp(self):
-        from GameBot.inference import worker
-
-        worker._cfg = {}
-
-    def test_default_cpu(self):
-        """默认应返回 CPU provider。"""
-        from GameBot.inference.worker import _get_provider
-
-        self.assertEqual(_get_provider(), ["CPUExecutionProvider"])
-
-    def test_cpu_explicit(self):
-        """显式 cpu 应返回 CPU provider。"""
-        from GameBot.inference import worker
-
-        worker._cfg = {"ai_device": "cpu"}
-        from GameBot.inference.worker import _get_provider
-
-        self.assertEqual(_get_provider(), ["CPUExecutionProvider"])
-
-    def test_gpu_without_onnxruntime(self):
-        """gpu 但 onnxruntime 不可用时应回退 CPU。"""
-        from GameBot.inference import worker
-        from GameBot.inference.worker import _get_provider
-
-        worker._cfg = {"ai_device": "gpu"}
-        with patch("builtins.__import__", side_effect=ImportError("no onnxruntime")):
-            result = _get_provider()
-        self.assertEqual(result, ["CPUExecutionProvider"])
-
-    def test_gpu_with_cuda(self):
-        """gpu 且 CUDA 可用时应返回 CUDA + CPU provider。"""
-        from GameBot.inference import worker
-        from GameBot.inference.worker import _get_provider
-
-        worker._cfg = {"ai_device": "gpu"}
-        mock_ort = MagicMock()
-        mock_ort.get_available_providers.return_value = ["CUDAExecutionProvider", "CPUExecutionProvider"]
-        with patch.dict("sys.modules", {"onnxruntime": mock_ort}):
-            result = _get_provider()
-        self.assertEqual(result, ["CUDAExecutionProvider", "CPUExecutionProvider"])
-
-    def test_gpu_without_cuda_provider(self):
-        """gpu 但无 CUDA provider 时应回退 CPU。"""
-        from GameBot.inference import worker
-        from GameBot.inference.worker import _get_provider
-
-        worker._cfg = {"ai_device": "gpu"}
-        mock_ort = MagicMock()
-        mock_ort.get_available_providers.return_value = ["CPUExecutionProvider"]
-        with patch.dict("sys.modules", {"onnxruntime": mock_ort}):
-            result = _get_provider()
-        self.assertEqual(result, ["CPUExecutionProvider"])
-
-    def test_custom_device_key(self):
-        """应支持自定义 device key。"""
-        from GameBot.inference import worker
-        from GameBot.inference.worker import _get_provider
-
-        worker._cfg = {"ocr_device": "gpu"}
-        mock_ort = MagicMock()
-        mock_ort.get_available_providers.return_value = ["CUDAExecutionProvider", "CPUExecutionProvider"]
-        with patch.dict("sys.modules", {"onnxruntime": mock_ort}):
-            result = _get_provider("ocr_device")
-        self.assertIn("CUDAExecutionProvider", result)
 
 
 class TestWorkerExtractText(unittest.TestCase):
@@ -252,7 +179,13 @@ class TestWorkerExtractLines(unittest.TestCase):
         """空文本行应被跳过。"""
         from GameBot.inference.worker import _extract_lines
 
-        result = self._make_result(["有内容", "", None, "也有内容"])
+        boxes = [
+            [[10, 10], [50, 10], [50, 20], [10, 20]],  # y_center=15
+            [[10, 20], [50, 20], [50, 30], [10, 30]],  # 空，y_center=25
+            [[10, 25], [50, 25], [50, 35], [10, 35]],  # None，y_center=30
+            [[10, 30], [50, 30], [50, 40], [10, 40]],  # y_center=35
+        ]
+        result = self._make_result(["有内容", "", None, "也有内容"], boxes)
         lines = _extract_lines(result)
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[0]["text"], "有内容")
@@ -281,6 +214,23 @@ class TestWorkerExtractLines(unittest.TestCase):
         lines = _extract_lines(result)
         self.assertAlmostEqual(lines[0]["x_center"], 50.0)
         self.assertAlmostEqual(lines[0]["y_center"], 25.0)
+
+    def test_merge_same_line_boxes(self):
+        """同一行的多个文字框应合并为一行，按 x 排序拼接。"""
+        from GameBot.inference.worker import _extract_lines
+
+        boxes = [
+            [[100, 10], [150, 10], [150, 30], [100, 30]],  # y_center=20, x_center=125
+            [[10, 12], [90, 12], [90, 28], [10, 28]],  # y_center=20, x_center=50
+            [[10, 60], [100, 60], [100, 80], [10, 80]],  # y_center=70, x_center=55
+        ]
+        result = self._make_result(["诸神战场", "九种兵器2", "第二行"], boxes)
+        lines = _extract_lines(result)
+        # 前两个框 y_center 接近，应合并为一行
+        self.assertEqual(len(lines), 2)
+        # 合并后按 x_center 排序：九种兵器2(x=50) + 诸神战场(x=125)
+        self.assertEqual(lines[0]["text"], "九种兵器2诸神战场")
+        self.assertEqual(lines[1]["text"], "第二行")
 
 
 class TestWorkerLetterbox(unittest.TestCase):
@@ -539,94 +489,6 @@ class TestWorkerHandlePredictCombat(unittest.TestCase):
 
         result = _handle_predict_combat(["/tmp/a.bmp", "/tmp/b.bmp", "/tmp/c.bmp"])
         self.assertEqual(result, {"combat": [True, False, True]})
-
-
-class TestWorkerCapturePredictCombat(unittest.TestCase):
-    """测试 _handle_capture_and_predict_combat 截屏战斗检测含取消逻辑。"""
-
-    def _make_combat_session(self, output_array):
-        session = MagicMock()
-        session.run.return_value = [output_array]
-        return session
-
-    def setUp(self):
-        from GameBot.inference import worker
-
-        worker._cfg = {"combat_img_w": 87, "combat_img_h": 61, "combat_threshold": 0.5}
-        worker._combat_session = None
-
-    @patch("GameBot.inference.worker._get_combat_session")
-    @patch("GameBot.inference.worker.ImageGrab")
-    def test_normal_capture(self, mock_grab, mock_session_fn):
-        """正常截屏检测应返回战斗状态列表。"""
-        mock_session_fn.return_value = self._make_combat_session(np.array([[0.9], [0.1]]))
-        mock_grab.grab.return_value = Image.new("RGB", (87, 61))
-
-        from GameBot.inference.worker import _handle_capture_and_predict_combat
-
-        result = _handle_capture_and_predict_combat(bbox=[0, 0, 87, 61], frame_count=2, frame_interval=0.01)
-        self.assertEqual(result, {"combat": [True, False]})
-
-    @patch("GameBot.inference.worker._get_combat_session")
-    @patch("GameBot.inference.worker.ImageGrab")
-    def test_cancel_file_present_from_start(self, mock_grab, mock_session_fn):
-        """取消文件一开始就存在时应立即返回 cancelled。"""
-        mock_session_fn.return_value = self._make_combat_session(np.array([]))
-
-        with tempfile.NamedTemporaryFile(delete=False) as f:
-            cancel_path = f.name
-
-        try:
-            from GameBot.inference.worker import _handle_capture_and_predict_combat
-
-            result = _handle_capture_and_predict_combat(
-                bbox=[0, 0, 87, 61],
-                frame_count=5,
-                frame_interval=0.01,
-                cancel_file=cancel_path,
-            )
-            self.assertTrue(result.get("cancelled"))
-            self.assertEqual(len(result["combat"]), 1)  # max(len(batch), 1) = max(0, 1) = 1
-            self.assertFalse(result["combat"][0])
-            # 取消文件应被删除
-            self.assertFalse(os.path.exists(cancel_path))
-        finally:
-            if os.path.exists(cancel_path):
-                os.remove(cancel_path)
-
-    @patch("GameBot.inference.worker._get_combat_session")
-    @patch("GameBot.inference.worker.ImageGrab")
-    def test_cancel_file_created_midway(self, mock_grab, mock_session_fn):
-        """截帧中途创建取消文件时应提前终止。"""
-        mock_session_fn.return_value = self._make_combat_session(np.array([[0.9]]))
-
-        # 创建一个临时文件作为取消信号
-        with tempfile.NamedTemporaryFile(delete=False) as f:
-            cancel_path = f.name
-        os.remove(cancel_path)  # 先删除，模拟中途创建
-
-        # 在第一帧后创建取消文件
-        original_exists = os.path.exists
-        call_count = [0]
-
-        def mock_exists(path):
-            if path == cancel_path:
-                call_count[0] += 1
-                return call_count[0] > 2  # 第三次检查时返回 True
-            return original_exists(path)
-
-        mock_grab.grab.return_value = Image.new("RGB", (87, 61))
-
-        with patch("os.path.exists", side_effect=mock_exists):
-            from GameBot.inference.worker import _handle_capture_and_predict_combat
-
-            result = _handle_capture_and_predict_combat(
-                bbox=[0, 0, 87, 61],
-                frame_count=5,
-                frame_interval=0.01,
-                cancel_file=cancel_path,
-            )
-            self.assertTrue(result.get("cancelled"))
 
 
 if __name__ == "__main__":

@@ -4,9 +4,9 @@
 后台 OCR 线程实时监测任务进度，检测到完成立即中断移动。
 """
 
-from GameBot.config import config
-from GameBot.inference import get_ocr_client
-from GameBot.runner import DmClient
+from GameBot.config import config, resolve_bind_cfg
+from GameBot.inference import get_inference_client
+from GameBot.runner import create_dm_client
 from GameBot.runner.business.war3 import War3Business
 from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI
 from GameBot.runner.tasks.war3.jiubing2.atomic.base import AtomicTaskBase
@@ -25,7 +25,7 @@ class SwiftBeastTask(AtomicTaskBase):
     @property
     def _npc(self) -> dict:
         """任务 NPC（月之女祭司狄安娜，森之城场景）。"""
-        scenes = self.combat.cfg.get("scenes", {})
+        scenes = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {})
         return scenes.get("forest_city", {}).get("npcs", {}).get("diana", {})
 
     def _on_point_arrival(self, pt: dict, complete_event) -> None:
@@ -48,7 +48,7 @@ def main():
 
     def task_wrapper(stop_event, progress_callback=None):
         # 创建任务所需对象（所有配置来自单一 load_task 结果）
-        dm = DmClient()
+        dm = create_dm_client()
         war3_cfg = cfg.get("war3", {})
         hero_cfg = cfg.get("hero", {})
         war3 = War3Business(dm, war3_cfg)
@@ -56,19 +56,22 @@ def main():
         ui = GameUI(dm, war3_cfg, hero_cfg, cfg, war3)
         combat = CombatHelper(dm, war3_cfg, hero_cfg, cfg, war3)
 
-        # 获取活动的war3窗口为操作窗口
-        hwnd = dm.get_active_window(war3_cfg["window_class"], war3_cfg["window_title"])
+        # 按绑定模式查找 war3 窗口（后台模式不要求前台）
+        hwnd = war3.find_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
-        with dm.bind_window(hwnd):
-            war3.set_client_size(hwnd)
-            # 预热 OCR 子进程（启动 + 加载 OCR 模型，约数秒），避免占用 wait_for_text 超时
-            get_ocr_client()
+        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
+        war3.set_client_size(hwnd)
+        with dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(war3_cfg)):
+            # 预热 OCR 子进程（仅需 OCR，不加载 AI 模型），避免占用 wait_for_text 超时
+            get_inference_client(load_chest=False, load_combat=False)
             task = SwiftBeastTask(dm, war3, ui, combat, task_cfg)
             task.run(stop_event=stop_event)
 
-    run_with_float_window("迅猛野兽任务", task_wrapper, countdown_seconds=5, float_cfg=cfg.get("float_window", {}))
+    run_with_float_window(
+        "迅猛野兽任务", task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {})
+    )
 
 
 if __name__ == "__main__":

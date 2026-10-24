@@ -1,4 +1,5 @@
 from .exception_handler import (
+    ClaimError,
     ConfigError,
     DmError,
     GameBotError,
@@ -7,6 +8,7 @@ from .exception_handler import (
     TaskTimeoutError,
     WindowLostError,
     retry,
+    safe_call,
     setup_global_exception_hook,
 )
 from .logger import get_logger, logger, setup_log_file
@@ -24,6 +26,8 @@ __all__ = [
     "TaskTimeoutError",
     "StopTaskError",
     "WindowLostError",
+    "ClaimError",
     "retry",
+    "safe_call",
     "setup_global_exception_hook",
 ]

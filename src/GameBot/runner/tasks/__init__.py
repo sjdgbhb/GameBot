@@ -12,10 +12,14 @@ def __getattr__(name):
         "EndlessTask",
         "EndlessSingleTask",
         "PatrolLootTask",
+        "PaladinWindDragonTask",
+        "WindDragonTask",
         "UpgradeStigmataTask",
         "DailyReputationTask",
         "BlackstoneReputationTask",
         "ForestReputationTask",
+        "IngameSpecialTask",
+        "PersonalAchievementTask",
     ):
         from GameBot.runner.tasks import war3 as war3_tasks
 
@@ -28,8 +32,12 @@ __all__ = [
     "EndlessTask",
     "EndlessSingleTask",
     "PatrolLootTask",
+    "PaladinWindDragonTask",
+    "WindDragonTask",
     "UpgradeStigmataTask",
     "DailyReputationTask",
     "BlackstoneReputationTask",
     "ForestReputationTask",
+    "IngameSpecialTask",
+    "PersonalAchievementTask",
 ]

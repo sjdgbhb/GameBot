@@ -1,5 +1,5 @@
 ############## 炎魔 ##############
-dependencies = ["war3.jiubing2"]
+extends = ["war3.jiubing2"]
 
 
 [hero]

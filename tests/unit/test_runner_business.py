@@ -154,12 +154,13 @@ class TestResourceManager(unittest.TestCase):
         _restore_dm_modules(self._orig)
 
     def _make_mgr(self, tmp_path):
-        """创建一个 ResourceManager 实例，mock config.get_path 返回 tmp_path。"""
+        """创建一个 ResourceManager 实例，mock load_task/resolve_path 返回 tmp_path。"""
         from GameBot.runner.resource_manager import ResourceManager
 
         mgr = ResourceManager()
         with patch("GameBot.runner.resource_manager.config") as mock_config:
-            mock_config.get_path.return_value = tmp_path
+            mock_config.load_task.return_value = {"base": {"paths": {"resources_path": str(tmp_path)}}}
+            mock_config.resolve_path.side_effect = lambda v: Path(v)
             mgr._ensure_initialized()
         return mgr
 
@@ -311,8 +312,8 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
         pt = {
             "coords": [100, 100],
             "actions": [
-                {"type": "item", "id": 8},
-                {"type": "skill", "id": 1},
+                {"type": "item", "item_id": 8},
+                {"type": "skill", "skill": "相位作战服"},
             ],
         }
         endless_cfg = {"use_shard_floor": 5}
@@ -331,8 +332,8 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
         pt = {
             "coords": [100, 100],
             "actions": [
-                {"type": "item", "id": 8},
-                {"type": "skill", "id": 1},
+                {"type": "item", "item_id": 8},
+                {"type": "skill", "skill": "相位作战服"},
             ],
         }
         endless_cfg = {"use_shard_floor": 5}
@@ -360,7 +361,7 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
         pt = {
             "coords": [100, 100],
             "actions": [
-                {"type": "item", "id": 8},
+                {"type": "item", "item_id": 8},
             ],
         }
         endless_cfg = {"use_shard_floor": 10}
@@ -377,8 +378,8 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
         pt = {
             "coords": [100, 100],
             "actions": [
-                {"type": "item", "id": 8},
-                {"type": "skill", "id": 1},
+                {"type": "item", "item_id": 8},
+                {"type": "skill", "skill": "相位作战服"},
             ],
         }
         endless_cfg = {}
@@ -396,8 +397,8 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
         pt = {
             "coords": [100, 100],
             "actions": [
-                {"type": "item", "id": 8},
-                {"type": "skill", "id": 1},
+                {"type": "item", "item_id": 8},
+                {"type": "skill", "skill": "相位作战服"},
             ],
         }
         original_actions = list(pt["actions"])
@@ -414,8 +415,8 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
         pt = {
             "coords": [100, 100],
             "actions": [
-                {"type": "item", "id": "8"},
-                {"type": "skill", "id": 1},
+                {"type": "item", "item_id": "8"},
+                {"type": "skill", "skill": "相位作战服"},
             ],
         }
         endless_cfg = {"use_shard_floor": 5}
@@ -455,17 +456,20 @@ class TestKKBusiness(unittest.TestCase):
             }
         return KKBusiness(dm, kk_cfg)
 
+    def _dialog_window(self, hwnd=12345, size=(0, 0, 440, 260)):
+        return {"hwnd": hwnd, "title": "KKTitle", "class": "DialogClass", "rect": size}
+
     def test_no_window_found(self):
         """未找到窗口时应返回 False。"""
         kk = self._make_kk()
-        kk.dm.find_window.return_value = 0
+        kk.dm.find_windows.return_value = []
         result = kk.handle_disconnect_dialog(kk.dm)
         self.assertFalse(result)
 
     def test_window_size_matches_dialog(self):
         """窗口尺寸匹配弹窗尺寸时应处理并返回 True。"""
         kk = self._make_kk()
-        kk.dm.find_window.return_value = 12345
+        kk.dm.find_windows.return_value = [self._dialog_window()]
         kk.dm.get_client_rect.return_value = (0, 0, 440, 260)
 
         result = kk.handle_disconnect_dialog(kk.dm)
@@ -477,7 +481,7 @@ class TestKKBusiness(unittest.TestCase):
     def test_window_size_does_not_match(self):
         """窗口尺寸不匹配时应返回 False。"""
         kk = self._make_kk()
-        kk.dm.find_window.return_value = 12345
+        kk.dm.find_windows.return_value = [self._dialog_window()]
         kk.dm.get_client_rect.return_value = (0, 0, 1328, 945)  # 主窗口尺寸
 
         result = kk.handle_disconnect_dialog(kk.dm)
@@ -487,7 +491,7 @@ class TestKKBusiness(unittest.TestCase):
     def test_get_client_rect_exception_returns_false(self):
         """get_client_rect 抛异常时应返回 False。"""
         kk = self._make_kk()
-        kk.dm.find_window.return_value = 12345
+        kk.dm.find_windows.return_value = [self._dialog_window()]
         kk.dm.get_client_rect.side_effect = Exception("COM error")
 
         result = kk.handle_disconnect_dialog(kk.dm)
@@ -501,7 +505,7 @@ class TestKKBusiness(unittest.TestCase):
             "create_room_window_class": "DialogClass",
         }
         kk = self._make_kk(kk_cfg)
-        kk.dm.find_window.return_value = 12345
+        kk.dm.find_windows.return_value = [self._dialog_window()]
         kk.dm.get_client_rect.return_value = (0, 0, 440, 260)
 
         result = kk.handle_disconnect_dialog(kk.dm)
@@ -516,7 +520,7 @@ class TestKKBusiness(unittest.TestCase):
             "disconnect_dialog": {"window_size": [440, 260]},
         }
         kk = self._make_kk(kk_cfg)
-        kk.dm.find_window.return_value = 12345
+        kk.dm.find_windows.return_value = [self._dialog_window()]
         kk.dm.get_client_rect.return_value = (0, 0, 440, 260)
 
         kk.handle_disconnect_dialog(kk.dm)

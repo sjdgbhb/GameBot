@@ -7,10 +7,14 @@ def __getattr__(name):
         "EndlessTask",
         "EndlessSingleTask",
         "PatrolLootTask",
+        "PaladinWindDragonTask",
+        "WindDragonTask",
         "UpgradeStigmataTask",
         "DailyReputationTask",
         "BlackstoneReputationTask",
         "ForestReputationTask",
+        "IngameSpecialTask",
+        "PersonalAchievementTask",
     ):
         from GameBot.runner.tasks.war3 import jiubing2
 
@@ -23,8 +27,12 @@ __all__ = [
     "EndlessTask",
     "EndlessSingleTask",
     "PatrolLootTask",
+    "PaladinWindDragonTask",
+    "WindDragonTask",
     "UpgradeStigmataTask",
     "DailyReputationTask",
     "BlackstoneReputationTask",
     "ForestReputationTask",
+    "IngameSpecialTask",
+    "PersonalAchievementTask",
 ]

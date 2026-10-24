@@ -26,10 +26,9 @@ if sys.stdout is not None:
         colorize=None,
     )
 
-# 日志目录
-log_dir = config.get_path("paths.log_path")
-if not log_dir or log_dir == config.project_root:
-    log_dir = config.project_root / "logs"
+# 日志目录（显式加载 base 闭包读取 paths.log_path）
+_base_cfg = config.load_task("base").get("base", {})
+log_dir = config.resolve_path(_base_cfg.get("paths", {}).get("log_path") or "logs")
 log_dir.mkdir(parents=True, exist_ok=True)
 
 # 默认日志文件 sink 的 ID，setup_log_file 调用时会移除
@@ -72,6 +71,18 @@ def setup_log_file(script_name: str):
     for sink_id in _default_file_sinks:
         logger.remove(sink_id)
     _default_file_sinks = []
+
+    # 清理可能已创建的空全局日志文件
+    import datetime as _dt
+
+    _today = _dt.date.today().strftime("%Y-%m-%d")
+    for _name in (f"{_today}.log", f"error_{_today}.log"):
+        _f = log_dir / _name
+        if _f.exists() and _f.stat().st_size == 0:
+            try:
+                _f.unlink()
+            except OSError:
+                pass
 
     # 按脚本名命名日志文件
     logger.add(

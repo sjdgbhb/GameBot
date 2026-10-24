@@ -18,6 +18,18 @@ def __getattr__(name):
         from GameBot.runner.tasks.war3.jiubing2.others.patrol_loot import PatrolLootTask
 
         return PatrolLootTask
+    if name == "GameCountTask":
+        from GameBot.runner.tasks.war3.jiubing2.others.game_count import GameCountTask
+
+        return GameCountTask
+    if name == "PaladinWindDragonTask":
+        from GameBot.runner.tasks.war3.jiubing2.wind_dragon.paladin_wind_dragon import PaladinWindDragonTask
+
+        return PaladinWindDragonTask
+    if name == "WindDragonTask":
+        from GameBot.runner.tasks.war3.jiubing2.wind_dragon.wind_dragon import WindDragonTask
+
+        return WindDragonTask
     if name == "UpgradeStigmataTask":
         from GameBot.runner.tasks.war3.jiubing2.others.upgrade_stigmata import UpgradeStigmataTask
 
@@ -34,6 +46,14 @@ def __getattr__(name):
         from GameBot.runner.tasks.war3.jiubing2.reputation.forest_reputation import ForestReputationTask
 
         return ForestReputationTask
+    if name == "IngameSpecialTask":
+        from GameBot.runner.tasks.war3.jiubing2.festival.ingame_special import IngameSpecialTask
+
+        return IngameSpecialTask
+    if name == "PersonalAchievementTask":
+        from GameBot.runner.tasks.war3.jiubing2.achievements.personal import PersonalAchievementTask
+
+        return PersonalAchievementTask
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -42,8 +62,13 @@ __all__ = [
     "EndlessTask",
     "EndlessSingleTask",
     "PatrolLootTask",
+    "GameCountTask",
+    "PaladinWindDragonTask",
+    "WindDragonTask",
     "UpgradeStigmataTask",
     "DailyReputationTask",
     "BlackstoneReputationTask",
     "ForestReputationTask",
+    "IngameSpecialTask",
+    "PersonalAchievementTask",
 ]

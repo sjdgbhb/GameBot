@@ -19,6 +19,9 @@ dependencies = [
     "Pillow>=10.0.0",
     # ── 通用工具 ──
     "loguru>=0.7.3",
+    # ── Windows COM（IDE 静态分析需要；运行时走 bridge 驱动，不直接导入 win32com）──
+    "pywin32>=311; sys_platform == 'win32'",
+    "windows-capture==2.0.1",
 ]
 
 [project.scripts]
@@ -38,7 +41,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-minversion = "9.0"
+minversion = "8.3"
 testpaths = ["tests/unit"]
 pythonpath = ["src"]
 addopts = "-ra -q"
@@ -49,7 +52,7 @@ markers = [
     "unit: 单元测试",
     "integration: 集成测试（真实文件 I/O，多模块协作）",
     "manual: 需人工介入的手动测试",
-    "dm: 依赖大漠插件 COM（仅 .venv-dm 32 位 Python 3.8）",
+    "dm: 依赖大漠插件 COM（经 dm_bridge 子进程调用）",
     "slow: 耗时较长的测试",
     "inference: 依赖 ONNX / AI 模型的推理测试",
     "web: Web API / FastAPI 测试",
@@ -58,7 +61,7 @@ markers = [
 
 [tool.ruff]
 line-length = 120
-target-version = "py38"
+target-version = "py38"  # 按 3.8 检查语法，保护 dm_bridge（3.8 子进程）共享代码；主环境 3.12 语法差异需自行注意
 
 [tool.ruff.lint]
 select = ["F", "I"]
