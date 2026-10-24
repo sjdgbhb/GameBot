@@ -14,6 +14,7 @@ import time
 
 from GameBot.config import config, get_task_view, resolve_bind_cfg
 from GameBot.inference import get_inference_client
+from GameBot.runner.business.war3.jiubing2.entity_registry import scene_anchor_view
 from GameBot.runner.driver.wgc_capture import WgcCapture
 from GameBot.runner.tasks.war3.jiubing2.atomic.blackstone_gate_harassment import GateHarassmentTask
 from GameBot.runner.tasks.war3.jiubing2.base import AtomicLoopTask
@@ -49,14 +50,11 @@ class UpgradeStigmataTask(AtomicLoopTask):
 
     @property
     def _npc(self) -> dict:
-        """圣痕升级 NPC 配置（来自依赖闭包的 blackstone_city 场景）。"""
-        return (
-            self.full_cfg.get("war3", {})
-            .get("jiubing2", {})
-            .get("scenes", {})
-            .get("blackstone_city", {})
-            .get("npcs", {})
-            .get("stigmata", {})
+        """圣痕升级 NPC 锚点配置（来自依赖闭包的 blackstone_city 场景）。"""
+        return scene_anchor_view(
+            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(
+                "blackstone_city", {}),
+            "stigmata",
         )
 
     @property

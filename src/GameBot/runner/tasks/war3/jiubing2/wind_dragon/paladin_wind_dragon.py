@@ -1,9 +1,11 @@
 """
-圣骑士风龙挂机 — 图色检测技能图标，就绪即放。
+圣骑士风龙挂机 — 在风龙挂机（WindDragonTask）基础上扩展。
 
-不做按键计时：轮询各技能图标，图标与就绪态图片匹配（未变灰）即施放；
-冷却中图标变灰不匹配则跳过。被控制/沉默吞掉的按键，待控制结束后
-图标恢复就绪态，下一轮检测自然补上，无需额外重试逻辑。
+整体是"多轮同一子流程"：每轮 = 走位归位 → 开 boss → 施法阶段；
+施法阶段不再复检裂隙，改为 OCR 检测 boss 存续提示文本（默认"风神的幻影"），
+连续超时未命中即判 boss 已死、结束本轮，回外层重新走位开 boss。
+首开与重开不区分——重开就是普通的一轮。施法/图标检测/喂宠物等公共逻辑
+全部继承自 WindDragonTask，本类只覆写模板方法与圣骑特有的走位/裂隙交互。
 
 技能格坐标由 skill_panel 配置（first_coords + gap）计算，依赖统一窗口尺寸。
 配置见 tasks/wind_dragon/paladin_wind_dragon.toml。
@@ -11,225 +13,135 @@
 
 from __future__ import annotations
 
-import sys
+import random
 import time
 
-from GameBot.config import config, get_task_view, resolve_bind_cfg
-from GameBot.runner.business.war3 import War3Business
-from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI, get_inventory_hotkeys
-from GameBot.runner.driver import create_dm_client
-from GameBot.runner.ui import run_with_float_window
-from GameBot.utils import StopTaskError, logger, setup_global_exception_hook, setup_log_file
+from GameBot.runner.business.war3.jiubing2.entity_registry import scene_anchor_view
+from GameBot.runner.tasks.war3.jiubing2.wind_dragon.wind_dragon import (
+    WindDragonTask,
+    run_task_entry,
+)
+from GameBot.utils import logger
+from GameBot.utils.exception_handler import CaptureError
 
 
-class PaladinWindDragonTask:
-    """圣骑士风龙挂机 — 图色检测技能就绪即放。"""
+class PaladinWindDragonTask(WindDragonTask):
+    """圣骑士风龙挂机 — 风龙挂机 + 走位开 boss、boss 存续文本检测、定时清地面。"""
 
-    def __init__(
-        self,
-        cfg: dict,
-        task_name: str = "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon",
-        stop_event=None,
-        progress_callback=None,
-        progress_lines_callback=None,
-        dm=None,
-    ):
-        self.task_cfg = cfg
-        # 任务视图：沿 extends 链深合并，变体不写的参数自动从基任务继承
-        self.cfg = get_task_view(cfg, task_name)
-        self.dm = dm or create_dm_client()
-        self._stop_event = stop_event
-        self._progress_callback = progress_callback or (lambda text: None)
-        self._progress_lines_callback = progress_lines_callback
+    DEFAULT_TASK_NAME = "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon"
+    DISPLAY_NAME = "圣骑士风龙挂机"
 
-        self.war3_cfg = cfg.get("war3", {})
-        self.hero_cfg = cfg.get("hero", {})
-        self.war3 = War3Business(self.dm, self.war3_cfg)
-        # target_player 在变体 [this] 里配置，注入 war3 做多开窗口认领
-        self.war3.target_player = self.cfg.get("target_player", "")
-        self.war3.task_name = task_name
-        self.ui = GameUI(self.dm, self.war3_cfg, self.hero_cfg, self.task_cfg, self.war3)
-        self.combat = CombatHelper(self.dm, self.war3_cfg, self.hero_cfg, self.task_cfg, self.war3)
+    # ── 参数与状态 ─────────────────────────────────────────
 
-        self.skills = self._resolve_skills()
-        self.skill_gap = self.cfg.get("skill_gap", 0.3)
-        self.poll_interval = self.cfg.get("poll_interval", 0.2)
-        # 施放确认窗口（秒）：按键到图标变灰存在延迟（含施法前摇），施放后必须观察到
-        # 一次变灰才允许再次施放；超过该时长仍未变灰视为按键被吞（被控制/未生效），允许重按
-        self.cast_confirm_time = self.cfg.get("cast_confirm_time", 2.0)
-        self.f1_min_interval = self.cfg.get("f1_min_interval", 0.6)
-        self.reselect_idle_time = self.cfg.get("reselect_idle_time", 5)
-        self.icon_sim = self.cfg.get("icon_sim", 0.9)
-        self.icon_delta_color = self.cfg.get("icon_delta_color", "202020")
-        self.icon_search_half = self.cfg.get("icon_search_half", [40, 30])
-        # "喂宠物的时间是否到了"的检测间隔（秒），0 表示关闭；实际喂食间隔
-        # 由 jiubing2.toml [pet].feeding_interval（分钟）控制
-        self.pet_feed_interval = self.cfg.get("pet_feed_interval", 0)
+    def _load_params(self):
+        super()._load_params()
         # 找图检测前的鼠标避让位置（防光标/tooltip 遮挡）
         self.mouse_avoid_pos = self.cfg.get("mouse_avoid_pos", [200, 200])
-        # 挂机中裂隙复检间隔（秒）：boss 被打死后裂隙会重新出现，需再次右击开 boss；0 关闭
-        self.boss_check_interval = self.cfg.get("boss_check_interval", 3.0)
-        self._next_rift_check = 0.0
-        self.pet_feed_time = time.time()
-        self._feed_count = 0
+        # 等待裂隙首次出现的上限（秒）：超时未找到则跳过开 boss 直接进入施法
+        self.boss_open_timeout = self.cfg.get("boss_open_timeout", 10)
+        # 开 boss 流程总超时（秒）：循环右击确认裂隙消失的上限；
+        # 超时仍见裂隙则放弃本轮，施法阶段的存续检测会驱动下一轮重试
+        self.boss_reopen_timeout = self.cfg.get("boss_reopen_timeout", 10)
+        # 是否执行开 boss 流程：False 跳过 _open_boss 与 boss 存续检测
+        # （单机测试限制开 boss 时用——存续文本常驻会导致无限重开、永不施法）
+        self.open_boss = self.cfg.get("open_boss", True)
+        # boss 存续判定：施法阶段 OCR 屏幕提示文本，命中说明正在打 boss；
+        # 连续 boss_alive_timeout 秒未命中判 boss 已死，结束本轮重新走位开 boss
+        self.boss_alive_text = self.cfg.get("boss_alive_text", "")
+        self.boss_alive_norm = self.war3._normalize_ocr(self.boss_alive_text)
+        self.boss_alive_timeout = self.cfg.get("boss_alive_timeout", 5)
+        self.boss_alive_interval = self.cfg.get("boss_alive_interval", 1.0)
+        # OCR 检测区域（客户区坐标）：缺省沿用 jiubing2 prompt_text 提示区
+        self.boss_alive_area = self.cfg.get("boss_alive_area") or (
+            self._jiubing2.get("prompt_text", {}).get("area_coords")
+        )
+        if self.open_boss and self.boss_alive_text and not self.boss_alive_area:
+            logger.warning("未配置 boss_alive_area 且无 prompt_text.area_coords，boss 存续检测关闭")
+            self.boss_alive_text = ""
 
-        self._last_f1 = 0.0  # 上次按 F1 时刻（防双击跳镜头）
-        self._last_cast = 0.0  # 上次施放成功时刻
-        self._last_idle_f1 = 0.0  # 上次空闲 F1 重选时刻
-        self._ready_state = {}  # key -> 最近一轮是否就绪（浮窗显示用）
-        self._cast_counts = {}  # key -> 施放次数
-        # key -> 施放后必须观察到图标变灰一次才允许再次施放（防变灰延迟导致重复按）
-        self._need_cd_confirm = {}
-        # key -> 确认截止时间，超时未变灰视为按键被吞，允许重按
-        self._confirm_deadline = {}
-        self.client_center = None  # 客户区中心（target_coords="center" 用）
+    def _init_state(self):
+        super()._init_state()
+        self._next_alive_check = 0.0  # 下次 boss 存续检测时刻（monotonic）
+        self._boss_alive_seen = 0.0  # 最近一次检测到 boss_alive_text 的时刻（monotonic）
+
+    # ── 场景配置 ───────────────────────────────────────────
+
+    @property
+    def _jiubing2(self) -> dict:
+        """jiubing2 通用配置节点（war3.jiubing2）。"""
+        return self.full_cfg.get("war3", {}).get("jiubing2", {})
 
     @property
     def _npc(self) -> dict:
-        """风龙裂隙配置（scenes/wind_dragon.toml [this.npcs.wind_dragon]）。"""
-        return (
-            self.task_cfg.get("war3", {})
-            .get("jiubing2", {})
-            .get("scenes", {})
-            .get("wind_dragon", {})
-            .get("npcs", {})
-            .get("wind_dragon", {})
-        )
+        """风龙裂隙锚点配置（scenes/wind_dragon.toml [this.anchors.wind_dragon]）。"""
+        return scene_anchor_view(
+            self._jiubing2.get("scenes", {}).get("wind_dragon", {}), "wind_dragon")
 
-    # ── 基础 ─────────────────────────────────────────────
+    # ── 挂机循环钩子 ──────────────────────────────────────
 
-    def _resolve_skills(self) -> list:
-        """任务技能列表与英雄技能池合并：this.skills 按 skill（技能名，对应 hero.skills
-        的 desc）引用，key/name/image/targeted 自动带出，任务侧只需写 grid、
-        target_coords 等差异项；旧格式的数值 id 仍兼容。"""
-        pool = self.hero_cfg.get("skills", [])
-        by_name = {s.get("desc"): s for s in pool if s.get("desc")}
-        by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
-        skills = []
-        for s in self.cfg.get("skills", []):
-            base = by_name.get(s.get("skill"), {})
-            if not base and s.get("id") is not None:
-                base = by_id.get(s["id"], {})  # 兼容旧数值 id 引用
-            if not base and not (s.get("key") and s.get("image") and s.get("grid")):
-                logger.warning(f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过')
-                continue
-            merged = {**base, **s}
-            merged["key"] = str(merged.get("key", "")).lower()
-            merged["name"] = merged.get("name") or merged.get("desc") or merged["key"].upper()
-            merged["targeted"] = merged.get("targeted", merged.get("target_type", "self") != "self")
-            skills.append(merged)
-        no_image = [s["name"] for s in skills if not s.get("image")]
-        if no_image:
-            logger.warning(f"以下技能缺少就绪态图标 image，无法检测将永远不就绪：{no_image}")
-        return skills
+    def _prepare(self):
+        """每轮准备：走位归位（顺带重置视角）→ 清地面 → 开 boss（确认裂隙消失）。
 
-    def _interruptible_wait(self, seconds: float):
-        """可被停止信号中断的等待，检测到停止时抛出 StopTaskError。"""
-        if self._stop_event is not None:
-            if self._stop_event.wait(seconds):
-                raise StopTaskError("用户请求停止任务")
-        else:
-            time.sleep(seconds)
-
-    def _reselect_hero(self):
-        """按 F1 重选英雄（施放前必调）；距上次 F1 不足 f1_min_interval 时等待补足，
-        既保证每次施放前都选中英雄，又避免两次 F1 间隔过短被游戏判定为双击跳镜头。"""
-        elapsed = time.monotonic() - self._last_f1
-        if elapsed < self.f1_min_interval:
-            self._interruptible_wait(self.f1_min_interval - elapsed)
-        self.dm.key_press_char("F1")
-        self._last_f1 = time.monotonic()
-        # F1 与后续技能键之间用 general_time，间隔太短游戏可能丢键
-        self._interruptible_wait(self.war3_cfg.get("general_time", 0.3))
-
-    # ── 技能检测与施放 ────────────────────────────────────
-
-    def _icon_area(self, skill: dict) -> list:
-        """技能格中心的图标检测区域 [x1, y1, x2, y2]（客户区坐标）。"""
-        cx, cy = self.ui.get_skill_coords(*skill["grid"])
-        hw, hh = self.icon_search_half
-        return [cx - hw, cy - hh, cx + hw, cy + hh]
-
-    def _is_ready(self, skill: dict) -> bool:
-        """图标与就绪态图片匹配 = 冷却完毕可施放；不匹配（变灰/扫层）= 冷却中。"""
-        x1, y1, x2, y2 = self._icon_area(skill)
-        index, _, _ = self.dm.find_pic(
-            x1,
-            y1,
-            x2,
-            y2,
-            skill["image"],
-            sim=self.icon_sim,
-            delta_color=self.icon_delta_color,
-        )
-        return index != -1
-
-    def _target_coords(self, skill: dict):
-        """指向性技能目标坐标："center" 或缺省取客户区中心。"""
-        coords = skill.get("target_coords")
-        if coords == "center" or not coords:
-            return self.client_center
-        return coords
-
-    def _cast(self, skill: dict):
-        """施放一次技能。
-
-        - self_cast：Alt+技能键 自我施放，完全不碰鼠标，免疫视角偏移（推荐用于
-          可对自己/友军施放的指向性技能）
-        - 其余：F1 重选英雄 → 按键 → 指向性技能则移动并点击目标
+        首轮即开局流程；boss 已死结束的轮次回到这里即完成"重开"——
+        首开与重开是同一子流程，无需单独的重开方法。
         """
-        key_time = self.war3_cfg.get("key_time", 0.1)
-        key = skill["key"]
-        self_cast = skill.get("self_cast", False)
-        targeted = skill.get("targeted") and not self_cast
-
-        self._reselect_hero()
-
-        if self_cast:
-            # Alt+技能键 = war3 自我施放
-            self.dm.key_down_char("alt")
-            self._interruptible_wait(key_time)
-            self.dm.key_press_char(key)
-            self.dm.key_up_char("alt")
+        self._walk_to_start()
+        # 开 boss 前先清地面：boss 掉落物会遮挡裂隙检测区域导致漏检
+        self._clear_ground()
+        if self.open_boss:
+            self._open_boss()
         else:
-            self.dm.key_press_char(key)
-            if targeted:
-                self._interruptible_wait(key_time)
-                self.dm.move_to(*self._target_coords(skill))
-                self._interruptible_wait(key_time)
-                self.dm.left_click()
-        self._cast_counts[key] = self._cast_counts.get(key, 0) + 1
-        self._last_cast = time.monotonic()
-        # 进入施放确认：需观察到图标变灰一次才能再放，防止变灰延迟导致重复施放
-        self._need_cd_confirm[key] = True
-        self._confirm_deadline[key] = self._last_cast + self.cast_confirm_time
-        logger.info(f"施放 {skill.get('name', key.upper())}（第 {self._cast_counts[key]} 次）")
+            logger.info("open_boss=false，跳过开 boss 与存续检测（测试模式）")
+        # 本轮施法的存续计时从这里起算：boss 开启到提示文本出现有延迟，
+        # 以"刚命中过"初始化给 boss_alive_timeout 的宽限期，避免误判已死
+        now = time.monotonic()
+        self._boss_alive_seen = now
+        self._next_alive_check = now
 
-    def _feed_pet(self):
-        """喂宠物（实际间隔由 jiubing2.toml [pet].feeding_interval 控制）。
+    def _boss_alive(self) -> bool:
+        """OCR 屏幕提示区一次，命中 boss_alive_text = boss 还在打（识别失败按未命中）。"""
+        try:
+            text = self.war3._ocr_region_text({"area_coords": self.boss_alive_area})
+        except CaptureError:
+            raise
+        except Exception as e:
+            logger.debug(f"boss 存续文本识别异常: {e}")
+            return False
+        if self.boss_alive_norm in self.war3._normalize_ocr(text):
+            return True
+        logger.debug(f"未命中 boss 存续文本，最近OCR识别: [{text}]")
+        return False
 
-        先按 F1 确保英雄选中——背包物品快捷键要求持有物品的 Unit 处于选中状态。
-        """
-        self._reselect_hero()
-        old_feed_time = self.pet_feed_time
-        self.combat.feed_pet(self, self._stop_event)
-        # feed_pet 内部更新 pet_feed_time，通过时间变化判断是否实际喂食
-        if self.pet_feed_time != old_feed_time:
-            self._feed_count += 1
+    def _round_over(self) -> bool:
+        """周期性 OCR 检测 boss 存续文本：命中说明正在打 boss，继续施法；
+        连续 boss_alive_timeout 秒未命中 → boss 已死，结束本轮施法，
+        外层重新走位、复检裂隙开 boss。"""
+        if not self.open_boss or not self.boss_alive_text:
+            return False
+        now = time.monotonic()
+        if now < self._next_alive_check:
+            return False
+        self._next_alive_check = now + self.boss_alive_interval
+        if self._boss_alive():
+            self._boss_alive_seen = now
+            return False
+        if now - self._boss_alive_seen <= self.boss_alive_timeout:
+            return False
+        logger.info(f"{self.boss_alive_timeout}s 未检测到“{self.boss_alive_text}”（boss 已死），本轮结束，重新走位开 boss")
+        return True
 
-    def _report_lines(self):
-        """刷新浮窗多行状态：各技能施放次数。"""
-        if not self._progress_lines_callback:
+    # ── 清地面 ────────────────────────────────────────────
+
+    def _clear_ground(self):
+        """发清理指令（command.clear_nearby，如 -delh）清除英雄附近地面物品，
+        防掉落物遮挡裂隙检测区域。每轮开 boss 前调用一次。"""
+        cmd = self._jiubing2.get("command", {}).get("clear_nearby")
+        if not cmd:
             return
-        lines = [
-            f"{skill.get('name', skill['key'].upper())}：{self._cast_counts.get(skill['key'], 0)} 次"
-            for skill in self.skills
-        ]
-        if self.pet_feed_interval > 0:
-            lines.append(f"喂宠物：{self._feed_count} 次")
-        self._progress_lines_callback(lines)
+        self.war3.send_msg(cmd, stop_event=self._stop_event)
+        logger.info("已清理英雄附近地面物品")
 
-    # ── 主流程 ──────────────────────────────────────────
+    # ── 走位与开 boss ────────────────────────────────────
 
     def _walk_to_start(self):
         """回到起始位置：小地图切视角 → 走到裂隙附近（npc.coords + walk_offset）。"""
@@ -243,8 +155,8 @@ class PaladinWindDragonTask:
         self.war3.move_to_minimap_point(
             npc.get("mini_coords"),
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=npc.get("walk_mode", 1),
-            wait_time=npc.get("time", 5),
+            mode=self.cfg.get("npc_walk_mode", 1),
+            wait_time=self.cfg.get("npc_walk_time", 5),
             stop_event=self._stop_event,
         )
         logger.info("已走到风龙裂隙附近")
@@ -256,7 +168,7 @@ class PaladinWindDragonTask:
         if not region:
             return None
         # 裂隙图为通用机制（jiubing2.toml [boss_rift]），场景侧只配区域
-        rift_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("boss_rift", {})
+        rift_cfg = self._jiubing2.get("boss_rift", {})
         image = rift_cfg.get("image", "rift.bmp")
         offset = rift_cfg.get("click_offset", [0, 0])
         sim = rift_cfg.get("sim", 0.9)
@@ -265,180 +177,77 @@ class PaladinWindDragonTask:
         self.dm.move_to(*self.mouse_avoid_pos)
         self._interruptible_wait(0.15)
         index, x, y = self.dm.find_pic(
-            region[0], region[1], region[2], region[3], image, sim=sim, delta_color=delta_color
+            *region, image, sim=sim, delta_color=delta_color
         )
         if index == -1:
             return None
         return x + offset[0], y + offset[1]
 
-    def _click_rift(self, cx, cy):
-        """右击裂隙坐标开启 boss。"""
+    def _click_rift(self, cx, cy, attempt: int):
+        """右击裂隙坐标开启 boss。
+
+        首次右击用找图命中点；重试时在检测范围内随机偏移——裂隙可能被其他
+        玩家部分遮挡，固定点右击会落在玩家身上（右键只是移动指令，不触发开怪）。
+        """
+        if attempt > 1:
+            region = self._npc.get("boss_rift_coords")
+            if region:
+                cx = random.randint(region[0], region[2])
+                cy = random.randint(region[1], region[3])
         self.dm.move_to(cx, cy)
         self._interruptible_wait(self.war3_cfg.get("general_time", 0.3))
         self.dm.right_click()
-        logger.info(f"已右击裂隙 ({cx},{cy}) 开启 boss")
+        logger.info(f"已右击裂隙 ({cx},{cy}) 开启 boss（第 {attempt} 次）")
 
     def _open_boss(self):
-        """开局开 boss：最长等待 boss_open_timeout，循环找裂隙图，命中右击；超时跳过。"""
-        npc = self._npc
-        if not npc.get("boss_rift_coords"):
+        """开 boss：循环"找裂隙 → 右击 → 等待"，确认裂隙消失（连续两次未命中）才返回。
+
+        必须循环右击而非点一次：战斗后英雄可能已离开裂隙，右键只下达"走过去
+        交互"的移动指令，单次点击后没有任何开启确认；且找图偶发漏检，连续
+        两次未命中才算裂隙消失。施法在本流程期间天然暂停，给交互留时间。
+
+        - boss_open_timeout：等待裂隙首次出现的上限，超时未找到直接返回进入挂机
+        - boss_reopen_timeout：整个流程的总超时，超时仍见裂隙则放弃本轮
+          （施法阶段复检会驱动下一轮重试）
+        """
+        if not self._npc.get("boss_rift_coords"):
             logger.warning("风龙场景未配置 boss_rift_coords，跳过开 boss")
             return
-        timeout = self.cfg.get("boss_open_timeout", 10)
-        deadline = time.monotonic() + timeout
-        while True:
+        find_deadline = time.monotonic() + self.boss_open_timeout
+        deadline = time.monotonic() + self.boss_reopen_timeout
+        clicked = False
+        miss_streak = 0
+        attempt = 0
+        while time.monotonic() < deadline:
             pos = self._find_rift()
             if pos:
-                self._click_rift(*pos)
-                return
-            if time.monotonic() >= deadline:
-                logger.warning(f"{timeout}s 内未在裂隙区域找到裂隙图，跳过开 boss 直接进入挂机")
-                return
-            self._interruptible_wait(self.poll_interval)
-
-    def _recheck_boss(self):
-        """挂机中周期性复检裂隙：boss 被打死后裂隙重新出现，命中即右击再开。"""
-        if self.boss_check_interval <= 0 or not self._npc.get("boss_rift_coords"):
-            return
-        now = time.monotonic()
-        if now < self._next_rift_check:
-            return
-        self._next_rift_check = now + self.boss_check_interval
-        pos = self._find_rift()
-        if pos:
-            self._click_rift(*pos)
-
-    def run_core(self, hwnd):
-        """核心挂机循环 — 假设窗口已绑定。"""
-        self.war3.set_client_size(hwnd)
-        x1, y1, x2, y2 = self.dm.get_client_rect(hwnd)
-        self.client_center = [(x2 - x1) // 2, (y2 - y1) // 2]
-        self._last_cast = time.monotonic()
-
-        # 挂机前准备：走到风龙裂隙附近 → 找图开 boss → 进入施法循环
-        self._walk_to_start()
-        self._open_boss()
-
-        # 喂宠物计时从进挂机循环起算，首次喂食在 feeding_interval 后触发
-        self.pet_feed_time = time.time()
-        feed_timer = time.time()
-
-        skill_names = "、".join(f"{s['key'].upper()}{s.get('name', '')}" for s in self.skills)
-        logger.info(f"圣骑士风龙挂机开始：技能 {skill_names}，客户区中心 {self.client_center}")
-
-        while True:
-            if self._stop_event is not None and self._stop_event.is_set():
-                raise StopTaskError("用户请求停止任务")
-
-            # 定时喂宠物：pet_feed_interval 为"是否到喂食时间"的检测间隔，
-            # 实际喂食间隔由 jiubing2.toml [pet].feeding_interval（分钟）控制
-            if self.pet_feed_interval > 0 and time.time() - feed_timer >= self.pet_feed_interval:
-                self._feed_pet()
-                feed_timer = time.time()
-
-            # 裂隙复检：boss 死后裂隙重现，命中即右击再开
-            self._recheck_boss()
-
-            casted = False
-            for skill in self.skills:
-                if self._stop_event is not None and self._stop_event.is_set():
-                    raise StopTaskError("用户请求停止任务")
-                ready = self._is_ready(skill)
-                key = skill["key"]
-                self._ready_state[key] = ready
-
-                if self._need_cd_confirm.get(key):
-                    if not ready:
-                        # 图标已变灰，确认技能真实放出进入 CD
-                        self._need_cd_confirm.pop(key)
-                        continue
-                    if time.monotonic() < self._confirm_deadline.get(key, 0):
-                        # 确认窗口内图标仍未变灰：变灰延迟中，跳过不重复按
-                        continue
-                    # 超时仍未变灰 → 按键被吞（被控制/未生效），解除确认允许重按
-                    self._need_cd_confirm.pop(key)
-                    logger.warning(f"{skill.get('name', key.upper())} 按键疑似被吞（未观察到变灰），重新施放")
-
-                if ready:
-                    self._cast(skill)
-                    casted = True
-                    # 后摇：两次施放之间的最小间隔
-                    self._interruptible_wait(self.skill_gap)
-
-            self._report_lines()
-
-            if not casted:
-                # 长时间无任何技能就绪，可能英雄选中丢失，按一次 F1 兜底
-                now = time.monotonic()
-                if (
-                    self.reselect_idle_time > 0
-                    and now - self._last_cast >= self.reselect_idle_time
-                    and now - self._last_idle_f1 >= self.reselect_idle_time
-                ):
-                    self._reselect_hero()
-                    self._last_idle_f1 = now
+                miss_streak = 0
+                attempt += 1
+                self._click_rift(*pos, attempt)
+                clicked = True
+                # 右击后等 1s：给"走到裂隙+触发开怪"留时间，勿马上重找重按
+                self._interruptible_wait(1.0)
+            elif not clicked:
+                if time.monotonic() >= find_deadline:
+                    logger.warning("超时未在裂隙区域找到裂隙图，跳过开 boss 直接进入挂机")
+                    return
+                # 走位后尚未点成就找不到：偶发漏检或位置异常，继续轮询到超时
                 self._interruptible_wait(self.poll_interval)
-
-    def _bind_cfg(self) -> dict:
-        """绑定参数（按 war3.bind_mode 选择前台/后台参数表）。"""
-        bind_cfg = resolve_bind_cfg(self.war3_cfg)
-        if bind_cfg.get("bind_mode") == "background":
-            logger.info(f"使用后台绑定: {bind_cfg}")
-        return bind_cfg
-
-    def _find_war3_hwnd(self) -> int:
-        """查找 war3 窗口（委托 War3Business.find_game_window 按绑定模式选择）。"""
-        return self.war3.find_game_window()
-
-    def run(self):
-        """主入口 — 查找窗口、绑定、统一窗口尺寸、运行挂机循环。"""
-        if not self.skills:
-            logger.error("未配置技能列表（this.skills）")
-            return
-
-        if self.pet_feed_interval > 0 and not get_inventory_hotkeys(self.hero_cfg, 9):
-            logger.warning("未装备宠物食物（物品 id=9），定时喂宠物将不会生效")
-
-        hwnd = self._find_war3_hwnd()
-        if not hwnd:
-            logger.error("未找到 war3 窗口")
-            return
-
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
-        with self.dm.bind_window(hwnd, bind_cfg=self._bind_cfg()):
-            self.run_core(hwnd)
-
-        summary = "，".join(f"{k.upper()} {v} 次" for k, v in self._cast_counts.items())
-        logger.info(f"圣骑士风龙挂机结束：{summary or '无施放'}")
+            else:
+                miss_streak += 1
+                if miss_streak >= 2:
+                    logger.info("裂隙已消失，boss 开启完成")
+                    return
+                self._interruptible_wait(self.poll_interval)
+        if clicked:
+            logger.warning(f"{self.boss_reopen_timeout}s 内裂隙仍在，本轮开 boss 未确认，恢复挂机")
+        else:
+            # 裂隙始终找不到：可能走位已触发开怪，也可能检测漏检，均恢复挂机
+            logger.info("裂隙不可见，恢复挂机")
 
 
 def main():
-    setup_global_exception_hook()
-    # 命令行参数可指定变体配置名（如 paladin_wind_dragon_善木木 认领指定玩家窗口）
-    # 用法：python -m GameBot.runner.tasks.war3.jiubing2.wind_dragon.paladin_wind_dragon paladin_wind_dragon_善木木
-    base_task_name = "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon"
-    task_name = base_task_name
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.wind_dragon.{leaf_arg}"
-    cfg = config.load_task(task_name)
-
-    setup_log_file("圣骑士风龙")
-    logger.info("############################# 圣骑士风龙挂机 #############################")
-    if task_name != base_task_name:
-        logger.info(f"使用指定配置: {task_name}")
-
-    def task_wrapper(stop_event, progress_callback=None, **kwargs):
-        PaladinWindDragonTask(
-            cfg,
-            task_name=task_name,
-            stop_event=stop_event,
-            progress_callback=progress_callback,
-            progress_lines_callback=kwargs.get("progress_lines_callback"),
-        ).run()
-
-    run_with_float_window("圣骑士风龙", task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {}))
+    run_task_entry(PaladinWindDragonTask)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@
     uv run python -m GameBot.config explain <配置名> <dot路径>          # 查某个键的值与写入来源链
     uv run python -m GameBot.config dump <配置名> [--annotate] [--out 文件]  # 导出合并后的有效配置
     uv run python -m GameBot.config lint                                # 结构校验全部 TOML（不执行任务）
+    uv run python -m GameBot.config todos <配置名>                      # 列出配置闭包内全部 todo 占位
     uv run python -m GameBot.config new <配置名>                        # 生成新任务/变体配置模板
 
 示例：
@@ -132,6 +133,21 @@ def _cmd_dump(config_name: str, annotate: bool, out: str) -> int:
         print(f"已写入 {out}")
     else:
         print(text)
+    return 0
+
+
+def _cmd_todos(config_name: str) -> int:
+    from GameBot.config import collect_todos
+
+    result = config.load_task(config_name)
+    entries = collect_todos({k: v for k, v in result.items() if k != "_extends"})
+    if not entries:
+        print("无占位")
+        return 0
+    for e in entries:
+        fields = "<整条>" if e.fields is None else "[" + ", ".join(e.fields) + "]"
+        print(f"{e.path}  {fields}")
+    print(f"\n共 {len(entries)} 处占位")
     return 0
 
 
@@ -346,6 +362,9 @@ def main() -> int:
 
     sub.add_parser("lint", help="结构校验全部 TOML（不执行任务）")
 
+    p = sub.add_parser("todos", help="列出配置闭包内全部 todo 占位")
+    p.add_argument("config_name")
+
     p = sub.add_parser("new", help="生成新任务/变体配置模板")
     p.add_argument("config_name", help="如 war3.jiubing2.tasks.others.my_task 或 ...endless_玩家名")
 
@@ -358,6 +377,8 @@ def main() -> int:
         return _cmd_dump(args.config_name, args.annotate, args.out)
     if args.cmd == "lint":
         return _cmd_lint()
+    if args.cmd == "todos":
+        return _cmd_todos(args.config_name)
     if args.cmd == "new":
         return _cmd_new(args.config_name)
     return 1

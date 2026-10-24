@@ -25,6 +25,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 ## 编码规范
 - 配置值不要硬编码在代码中，应从 TOML 配置文件读取
 - 物品快捷键从英雄配置的 `inventory` 列表获取，不要硬编码
+- 代码引用物品用 `ItemTable` key（如 `ItemTable.from_cfg(cfg).item_id("pet_food")`），禁止写数字 id
 - 修改代码前先阅读相关配置文件和业务层代码
 - 遵循现有 TOML 配置继承机制；任务代码取自身参数用 `get_task_view(cfg, task_name)`（旧 `cfg["task"]` 已废弃）
 - 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 TOML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
@@ -131,6 +132,9 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 而非读图并发本身。新认领协议归属判定为纯只读（进程关系比对 + 互斥锁），
 读图期天然零窗口操作；进游戏后仍按"等待 → 统一尺寸 → 绑定"顺序操作。
 - 启动要求：账号停留在 **KK 房间**内（创建好密码房即可运行）
+- **前提：多开场景必须保证各 KK 客户端未使用过"切换账号"功能**——切换账号后
+  同一 Platform.exe 进程内登录的账号已变，但注册表 `kk_pid→player` 映射仍指向
+  旧账号，归属判定会错认窗口；切换过账号须重启该客户端再跑
 - 注意：浮窗停止键 NumPad- 是全局热键，两个脚本同时按会一起停；单独停用各浮窗 ✕ 按钮
 
 ## EXE 打包（exe/build_all.py）
@@ -161,9 +165,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - 更新 OpenSpec：`openspec update`（刷新技能/命令文件）
 - OpenSpec 生成的 spec/tasks 仍须遵守本文件所有规则
 
-## GitHub 认证（gh CLI）
+## GitHub
 
-- `gh` 已持久化登录（`%APPDATA%\GitHub CLI\hosts.yml`，账号 sjdgbhb），
-  直接执行 `gh` 命令即可，不要要求用户手动 `gh auth login`
 - dev/main 分支受保护：合入必须走 PR（`gh pr create --base dev` + `gh pr merge`），
   直接 push 会被仓库规则拒绝

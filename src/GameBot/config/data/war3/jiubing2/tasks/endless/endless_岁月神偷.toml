@@ -16,10 +16,10 @@ y = 500
 target_player = "岁月神偷"
 
 [war3.jiubing2.tasks.endless.endless]
-games = 2
+games = 8
 
 [war3.jiubing2.tasks.endless.endless_single]
-max_level = 15
+max_level = 46
 
 # 多开认领必须后台绑定：直接覆盖命名空间级默认值
 [war3]

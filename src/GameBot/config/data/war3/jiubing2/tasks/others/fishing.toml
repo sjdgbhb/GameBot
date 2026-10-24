@@ -19,26 +19,22 @@ inventory = [
 [this]
 name = "钓鱼"
 max_times = 10000  # 抛竿次数
-fishing_interval_time = 1.5  # 钓鱼间隔
+fishing_interval_time = 0.1  # 钓鱼间隔
 clear_nearby_probability = 0  # 每次收竿后清理英雄附近物品的概率（0~1），0 = 禁用
-mode = 0  # 以何种方法检测中钩，0找色（红色三角形填充），1找图
 hook_coords = [943, 520]  # 鱼钩位置
 is_test_check = false  # 是否测试中钩区域
 [this.check]
-# 预判收竿：填充循环周期稳定（实测 ~3.1s），用红色出现时刻+周期推算下次出现时刻，
-# 提前 retract_lead_time 秒按键，补偿按键到游戏执行的固有延迟（约 100~200ms）。
-# 周期跨竿缓存：首竿等 2 次红色出现实测周期，后续竿只等 1 次即可出手（每竿省约 3 秒）
-retract_lead_time = 0.1  # 提前量（秒）。收竿仍偏晚则调大，收竿过早（红色未出现就收）则调小
-hook_sim = 1  # 中钩颜色/找图相似度（越低越早检测到，但可能误触）
-# 找图
-hook_status_image = "hook_status.bmp"  # 中钩图片
+# 中钩检测：填充排两格三角形恒相邻（收竿窗口 ~210ms）。红像素突增（三角形
+# 翻格 0→113/139，离散一跳到底）标记红出现时刻——首次突增仅作锚点不按，
+# 红出现周期写死 3s（实测），锚点+red_period 时刻收竿（注入延迟让落点自然
+# 进入红窗口），锚定后不再响应红像素变化。
+red_period = 3.0  # 红出现周期（秒），实测 ~3s 写死，不做实机测量
+hook_count_jump = 80  # 红像素突增阈值（单个三角形填红约 100px）
 status_area_coords = [850, 350, 1200, 450]  # 检测是否中钩的区域
 hook_delta_color = '202020'  # 中钩颜色色差（越大越宽松）
-# 找色
 hook_color = 'ff0000'  # 中钩三角形填充的颜色
-hook_attempts = 200  # 一次钓鱼的检测次数
-hook_check_interval = 0.005  # 轮询间隔（秒），忙循环时不使用
-hook_timeout = 15  # 一次钓鱼等待中钩的超时时间（秒）
+hook_check_interval = 0.005  # 轮询间隔（秒）
+hook_timeout = 8  # 一次钓鱼等待中钩的超时时间（秒）
 
 # 后台绑定：覆盖命名空间级默认值（war3.toml/kk.toml 默认 foreground）
 [war3]

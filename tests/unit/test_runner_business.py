@@ -15,6 +15,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.common.items import with_items
+
 pytestmark = [pytest.mark.unit]
 
 # Mock Windows COM 依赖
@@ -304,7 +306,7 @@ class TestEndlessRunnerOnArrive(unittest.TestCase):
             combat,
             war3_cfg={"general_time": 0.3, "key_time": 0.05},
             hero_cfg={},
-            cfg={"game": {}, "command": {}, "prompt_text": {}},
+            cfg=with_items({"game": {}, "command": {}, "prompt_text": {}}),
         )
         return runner
 

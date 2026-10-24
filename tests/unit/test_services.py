@@ -150,11 +150,26 @@ class TestLoadItemsAndCommands:
 
     def test_load_items(self, services_config_dir):
         """应从 base.toml 读取物品定义表。"""
-        _write_base(services_config_dir, '[[this.items]]\nid = 1\nname = "铁剑"\n[[this.items]]\nid = 2\nname = "木盾"\n')
+        _write_base(
+            services_config_dir,
+            '[[this.items]]\nid = 1\nkey = "iron_sword"\nname = "铁剑"\n'
+            '[[this.items]]\nid = 2\nkey = "wood_shield"\nname = "木盾"\n',
+        )
         result = services.load_items()
         assert len(result) == 2
-        assert result[0] == {"id": 1, "name": "铁剑"}
-        assert result[1] == {"id": 2, "name": "木盾"}
+        assert result[0] == {"id": 1, "name": "铁剑", "key": "iron_sword"}
+        assert result[1] == {"id": 2, "name": "木盾", "key": "wood_shield"}
+
+    def test_resolve_inventory_alias_and_key(self, services_config_dir):
+        """inventory 物品名解析同时识别别名与 key（与 load_task 共用 derive.resolve_item_names）。"""
+        _write_base(
+            services_config_dir,
+            '[[this.items]]\nid = 4\nkey = "menethil_scroll"\nname = "米奈希尔传送卷轴"\n'
+            'aliases = ["米奈希尔传送券"]\n',
+        )
+        inv = [{"slot": 0, "item": "米奈希尔传送券"}, {"slot": 1, "item": "menethil_scroll"}]
+        services._resolve_inventory_item_names(inv)
+        assert inv == [{"slot": 0, "item_id": 4}, {"slot": 1, "item_id": 4}]
 
     def test_load_items_missing_file(self, services_config_dir):
         """base.toml 不存在时应返回空列表。"""

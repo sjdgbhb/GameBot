@@ -30,13 +30,8 @@ bind_mode = "background"  # 后台模式，默认使用前台，即foreground
 [kk]
 bind_mode = "background"  # 后台模式，默认使用前台，即foreground
 
-# 鱼点步行点（森之城内）：小地图切视角 → 点击目标点移动
-[this.fishing_spot]
-desc = "森之城钓鱼点"
-mini_coords = [138,961]   # TODO: 鱼点小地图坐标（实测后填写）
-coords = [945,462]        # TODO: 切视角后鱼点旁目标点屏幕坐标（实测后填写）
-walk_mode = 2          # 0右键移动 / 1A+左键 / 2M+左键
-time = 15              # TODO: 步行等待时间（秒）
+# 鱼点步行点：执行场景路线 forest_city.fishing_spot（scenes/forest_city.toml [this.edges.routes.fishing_spot]）
+# 变体要调整点位可写 [war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot] 按字段覆盖
 
 # 钓鱼参数覆盖（绝对寻址：直接打到 tasks.others.fishing 节点）
 [war3.jiubing2.tasks.others.fishing]

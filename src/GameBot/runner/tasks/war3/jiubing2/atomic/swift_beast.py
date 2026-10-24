@@ -9,6 +9,7 @@ from GameBot.inference import get_inference_client
 from GameBot.runner import create_dm_client
 from GameBot.runner.business.war3 import War3Business
 from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI
+from GameBot.runner.business.war3.jiubing2.entity_registry import scene_anchor_view
 from GameBot.runner.tasks.war3.jiubing2.atomic.base import AtomicTaskBase
 from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import logger, setup_log_file
@@ -26,7 +27,7 @@ class SwiftBeastTask(AtomicTaskBase):
     def _npc(self) -> dict:
         """任务 NPC（月之女祭司狄安娜，森之城场景）。"""
         scenes = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {})
-        return scenes.get("forest_city", {}).get("npcs", {}).get("diana", {})
+        return scene_anchor_view(scenes.get("forest_city", {}), "diana")
 
     def _on_point_arrival(self, pt: dict, complete_event) -> None:
         """到达路线点后执行 actions。"""

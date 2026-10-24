@@ -15,8 +15,9 @@
   工具模块、子进程等拿不到注入的，自行 `load_task`
 - **路径解析**：`config.resolve_path(value)` 相对路径 → project_root 绝对路径
 - **自动处理**：物品名→item_id 解析（hero `inventory` 与任务路径点
-  `actions` 中 `type="item"` 的 `item = "名称"` 写法统一解析，业务侧只读
-  `item_id`）、快捷键格子注入
+  `actions` 中 `type="item"` 的 `item = "..."` 写法统一解析，`item` 可写显示名、
+  别名 `aliases` 或稳定 `key`，业务侧只读 `item_id`）、快捷键格子注入
+- **占位约定**：`collect_todos(node)` 识别 `todo` 占位标记（见下文"占位约定"）
 
 ## 引擎架构
 
@@ -28,7 +29,7 @@
 | `loader.py` | 文件加载缓存、配置名→路径映射、`[this]` 展开、命名空间拆分 |
 | `resolver.py` | DFS 后序依赖解析、循环依赖检测、extends 分层约束 |
 | `builder.py` | 按加载顺序合并、深度合并、英雄互斥、provenance 记录 |
-| `derive.py` | `get_task_view`（任务视图）、`resolve_item_names`/`resolve_action_item_names`（物品名→item_id）、`resolve_bind_cfg`/`force_bind_mode`（bind 调用时选择） |
+| `derive.py` | `get_task_view`（任务视图）、`resolve_item_names`/`resolve_action_item_names`（物品名/别名/key→item_id）、`resolve_bind_cfg`/`force_bind_mode`（bind 调用时选择）、`collect_todos`（占位收集） |
 | `user.py` | `user_configs.json` 加载与覆盖（`_USER_KEY_ROUTES` 路由表） |
 | `core.py` | `Config` 单例（纯加载器）：`load_task` / `resolve_path` / `get_provenance` |
 
@@ -106,6 +107,157 @@ bind_cfg = resolve_bind_cfg(kk_cfg)           # 按 ns.bind_mode 选前/后台�
 - 绑定参数不预写 `ns.bind` 派生字段，调用点 `resolve_bind_cfg(ns_cfg)` 实时选表；
   需要强制模式时可用 `force_bind_mode(cfg, "background")`（如手动测试脚本）
 - 配置值不要硬编码进代码；物品快捷键从 `hero.inventory` 取
+- 代码引用物品用 `ItemTable` 的 key（`ItemTable.from_cfg(cfg).item_id("pet_food")`），禁止写数字 id
+
+## 物品表（`jiubing2.toml` 的 `items`）
+
+物品定义的唯一来源，web 前端与 `load_task` 读同一张表：
+
+```toml
+items = [
+  {id = 0, key = "pickup", name = "拾取", cd = 0},
+  {id = 4, key = "menethil_scroll", name = "米奈希尔传送卷轴", cd = 32, delay = 4,
+   landing = "menethil.resurrection_stone", aliases = ["米奈希尔传送券"]},
+]
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | 数字持久化标识（`hero.inventory`/web/`user_configs.json` 的 `item_id`），**不得重新编号** |
+| `key` | 是 | 稳定字符串标识（ASCII 小写下划线），代码与编排按它引用 |
+| `name` | 是 | 显示名，只在这里定义；不得含 `.`/`*`/空白；改名时旧名放 `aliases` |
+| `cd` | 是 | 冷却秒数（非负，**无缺省值**，是使用前置条件而非耗时）；未实测的估计值标 `todo = ["cd"]` |
+| `delay` | 否 | 施法延迟秒数（非负）：使用到落点的耗时，即物品边代价 |
+| `landing` | 否 | 使用后到达的位置（只有传送卷有），须是具体位置 `<场景>.<锚点>` |
+| `aliases` | 否 | 旧名/别名列表 |
+
+id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查。
+
+## 实体注册表与位置写法
+
+`runner/business/war3/jiubing2/entity_registry.py`：`ItemTable`（只读物品表）与
+`EntityRegistry`（层级/场景/锚点/路线/传送边 + 物品表），由已加载的 cfg 闭包构建，不 `load_task`。
+
+- **层级**：`jiubing2.toml` 的 `[this.layers.<id>]`（`kk_room` KK房间、`ingame` 局内），只有 id 与显示名，不挂锚点
+- **场景**：各 `scenes/<场景id>.toml` 的 `[this]` 顶层字段（`name`、`layer`、可选 `aliases`），
+  场景 id = 文件名。**场景全部锚点在 `[this.anchors]` 统一列出**，每条目写 `name`/`desc`/
+  `aliases` 与接近数据 `mini_coords`/`coords`/`walk_offset`。**锚点即实体记录**：NPC 的交互
+  数据（任务格 `*_grid`、`board`/`skill` 子表、`boss_rift_coords` 等）也写在锚点条目上；
+  与同键 `edges.teleport.<id>` 条目关联（锚点即该传送圈，`name`/`desc`/坐标缺省继承条目值，
+  两边都写时必须一致否则报错）；未在 `anchors` 列出的 teleport 条目不作锚点
+- **位置（状态）写法**：点分两段，每段接受 id / 显示名 / 别名
+
+| 类型 | 写法 | 含义 |
+|---|---|---|
+| 具体位置 | `forest_city.diana` / `森之城.狄安娜` | 场景内的锚点 |
+| 区域 | `forest_city.*` / `局内.*` | 区域内任意位置 |
+| 层级 | `KK房间` | 没有场景的层级本身 |
+
+  有场景的层级只能写 `局内.*`；层级不挂锚点（出生点写 `酒馆.出生点`）；三段及以上报错。
+  `covers(required, provided)` 判断位置是否落在范围内（如 `森之城.鱼点` 落在 `局内.*`）。
+- **闭包延迟校验**：引用当前闭包外的场景不在构建时报错，查询/使用时才报"场景不在当前配置闭包"
+  （提示需要 extends 的 `war3.jiubing2.scenes.<id>`）；场景名拼错由全量校验发现：
+  `uv run python -m GameBot.runner.business.war3.jiubing2.entity_registry check`
+
+### 路线（以 id 为键的表，只走场景内）
+
+写在 `from` 所属场景的文件里，以 `<场景id>.<路线id>` 引用（路线 id = 终点）。`from`/`to` 必须同为
+本场景**具体锚点**（区域起点仅物品边 `ingame.*` 用；`*`-from 路线的固定耗时必然造假）。
+跨场景移动拆"路线→传送边→路线"，由编排器拼接，`time` 各自独立：
+
+```toml
+# scenes/forest_city.toml
+[this.edges.routes.diana]
+from = "forest_city.menethil_waygate"   # 本场景具体锚点
+to = "forest_city.diana"                # 本场景具体锚点
+time = 5                                # 路线级耗时（选路代价 + 点缺省等待）
+walk_mode = 2                           # 路线级走法（0右键 / 1A+左键 / 2M+左键）
+# points 省略 = 用 to 锚点的接近数据（mini_coords/coords/walk_offset）直接走
+```
+
+显式 `points` 时每个点恰好是一种：普通走点（`mini_coords`/`coords` 必填，`walk_mode`/`time`
+可覆盖路线级值）、`teleport`（引用 `edges.teleport.*` 条目）、`npc`（引用 `anchors.*`
+锚点点位，coords + walk_offset）；字段不全在构建时报错，执行时不补默认值。执行用
+`War3Business.walk_points(route.points)`，须在调用方的 `bind_window` 上下文内调用。
+
+### 接近走段（from = "场景.*" 的路线）
+
+`walk_mode`/`time` 是边属性（怎么走/走多久），不属于锚点（位置）。"场景内任意位置 → 锚点"
+的接近走段就是一条 `from` 为区域起点的**场景内路线**（业务导航用，如卷轴落地→复活石、
+皇宫入口→无尽NPC）：
+
+```toml
+# scenes/menethil.toml
+[this.edges.routes.resurrection_stone]
+from = "menethil.*"                  # 区域起点 = 场景内任意位置
+to = "menethil.resurrection_stone"
+walk_mode = 2
+time = 2
+```
+
+**任务积木内部的走段不在此定义**：任务"走到 NPC 接/交任务"的接近参数写任务自己的
+`[this]`（`npc_walk_mode`/`npc_walk_time`），沿途走段写 `[[this.points]]`——场景级重复
+定义会与积木内数据漂移。消费方用 `entity_registry.scene_anchor_view(scfg, aid)` 取"锚点
+位置 + 接近路线参数"合并视图；路线点内 `npc` 引用只取锚点位置（`walk_offset` 应用），
+走法/耗时用路线级值。
+
+### 传送边（edges.teleport.<id> = 圈 + 单向边）
+
+`[this.edges.teleport.<id>]` 条目是同键锚点（圈）出发的一条边，写边字段：
+`trigger`（`walk`=踩圈即传 / `click`=右键物体，如裂隙/复活石技能传送——click 边是
+单向条件边，可用 `needs = "传送戒指"` 之类标注前置特权）、`walk_mode`/`time`（走到圈的
+走法 + 踩圈后转场等待——走法与耗时是边属性，供场景内路过该圈的路线点/执行器使用；
+图上不画隐式 `scene.*` 接近边，到达圈必须走具体路线）、`to`（对侧的圈锚点）、
+`reach`（可选，枢纽可达区域如 `ingame.*`——复活石技能传送板/森林圈这类"到达后
+可去整片区域"的声明，图上一律画成虚线枢纽边；可用 `reach_desc` 写说明）、`desc`；
+圈的位置写在同键 `anchors.<id>` 上（`mini_coords`/`coords`，传送点解析时自动合并；
+边也可写坐标覆盖，双写必须一致，无同键锚点时接近坐标缺源）。两个方向各自的条目
+互指才构成双向。
+
+```toml
+# scenes/menethil.toml                            scenes/forest_city.toml
+[this.edges.teleport.forest_waygate]              [this.edges.teleport.menethil_waygate]
+to = "forest_city.menethil_waygate"               to = "menethil.forest_waygate"
+```
+
+查落点用 `EntityRegistry.teleport_to("menethil.forest_waygate")`（目标场景不在闭包时才报错）。
+
+### 会话边（edges.session.<id> = 跨层单向边，进出游戏）
+
+层间过渡写在 jiubing2.toml（不属于任何场景）：`from`/`to` 可为裸层级（`kk_room`）、
+区域（`ingame.*`）或具体锚点，`time` 必填：
+
+```toml
+# jiubing2.toml
+[this.edges.session.enter_game]
+from = "kk_room"        # KK 房间开图
+to = "tavern.spawn"     # 落在酒馆出生点
+time = 60               # 读图+选英雄耗时（读档/圣痕/卡片/技能选择是这条边的执行内容）
+
+[this.edges.session.leave_game]
+from = "ingame.*"
+to = "kk_room"
+time = 5
+```
+
+单边即单向；闭包外端点按延迟校验处理（可用 `EntityRegistry.session_edges` 查询）。
+
+变体按字段覆盖单条路线（不必整表重写）：
+
+```toml
+# tasks/festival/ingame_special_玩家名.toml
+[war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot]
+points = [{mini_coords = [140,960], coords = [950,460]}]
+```
+
+## 占位约定（todo）
+
+- `todo = true`：整条数据是占位；`todo = ["字段", ...]`：列出的字段是占位；其他值视为无占位
+- 只标新增的未实测估计值；已有 `# TODO` 注释保持原样，不转换
+- 消费方按键取值，多一个 `todo` 键不影响读取；注册表只列出占位、不拦截使用
+- 列出闭包内全部占位：`python -m GameBot.config todos <配置名>`
+  （列表元素路径优先用 `[key]`，其次 `[id]`，最后下标，如 `war3.jiubing2.items[menethil_scroll]  [cd]`）
+- 按实体查：`EntityRegistry.item_todos(key)`、`route_todos(ref)`（含被引用的传送/NPC 条目）
 
 ## 排障工具（CLI）
 
@@ -114,7 +266,9 @@ python -m GameBot.config order <配置名>                  # 依赖闭包线性
 python -m GameBot.config explain <配置名> <dot路径>      # 键的值与写入来源链
 python -m GameBot.config dump <配置名> [--out f.json] [--annotate]  # 导出合并结果
 python -m GameBot.config lint                            # 结构校验全部 TOML
+python -m GameBot.config todos <配置名>                  # 列出闭包内全部 todo 占位
 python -m GameBot.config new <配置名>                    # 生成任务/变体模板
+python -m GameBot.runner.business.war3.jiubing2.entity_registry check  # 实体注册表全量校验
 ```
 
 provenance 来源名：TOML 配置名 / `user_configs.json` / `<派生:xxx>`（inventory_slots 注入、物品名→item_id）。

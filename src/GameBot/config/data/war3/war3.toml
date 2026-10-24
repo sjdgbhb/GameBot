@@ -77,8 +77,8 @@ display = "dx2"
 # 注意 dx.mouse.raw.input / input.lock.api2|api3 / dx.mouse.cursor 是收费项，
 # 免费版 BindWindowEx 必失败。
 mouse = "dx.mouse.position.lock.api|dx.mouse.position.lock.message|dx.mouse.state.message|dx.mouse.input.lock.api"
-keypad = "windows"     # Windows 后台键盘
-public = "dx.public.active.api"  # 公共窗口激活（dx 系绑定必需，缺失时选择态点击失效）
+keypad = "windows"
+public = "dx.public.active.api"
 mode = 4
 bind_delay = 1.5       # 绑定后延时 1.5 秒等待后台生效（DX 绑定较慢）
 

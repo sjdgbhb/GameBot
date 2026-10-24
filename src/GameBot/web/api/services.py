@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from GameBot.config.system.derive import resolve_item_names
 from GameBot.utils.file_io import load_json, load_toml, load_toml_str
 
 # 项目根目录：web/api/services.py → web/api/ → web/ → GameBot/ → src/ → 项目根
@@ -338,32 +339,29 @@ def load_heroes() -> list:
     return result
 
 
-def load_items() -> list:
-    """从 war3/jiubing2/jiubing2.toml 读取物品定义表。"""
+def _load_raw_items() -> list:
+    """读取 war3/jiubing2/jiubing2.toml 的原始物品定义表（含 key/aliases 等全部字段）。"""
     jiubing2_path = _CONFIG_DIR / "war3" / "jiubing2" / "jiubing2.toml"
     data = load_toml(jiubing2_path)
     if not data:
         return []
-    items = data.get("this", {}).get("items", [])
-    return [{"id": it["id"], "name": it["name"]} for it in items]
+    return data.get("this", {}).get("items", [])
+
+
+def load_items() -> list:
+    """从 war3/jiubing2/jiubing2.toml 读取物品定义表（返回 id/name/key）。"""
+    return [{"id": it["id"], "name": it["name"], "key": it.get("key")} for it in _load_raw_items()]
 
 
 def _resolve_inventory_item_names(inventory: list) -> list:
-    """将 inventory 条目中的 item（物品名）解析为 item_id（原地修改）。
+    """将 inventory 条目中的 item（物品名/别名/key）解析为 item_id（原地修改）。
 
     供 load_heroes / load_task_defaults 等直接读 TOML 的场景使用，
-    确保返回给前端的数据始终包含 item_id 字段。
+    确保返回给前端的数据始终包含 item_id 字段；解析逻辑与 load_task 共用
+    derive.resolve_item_names。
     """
-    if not inventory:
-        return inventory
-    items_map = {it["name"]: it["id"] for it in load_items()}
-    for entry in inventory:
-        if "item_id" not in entry and "item" in entry:
-            name = entry["item"]
-            item_id = items_map.get(name)
-            if item_id is not None:
-                entry["item_id"] = item_id
-                del entry["item"]
+    if inventory:
+        resolve_item_names(inventory, _load_raw_items())
     return inventory
 
 
@@ -964,17 +962,17 @@ TASK_SCHEMAS = {
                 "title": "基础设置",
                 "fields": [
                     {
-                        "key": "skill_gap",
-                        "label": "技能间隔",
+                        "key": "cast_settle",
+                        "label": "施放间隔",
                         "type": "number",
                         "unit": "秒",
-                        "default": 0.3,
+                        "default": 0.5,
                         "min": 0,
                         "step": 0.1,
                         "controls": False,
                         "width": "140px",
                         "size": "default",
-                        "help": "任意两次技能施放之间的最小间隔（等待后摇）",
+                        "help": "施放后等图标变灰的上限（两次施放的最小间隔）",
                     },
                     {
                         "key": "poll_interval",

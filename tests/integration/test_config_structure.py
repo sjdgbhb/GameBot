@@ -406,12 +406,12 @@ class TestTaskConfigClosure:
     # 已知运行时依赖的必备节点（合并后的点分路径）
     _REQUIRED_NODES = {
         "war3.jiubing2.tasks.reputation.daily_reputation": [
-            "war3.jiubing2.scenes.blackstone_city.npcs.guard_captain",
-            "war3.jiubing2.scenes.forest_city.npcs.diana",
-            "war3.jiubing2.scenes.menethil.teleport.forest_waygate",
+            "war3.jiubing2.scenes.blackstone_city.anchors.guard_captain",
+            "war3.jiubing2.scenes.forest_city.anchors.diana",
+            "war3.jiubing2.scenes.menethil.edges.teleport.forest_waygate",
         ],
         "war3.jiubing2.tasks.festival.ingame_special": [
-            "war3.jiubing2.scenes.menethil.teleport.forest_waygate",
+            "war3.jiubing2.scenes.menethil.edges.teleport.forest_waygate",
             "war3.jiubing2.tasks.reputation.daily_reputation",
             "war3.jiubing2.tasks.others.fishing",
         ],

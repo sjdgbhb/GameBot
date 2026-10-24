@@ -11,6 +11,7 @@
 - resolver — 依赖解析（DFS 后序展开）mixin
 - builder  — 合并构建 & 深度合并 mixin
 - derive   — 派生值解析（bind 调用时选择、物品名→item_id，供 load_task 与 exe 入口等非标准路径共用）
+             + todo 占位收集（collect_todos）
 - user     — 用户配置覆盖 mixin
 - core     — Config 类 + 单例 + load_task + 路径解析
 """
@@ -18,6 +19,8 @@
 from .base import ConfigurationError
 from .core import Config, config
 from .derive import (
+    TodoEntry,
+    collect_todos,
     derive_bind_mode,
     force_bind_mode,
     get_task_view,
@@ -29,6 +32,8 @@ from .derive import (
 __all__ = [
     "Config",
     "ConfigurationError",
+    "TodoEntry",
+    "collect_todos",
     "config",
     "derive_bind_mode",
     "force_bind_mode",

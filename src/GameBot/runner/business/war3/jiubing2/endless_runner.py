@@ -7,6 +7,8 @@ import time
 
 from GameBot.utils import logger
 
+from .entity_registry import ItemTable
+
 
 class BossDeathTimeoutError(Exception):
     """BOSS 死亡提示检测超时"""
@@ -41,6 +43,8 @@ class EndlessRunner:
         self.game_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("game", {})
         self.command_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("command", {})
         self._prompt_text_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text", {})
+        # 物品表：代码按 key 引用物品（禁止写数字 id）
+        self._crystal_id = ItemTable.from_cfg(cfg).item_id("crystal")
 
     # ── 游戏进入 & 准备 ───────────────────────────────────
 
@@ -249,11 +253,14 @@ class EndlessRunner:
         :param endless_cfg: 无尽配置
         :param stop_event: 停止事件，设置时中断等待
         """
-        # 楼层门控：低于 use_shard_floor 时移除水晶（id=8）的 item action
+        # 楼层门控：低于 use_shard_floor 时移除水晶（key=crystal）的 item action
         pt_eff = dict(pt)
         actions = pt_eff.get("actions")
         if actions and floor < endless_cfg.get("use_shard_floor", 0):
-            filtered = [a for a in actions if not (a and a.get("type") == "item" and int(a.get("item_id", 0)) == 8)]
+            filtered = [
+                a for a in actions
+                if not (a and a.get("type") == "item" and int(a.get("item_id", -1)) == self._crystal_id)
+            ]
             if filtered:
                 pt_eff["actions"] = filtered
             else:

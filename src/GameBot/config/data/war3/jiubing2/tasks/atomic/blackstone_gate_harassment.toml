@@ -7,6 +7,8 @@ extends = ["war3.jiubing2.scenes.blackstone_city", "kk"]
 
 [this]
 name = "城门骚扰"
+npc_walk_mode = 2                  # 走到任务 NPC（守卫队长）的走法：M+左键
+npc_walk_time = 1                  # 走到 NPC 附近的等待时间（秒）
 accept_timeout = 8                 # 接取后等提示的超时（秒）
 route_complete_timeout = 120       # 路线走完仍未完成的兜底超时（秒）
 combat_mode = "cast_skills"        # 战斗模式：auto_attack（全程平A）/ cast_skills（自动施法）

@@ -82,7 +82,12 @@ attack = 120
 BLACKSTONE_CITY_TOML = """
 extends = ["war3.jiubing2"]
 
-[this.npcs.guard_captain]
+[this]
+name = "黑石城"
+layer = "ingame"
+
+[this.anchors.guard_captain]
+name = "守卫队长"
 desc = "黑石城守卫队长"
 mini_coords = [254, 867]
 coords = [1018, 369]
@@ -92,7 +97,13 @@ time = 0.5
 
 KAMI_VILLAGE_TOML = """
 extends = ["war3.jiubing2"]
-[this.npcs.jephite]
+
+[this]
+name = "卡米村"
+layer = "ingame"
+
+[this.anchors.jephite]
+name = "杰菲特"
 desc = "村民杰菲特"
 mini_coords = [332, 845]
 coords = [1146, 245]
@@ -103,7 +114,13 @@ time = 0.5
 
 FOREST_CITY_TOML = """
 extends = ["war3.jiubing2"]
-[this.npcs.diana]
+
+[this]
+name = "森之城"
+layer = "ingame"
+
+[this.anchors.diana]
+name = "狄安娜"
 desc = "月之女祭司狄安娜"
 mini_coords = [230, 986]
 coords = [936, 432]
@@ -113,10 +130,20 @@ time = 0.5
 
 MENETHIL_TOML = """
 extends = ["war3.jiubing2"]
-[this.teleport.forest_waygate]
-desc = "远古森林入口传送圈"
+
+[this]
+name = "米奈希尔"
+layer = "ingame"
+
+[this.anchors.forest_waygate]
+name = "远古森林入口传送圈"
 mini_coords = [100, 900]
 coords = [500, 400]
+
+[this.edges.teleport.forest_waygate]
+desc = "远古森林入口传送圈"
+trigger = "walk"
+walk_mode = 2
 time = 3
 """
 

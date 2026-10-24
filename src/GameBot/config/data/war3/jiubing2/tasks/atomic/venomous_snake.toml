@@ -7,6 +7,8 @@ extends = ["war3.jiubing2.scenes.kami_village", "war3.jiubing2.heroes.hxd", "kk"
 
 [this]
 name = "毒蛇"
+npc_walk_mode = 0                  # 走到任务 NPC（杰菲特）的走法：右键点地面（英雄通常已在 NPC 旁）
+npc_walk_time = 1                  # 走到 NPC 附近的等待时间（秒）
 respawn_time = 60                  # 杀怪后刷新间隔（秒），毒蛇1分钟刷新
 cooldown_start = "kill"             # 冷却计时起点：kill=开始杀毒蛇时（毒蛇1路线点），submit=提交任务时
 accept_timeout = 8                 # 接取后等提示的超时（秒）

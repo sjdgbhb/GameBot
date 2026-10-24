@@ -3,14 +3,41 @@
 # =============================================================================
 extends = ["war3.jiubing2"]
 
-[this.endless_npc.point]
-desc = "无尽入口 NPC 坐标（刚进入皇宫英雄为中心时的窗口相对坐标）"
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+[this]
+name = "皇宫"
+layer = "ingame"
+
+# 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体）
+[this.anchors.menethil_waygate]
+name = "米奈希尔传送圈"
+desc = "皇宫场景的传送圈（过米奈希尔 palace_waygate 后的落点，也是回米奈希尔的圈）"
+
+# 无尽入口 NPC：走进皇宫后互动进入无尽地图
+[this.anchors.endless_npc]
+name = "无尽入口NPC"
+desc = "无尽入口 NPC（刚进入皇宫英雄为中心时的窗口相对坐标）"
 mini_coords = [227,927]
 coords = [1188,496]
-walk_mode = 2
-time = 5
 
-[this.endless_npc.skill]
+# 无尽技能格（1-based 行列索引，对应 GameUI.get_skill_coords）
+[this.anchors.endless_npc.skill]
 enter_grid = [1, 1]  # 进入无尽
 reset_1_grid = [3, 2]  # 重置为1层
 reset_15_grid = [3, 4]  # 重置为15层（需要地图vip）
+
+# ── 边：传送（回米奈希尔的圈；圈的位置在同键锚点上） ──
+[this.edges.teleport.menethil_waygate]
+trigger = "walk"
+walk_mode = 2
+time = 2             # 与其他传送圈一致，待实测
+todo = ["time"]
+to = "menethil.palace_waygate"
+
+# ── 路线（from 可为 "palace.*" 表示从场景内任意位置出发的接近走段） ──
+# 无尽入口 NPC：进皇宫后走到 NPC 附近点击
+[this.edges.routes.endless_npc]
+from = "palace.*"
+to = "palace.endless_npc"
+walk_mode = 2
+time = 5   # 走到无尽入口 NPC 的等待时间

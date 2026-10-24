@@ -521,13 +521,13 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         offset = npc.get("walk_offset", [0, 0])
         walk_time = group[0][1]
 
-        # 走到 NPC 附近
+        # 走到 NPC 附近（走法是任务自身的接近参数 npc_walk_mode）
         self.dm.key_press_char("F1")
         time.sleep(gt)
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=npc.get("walk_mode", 1),
+            mode=first_task.cfg.get("npc_walk_mode", 1),
             wait_time=walk_time,
             stop_event=self._stop_event,
         )
@@ -694,7 +694,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=npc.get("walk_mode", 1),
+            mode=atomic_task.cfg.get("npc_walk_mode", 1),
             wait_time=walk_time,
             stop_event=self._stop_event,
         )

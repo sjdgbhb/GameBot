@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, Optional
 
 from GameBot.config import config, get_task_view, resolve_bind_cfg
 from GameBot.runner.business.war3 import War3Business
-from GameBot.runner.business.war3.jiubing2 import NearbyCleaner, get_inventory_hotkey
+from GameBot.runner.business.war3.jiubing2 import ItemTable, NearbyCleaner, get_inventory_hotkey
 from GameBot.runner.driver import create_dm_client
 from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import StopTaskError, logger, setup_global_exception_hook, setup_log_file
+from GameBot.utils.logger import log_dir
 
 if TYPE_CHECKING:
     from GameBot.runner.driver.base import DmClientBase
@@ -42,12 +43,14 @@ class FishingTask:
         self.check_cfg = self.fishing_cfg.get("check", {})
         self.prompt_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text", {})
         self.hero_cfg = cfg.get("hero", {})
-        self.fishing_hotkey = get_inventory_hotkey(self.hero_cfg, 7)
+        rod = ItemTable.from_cfg(cfg).item("fishing_rod")
+        self.fishing_hotkey = get_inventory_hotkey(self.hero_cfg, rod.id)
+        self._rod_cd = rod.cd  # 鱼竿冷却（秒），物品表 war3.jiubing2.items[fishing_rod]
+        self._next_cast_at = 0.0
         self._last_success_text = ""
         self._ocr_bbox = self.prompt_cfg.get("last_area_coords")
         self._success_count = 0
         self._hook_no_success_count = 0
-        self._fill_period = None
         clear_nearby_probability = self.fishing_cfg.get("clear_nearby_probability", 0)
         self.nearby_cleaner = (
             NearbyCleaner(
@@ -68,31 +71,14 @@ class FishingTask:
             time.sleep(seconds)
 
     def test_check_area(self, duration=5):
-        """抛竿后测试中钩检测区域：截图 + 检测 + 框选区域。"""
+        """抛竿后测试中钩检测区域：报红像素计数 + 框选区域。"""
         logger.info("测试模式：先抛竿再检测中钩区域")
         self._cast_rod()
         self._interruptible_wait(1)
         x1, y1, x2, y2 = self.check_cfg["status_area_coords"]
-        detect_mode = self.fishing_cfg.get("mode", 0)
-        if detect_mode != 0:
-            delta_color = self.check_cfg.get("hook_delta_color", "000000")
-            sim = self.check_cfg["hook_sim"]
-            img = self.check_cfg.get("hook_status_image", "")
-            index, px, py = self.dm.find_pic(x1, y1, x2, y2, img, sim=sim, delta_color=delta_color)
-            if index != -1:
-                logger.warning(f"抛竿后 find_pic 匹配到图片！index={index}, 坐标=({px},{py}), 图片={img}, sim={sim}")
-            else:
-                logger.info(f"抛竿后 find_pic 未匹配（未中钩状态正常），图片={img}, sim={sim}")
-        else:
-            hook_color = self.check_cfg.get("hook_color", "ff0000")
-            delta_color = self.check_cfg.get("hook_delta_color", "000000")
-            color_str = f"{hook_color}-{delta_color}"
-            sim = self.check_cfg["hook_sim"]
-            dm_ret, px, py = self.dm.find_color(x1, y1, x2, y2, color_str, sim)
-            if dm_ret != 0:
-                logger.warning(f"抛竿后 find_color 匹配到颜色！坐标=({px},{py}), 颜色={color_str}, sim={sim}")
-            else:
-                logger.info(f"抛竿后 find_color 未匹配（未中钩状态正常），颜色={color_str}, sim={sim}")
+        color_str = f"{self.check_cfg.get('hook_color', 'ff0000')}-{self.check_cfg.get('hook_delta_color', '000000')}"
+        cnt = self.dm.count_color(x1, y1, x2, y2, color_str)
+        logger.info(f"抛竿后红像素计数={cnt}（阈值 {self.check_cfg.get('hook_count_jump', 40)}），颜色={color_str}, 区域=[{x1},{y1},{x2},{y2}]")
         self.dm.move_to(x1, y1)
         self._interruptible_wait(0.1)
         self.dm.left_down()
@@ -115,109 +101,61 @@ class FishingTask:
         self.dm.key_press_char(self.fishing_hotkey)
         self._interruptible_wait(0.1)
         self.dm.left_click()
+        self._next_cast_at = time.perf_counter() + self._rod_cd  # 点击生效，鱼竿进入冷却
         self._interruptible_wait(0.05)
 
-    _hook_check_logged = False
-
-    def _check_hook(self) -> bool:
-        """检测中钩（收竿时机）。mode=0 找色，mode=1 先找图再找色。"""
-        delta_color = self.check_cfg.get("hook_delta_color", "000000")
-        hook_color = self.check_cfg.get("hook_color", "ff0000")
-        color_str = f"{hook_color}-{delta_color}"
-        sim = self.check_cfg["hook_sim"]
-        x1, y1, x2, y2 = self.check_cfg["status_area_coords"]
-        if self.fishing_cfg["mode"] != 0:
-            # 找图模式：先找图，未命中再找色兜底
-            index, x, y = self.dm.find_pic(
-                x1, y1, x2, y2, (self.check_cfg["hook_status_image"]), sim=sim, delta_color=delta_color
-            )
-            found = index != -1
-            if found:
-                if not self._hook_check_logged:
-                    self._hook_check_logged = True
-                    logger.info(
-                        f"找图首次命中：index={index}, 坐标=({x},{y}), 图片={self.check_cfg['hook_status_image']}, 区域=[{x1},{y1},{x2},{y2}]"
-                    )
-                return found
-        # 找色模式（mode=0 直接找色，mode=1 找图未命中时兜底找色）
-        dm_ret, x, y = self.dm.find_color(x1, y1, x2, y2, color_str, sim)
-        found = dm_ret != 0
-        if found:
-            if not self._hook_check_logged:
-                self._hook_check_logged = True
-                logger.info(f"找色首次命中：坐标=({x},{y}), 颜色={color_str}, 区域=[{x1},{y1},{x2},{y2}]")
-        return found
-
     def _wait_and_retract(self) -> bool:
-        """等待中钩并预判收竿。返回是否已按下收竿键。
+        """等待中钩并收竿，返回是否已按下收竿键。
 
-        填充循环往复且周期稳定（实测 ~3.1s，波动 ±25ms），
-        而按键到游戏实际执行收竿存在 100~200ms 固有延迟，见红即收必然晚 1~2 格。
-        因此用红色出现时刻加循环周期推算下次出现时刻，提前 retract_lead_time
-        秒按键把延迟精确补偿掉。周期跨竿缓存：首竿等 2 次红色出现实测周期，
-        后续竿只等 1 次即可出手。
+        红像素突增（三角形翻格 0→113/139）标记一次红出现；首次突增仅作锚点
+        不按，红出现周期写死 red_period（实测 ~3s），锚点+period 时刻收竿
+        （注入延迟让落点自然进入红窗口）。锚定后不再响应红像素变化。
         """
         timeout = self.check_cfg.get("hook_timeout", 15)
         interval = self.check_cfg.get("hook_check_interval", 0.005)
-        lead = self.check_cfg.get("retract_lead_time", 0.1)
-        t1 = self._wait_red_state(True, timeout)
-        if t1 is None:
-            return False
-        if self._wait_red_state(False, timeout) is None:
-            return False
-        base = t1
-        period = self._fill_period
-        if period is None:
-            t2 = self._wait_red_state(True, timeout)
-            if t2 is None:
-                return False
-            period = t2 - t1
-            self._fill_period = period
-            logger.debug(f"实测填充循环周期 {period * 1000:.0f}ms（已缓存，后续竿只等 1 次红色出现）")
-            if self._wait_red_state(False, timeout) is None:
-                return False
-            base = t2
-        target = base + period - lead
-        early = False
-        while True:
-            if self._stop_event is not None and self._stop_event.is_set():
-                return False
-            remaining = target - time.perf_counter()
-            if remaining <= 0:
-                break
-            elif remaining > 0.05:
-                if self._check_hook():
-                    early = True
-                    break
-                time.sleep(min(interval, remaining - 0.05))
-            else:
-                time.sleep(remaining)
-
-        self.dm.key_press_char("s")
-        logger.debug(
-            f"预判收竿：周期 {period * 1000:.0f}ms，提前 {lead * 1000:.0f}ms"
-            + ("（红色提前出现，已兜底立即收竿）" if early else "")
-        )
-        return True
-
-    def _wait_red_state(self, target: bool, timeout: float):
-        """等待红色三角形填充处于目标状态（连续 2 次一致防抖），返回确认时刻，超时返回 None。"""
-        interval = self.check_cfg.get("hook_check_interval", 0.005)
+        jump = self.check_cfg.get("hook_count_jump", 40)
+        period = self.check_cfg.get("red_period", 3.0)
+        x1, y1, x2, y2 = self.check_cfg["status_area_coords"]
+        color_str = f"{self.check_cfg.get('hook_color', 'ff0000')}-{self.check_cfg.get('hook_delta_color', '000000')}"
         start = time.perf_counter()
-        consecutive = 0
+        prev = None
+        t_red = None
+        checks = 0
         while time.perf_counter() - start < timeout:
-            if self._stop_event is not None:
-                if self._stop_event.is_set():
-                    return
-                if self._check_hook() == target:
-                    consecutive += 1
-                    if consecutive >= 2:
-                        return time.perf_counter()
-                else:
-                    consecutive = 0
-                time.sleep(interval)
+            if self._stop_event is not None and self._stop_event.is_set():
+                logger.debug(f"等待中钩被停止打断：{checks} 次检测，末次红像素 {prev}")
+                self._dump_check_region("stop")
+                return False
+            cur = self.dm.count_color(x1, y1, x2, y2, color_str)
+            checks += 1
+            now = time.perf_counter()
+            if t_red is None and prev is not None and cur - prev >= jump:
+                t_red = now  # 锚点：首次红出现不按，锚点+period 收竿
+                logger.debug(f"红出现锚点：突增 {prev}→{cur}，t={now - start:.2f}s")
+            prev = cur
+            # 锚定后到达周期目标时刻 → 收竿
+            if t_red is not None and now >= t_red + period:
+                self.dm.key_press_char("s")
+                logger.debug(f"预判收竿：锚点后 {period * 1000:.0f}ms")
+                return True
+            time.sleep(interval)
 
-        logger.warning(f"等待红色{'出现' if target else '消失'}超时（{timeout}s）— 请检查检测区域坐标和图片是否匹配")
+        logger.warning(
+            f"等待中钩超时（{timeout}s）— 请检查检测区域坐标"
+            f"（{checks} 次检测，末次红像素 {prev}）"
+        )
+        self._dump_check_region("timeout")
+        return False
+
+    def _dump_check_region(self, tag: str):
+        """诊断：把当前检测区域帧落盘，核对帧内红是否常驻/与肉眼所见一致。"""
+        x1, y1, x2, y2 = self.check_cfg["status_area_coords"]
+        path = log_dir / f"fishing_check_{tag}_{int(time.time())}.png"
+        try:
+            self.dm.capture_region(x1, y1, x2, y2, str(path))
+            logger.debug(f"已保存检测区域截图: {path}")
+        except Exception as e:
+            logger.debug(f"检测区域截图失败: {e}")
 
     def run_fishing_loop(self):
         """钓鱼主循环（不绑定窗口，需调用方已绑定）。"""
@@ -229,9 +167,19 @@ class FishingTask:
         max_times = self.fishing_cfg.get("max_times", 10000)
         interval = self.fishing_cfg.get("fishing_interval_time", 1)
 
+        # 预热 WGC：for_hwnd 惰性创建且 start() 同步等首帧（~0.5-1s），
+        # 抛竿前先取一帧建好会话，否则填充排的头几秒无帧可检、突增被吞进基线
+        self.dm.grab_rgb(*self.check_cfg["status_area_coords"])
+        logger.debug("WGC 预热完成")
+
         for i in range(max_times):
             if self._stop_event is not None and self._stop_event.is_set():
                 raise StopTaskError("用户请求停止任务")
+
+            # 等鱼竿冷却（从上次点击生效算起，cd 见物品表 fishing_rod）
+            cd_wait = self._next_cast_at - time.perf_counter()
+            if cd_wait > 0:
+                self._interruptible_wait(cd_wait)
 
             logger.info(f"抛竿 {i + 1}/{max_times}")
             self._progress_callback(f"抛竿 {i + 1}/{max_times}")
