@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 from GameBot.utils import logger
 
 from .combat_helper import get_inventory_hotkey
-from .entity_registry import ItemTable, scene_anchor_view
+from .entity_registry import EntityRegistry, ItemTable, scene_anchor_view
 
 
 class SceneNavigator:
@@ -39,6 +39,7 @@ class SceneNavigator:
         self.dm = dm
         self.war3_cfg = war3_cfg
         self.hero_cfg = hero_cfg
+        self._cfg = cfg
         self.game_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("game", {})
         scenes = cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {})
         self.menethil_cfg = scenes.get("menethil", {})
@@ -50,9 +51,11 @@ class SceneNavigator:
         self._forest_entrance_scroll_id = items.item_id("forest_entrance_scroll")
 
     def enter_palace(self, stop_event: Optional["threading.Event"] = None):
-        """传送到米奈希尔 → 小地图走到皇宫入口。
+        """传送到米奈希尔 → 走场景路线至皇宫入口传送圈 → 踩圈转场。
 
-        使用米奈希尔传送卷轴（key=menethil_scroll）传送到主城，然后通过小地图走到皇宫入口区域。
+        使用米奈希尔传送卷轴（key=menethil_scroll）传送到主城，落地后执行场景路线
+        menethil.routes.palace_waygate（复活石 → 皇宫入口传送圈，走段等待取路线 time），
+        再按 edges.teleport.palace_waygate 的 trigger/time 完成转场。
         """
         logger.info("进入皇宫")
         hotkey = get_inventory_hotkey(self.hero_cfg, self._menethil_scroll_id)
@@ -62,8 +65,20 @@ class SceneNavigator:
         gt = self.war3_cfg["general_time"]
         self._war3.center_hero()
         self._war3.interruptible_wait(gt, stop_event)
-        waygate = self._waygate_point("palace_waygate")
-        self._war3.go_through_teleport(waygate, stop_event)
+
+        # 走段→转场：场景路线 复活石落点 → 皇宫入口传送圈 → 踩圈进皇宫
+        self._route_then_teleport("menethil.palace_waygate", "palace_waygate", stop_event)
+
+    def _route_then_teleport(self, route_ref: str, tid: str, stop_event: Optional["threading.Event"] = None):
+        """路线 → 传送边 拼接：先走场景内路线接近传送圈（等待取路线 time），
+        再按传送边 trigger 完成转场（walk 踩圈只等边 time；click 走近后右键）。"""
+        route = EntityRegistry.from_cfg(self._cfg).route(route_ref)
+        self._war3.walk_points(route.points, stop_event)
+        waygate = self._waygate_point(tid)
+        if waygate.get("trigger") == "walk":
+            self._war3.interruptible_wait(waygate.get("time", 3), stop_event)
+        else:
+            self._war3.go_through_teleport(waygate, stop_event)
 
     def _waygate_point(self, tid: str) -> dict:
         """传送圈执行数据：edges.teleport 边字段 + 同键锚点的圈坐标。"""
@@ -88,8 +103,8 @@ class SceneNavigator:
         gt = self.war3_cfg["general_time"]
         self.dm.key_press_char("F1")
         self._war3.interruptible_wait(gt, stop_event)
-        waygate = self._waygate_point("forest_waygate")
-        self._war3.go_through_teleport(waygate, stop_event)
+        # 走段→转场：场景路线 森林入口落点 → 森林传送圈 → 踩圈进森之城
+        self._route_then_teleport("menethil.forest_waygate", "forest_waygate", stop_event)
 
     # 中文路线名 → menethil.toml 中 anchors.resurrection_stone.skill 英文键名映射
     ROUTE_SCHEME_TO_SKILL_KEY = {

@@ -76,8 +76,7 @@ time = 2   # 走到复活石的等待时间
 from = "menethil.resurrection_stone"
 to = "menethil.palace_waygate"
 walk_mode = 2
-time = 2
-todo = ["time"]
+time = 7
 
 # 森林入口卷落点 → 森林传送圈：紧邻同侧
 [this.edges.routes.forest_waygate]
@@ -85,4 +84,3 @@ from = "menethil.forest_entrance"
 to = "menethil.forest_waygate"
 walk_mode = 2
 time = 2
-todo = ["time"]
