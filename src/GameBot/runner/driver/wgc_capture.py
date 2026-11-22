@@ -198,6 +198,7 @@ class WgcCapture:
         self._lock = threading.Lock()
         self._latest: Optional[np.ndarray] = None  # BGRA 整窗帧（已拷贝）
         self._latest_ts = 0.0
+        self._frame_count = 0  # 累计收帧数，供"读图停帧 vs 正常渲染"区分
         self._first_frame = threading.Event()
         self._closed = False
         self._started = False
@@ -279,6 +280,7 @@ class WgcCapture:
             with self._lock:
                 self._latest = data
                 self._latest_ts = time.monotonic()
+                self._frame_count += 1
                 self._stale_warned = False
             self._first_frame.set()
         except Exception as e:
@@ -299,6 +301,17 @@ class WgcCapture:
     @property
     def hwnd(self) -> int:
         return self._hwnd
+
+    def frame_count(self) -> int:
+        """累计收帧数；前后两次采样对比可判断帧流是否仍在产出。"""
+        with self._lock:
+            return self._frame_count
+
+    def frame_age(self) -> float:
+        """最新帧距今秒数；尚无帧返回 inf。"""
+        with self._lock:
+            ts = self._latest_ts
+        return float("inf") if not ts else time.monotonic() - ts
 
     def latest_frame(self) -> np.ndarray:
         """返回最新整窗帧（BGRA，含边框/标题栏），失败抛 CaptureError。"""

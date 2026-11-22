@@ -102,6 +102,7 @@ def claim_window(
     stop_event=None,
     cached_hwnd: int = 0,
     registry: Optional[ClaimRegistry] = None,
+    log_label: str = "",
 ) -> tuple[int, NamedMutex]:
     """认领一个归属本脚本的窗口，返回 (hwnd, 持有的窗口互斥锁)。
 
@@ -117,6 +118,7 @@ def claim_window(
     :param stop_event: 停止事件，置位时抛 StopTaskError
     :param cached_hwnd: 本进程已认领的缓存句柄，存活且复核一致时直接复用
     :param registry: 共享注册表（测试可注入），默认机器级实例
+    :param log_label: 认领成功日志的补充标签（如归属玩家名）
     :return: (认领成功的 hwnd, 持有的 NamedMutex)；锁由调用方持有至显式释放
     :raises ClaimError: 超时未认领到归属窗口（候选数/占用情况写入消息）
     :raises StopTaskError: 收到停止信号
@@ -170,7 +172,11 @@ def claim_window(
                     mutex.release()
             if matched:
                 kk_pid = reg.record_window(kind, hwnd)
-                logger.info(f"已认领 {kind} 窗口 hwnd={hwnd}" + (f"，kk_pid={kk_pid}" if kk_pid else ""))
+                logger.info(
+                    f"已认领 {kind} 窗口 hwnd={hwnd}"
+                    + (f"，kk_pid={kk_pid}" if kk_pid else "")
+                    + (f"，{log_label}" if log_label else "")
+                )
                 return hwnd, mutex
         last_occupied = occupied
         if time.time() - start >= timeout:

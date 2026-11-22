@@ -34,7 +34,11 @@ class ScreenshotMixin:
         return path
 
     def save_screenshot(
-        self, bbox: Optional[Tuple[int, int, int, int]] = None, label: str = "debug", force: bool = False
+        self,
+        bbox: Optional[Tuple[int, int, int, int]] = None,
+        label: str = "debug",
+        force: bool = False,
+        hwnd: int = 0,
     ) -> Optional[Path]:
         """截取目标窗口客户区并保存到日志目录，返回文件路径或 None。
 
@@ -43,6 +47,7 @@ class ScreenshotMixin:
         :param bbox: 客户区坐标 (left, top, right, bottom)；为 None 时截取整个客户区
         :param label: 文件名前缀，便于识别截图场景
         :param force: True 时跳过频率限制，用于异常/超时等必须截图的场景
+        :param hwnd: 非 0 时直接截取该窗口（无绑定场景）；为 0 时取绑定/前台窗口
         """
         cls = type(self)
         now = time.time()
@@ -51,7 +56,8 @@ class ScreenshotMixin:
         cls._last_screenshot_time = now
 
         hwnd = (
-            getattr(self, "_current_bind_hwnd", 0)
+            hwnd
+            or getattr(self, "_current_bind_hwnd", 0)
             or getattr(self, "_last_bind_hwnd", 0)
             or self.get_foreground_window()
         )
