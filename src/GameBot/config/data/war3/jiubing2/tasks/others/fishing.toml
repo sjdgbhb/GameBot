@@ -29,7 +29,7 @@ is_test_check = false  # 是否测试中钩区域
 # 红出现周期写死 3s（实测），锚点+red_period 时刻收竿（注入延迟让落点自然
 # 进入红窗口），锚定后不再响应红像素变化。
 red_period = 3.0  # 红出现周期（秒），实测 ~3s 写死，不做实机测量
-hook_count_jump = 80  # 红像素突增阈值（单个三角形填红约 100px）
+hook_count_jump = 20  # 红像素突增阈值（单个三角形填红约 100px）
 status_area_coords = [850, 350, 1200, 450]  # 检测是否中钩的区域
 hook_delta_color = '202020'  # 中钩颜色色差（越大越宽松）
 hook_color = 'ff0000'  # 中钩三角形填充的颜色
