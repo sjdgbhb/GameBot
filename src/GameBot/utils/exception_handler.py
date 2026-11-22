@@ -121,9 +121,17 @@ def safe_call(
 
 
 def setup_global_exception_hook(logger: Optional[logging.Logger] = None):
-    """安装全局未捕获异常钩子，将异常信息记录到日志。"""
+    """安装全局未捕获异常钩子，将异常信息记录到日志。
 
-    _log = logger or logging.getLogger("GameBot")
+    默认写项目 loguru logger（有文件 sink）；标准 logging.getLogger("GameBot")
+    无 handler，任务线程未捕获异常会静默丢失。
+    """
+    if logger is None:
+        from GameBot.utils.logger import logger as _gamebot_logger
+
+        _log = _gamebot_logger
+    else:
+        _log = logger
     _previous_hook = threading.excepthook
 
     def _hook(args):
