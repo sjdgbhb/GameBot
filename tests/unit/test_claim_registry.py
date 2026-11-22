@@ -153,6 +153,7 @@ class TestInstanceRegistration(unittest.TestCase):
         self.assertEqual(entry["player"], "玩家A")
         self.assertEqual(entry["task"], "endless")
         self.assertIn("registered_at", entry)
+        self.assertIn("start_time", entry)
 
     def test_duplicate_live_player_rejected(self):
         """非空 target_player 已被存活实例注册时抛 ClaimError。"""
@@ -182,6 +183,57 @@ class TestInstanceRegistration(unittest.TestCase):
             instances = self.reg.alive_instances()
         self.assertEqual(len(instances), 1)
         self.assertEqual(instances[0]["player"], "玩家A")
+
+    def test_reused_pid_does_not_block_registration(self):
+        """旧实例 PID 被新进程复用（start_time 不一致）时按死实例剪枝，不阻塞注册。"""
+        other_pid = 999999
+        with self.reg._locked():
+            data = self.reg._load()
+            data["instances"][str(other_pid)] = {
+                "player": "玩家A", "task": "", "start_time": 111, "registered_at": 0
+            }
+            self.reg._save(data)
+        # 同 PID 被复用：进程存活但启动时间已变
+        with _patches(pid_alive=True, process_start_time=lambda p: 222 if p == other_pid else 333):
+            self.reg.register_instance("玩家A")  # 不抛
+            instances = self.reg.alive_instances()
+        self.assertEqual(len(instances), 1)
+        self.assertEqual(instances[0]["player"], "玩家A")
+
+    def test_legacy_entry_reused_pid_pruned(self):
+        """旧版条目（无 start_time）：进程启动晚于 registered_at 判定 PID 复用并剪枝。"""
+        other_pid = 999999
+        registered_at = 1793068000.0
+        # 复用进程在登记 1 小时后才启动（FILETIME）
+        reuse_start = int((registered_at + 3600 + 11644473600) * 10_000_000)
+        with self.reg._locked():
+            data = self.reg._load()
+            data["instances"][str(other_pid)] = {
+                "player": "玩家A", "task": "", "registered_at": registered_at
+            }
+            self.reg._save(data)
+        with _patches(pid_alive=True, process_start_time=reuse_start):
+            self.reg.register_instance("玩家A")  # 不抛
+            instances = self.reg.alive_instances()
+        self.assertEqual(len(instances), 1)
+        self.assertEqual(instances[0]["player"], "玩家A")
+
+    def test_legacy_entry_same_process_blocks(self):
+        """旧版条目：进程启动早于 registered_at 视为同一进程，仍阻塞重复注册。"""
+        from GameBot.utils import ClaimError
+
+        other_pid = 999999
+        registered_at = 1793068000.0
+        real_start = int((registered_at - 10 + 11644473600) * 10_000_000)  # 登记前 10s 启动
+        with self.reg._locked():
+            data = self.reg._load()
+            data["instances"][str(other_pid)] = {
+                "player": "玩家A", "task": "", "registered_at": registered_at
+            }
+            self.reg._save(data)
+        with _patches(pid_alive=True, process_start_time=real_start):
+            with self.assertRaises(ClaimError):
+                self.reg.register_instance("玩家A")
 
     def test_empty_player_no_conflict(self):
         """空 target_player 实例不冲突。"""
