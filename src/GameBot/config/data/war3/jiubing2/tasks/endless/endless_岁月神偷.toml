@@ -32,7 +32,7 @@ bind_mode = "background"
 [hero.shard]
 is_open = true       # 是否装备神碎
 is_resonance = true  # 是否激活神碎共鸣
-is_absorb = true     # 是否吸收覆盖神碎
+is_absorb = false     # 是否吸收覆盖神碎
 max_pages = 3        # 神碎最大可用页数
 use_index = [
     [1, 2],

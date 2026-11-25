@@ -99,7 +99,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   （多开必须后台绑定；任务 `[this]` 不支持 bind_mode）；可加 `[base.float_window] y`
   错开浮窗、`[hero.xxx]` 覆盖账号差异配置（hero 浅合并，子键整表覆盖须写全字段）
 - 启动：`uv run python -m GameBot.runner.tasks.war3.jiubing2.<组>.<任务> <任务>_<玩家名>`
-  （如 `...endless.endless endless_善木木`）
+  （如 `...endless.endless endless_玩家名`）
 - 隔离机制（注册表 + PPID 模型，`runner/driver/claim_registry.py` +
   `runner/business/claim.py::claim_window`）：
   - 机器级共享注册表 `%LOCALAPPDATA%\GameBot\claim_registry.json`
@@ -140,7 +140,16 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 ## EXE 打包（exe/build_all.py）
 
 - 任务定义在 `exe/build_all.py` 的 TASKS；各任务 spec/入口/用户配置在 `exe/<task>/`
-- spec 直接打包完整 `config/data/`（变体 TOML 运行时按名加载）；组装时再覆盖一遍保证最新
+- spec 不打包 `config/data/`；组装时按任务 `task_ns` 的 extends 闭包复制最小集
+  （含依赖的英雄/场景/原子任务，未打包任务与 web.toml 不进包）
+- 示例变体 `EXAMPLE_PLAYER="玩家名"`：exe 用户变体仅 `<显示名>_玩家名.toml` 进入安装包；
+  真实玩家变体（exe 用户变体与 config/data 任务变体）组装/更新时剔除，不进入安装包；
+  所有打包 TOML 的 `hero.shard.is_absorb` 强制改写为 `false`
+- EXE 配置选择窗口与浮窗共用 `runner/ui/theme.py` 暗黑配色；选择窗口/实例互斥锁
+  统一在 `runner/ui/config_select.py`（入口调 `select_task_config`）
+- 产物版本溯源：组装/单任务更新时写包根目录 `build_info.json`
+  （`pyproject.toml` version + git commit/branch/dirty + 构建时间），并生成
+  `exe/dist/<包名>-v<version>-<commit>[-dirty].zip` 与 `exe/dist/SHA256SUMS.txt`
 - **坑（2026-09-22）**：PyInstaller 从 Python 安装目录打包 VC 运行库，版本过旧
   （14.28）会让 onnxruntime_pybind11_state 初始化失败（"DLL 初始化例程失败"）；
   `build_all.py` 的 `_fix_vc_runtime` 在组装/更新时用 System32 较新版覆盖 `_internal/`
