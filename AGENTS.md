@@ -151,7 +151,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   统一在 `runner/ui/config_select.py`（入口调 `select_task_config`）
 - 产物版本溯源：组装/单任务更新时写包根目录 `build_info.json`
   （`pyproject.toml` version + git commit/branch/dirty + 构建时间），并生成
-  `exe/dist/<包名>-v<version>-<commit>[-dirty].zip` 与 `exe/dist/SHA256SUMS.txt`
+  `exe/dist/<包名>-v<version>-<commit>[-dirty].7z` 与 `exe/dist/SHA256SUMS.txt`；
+  7z 使用 LZMA2 高压缩以减小分发体积
 - **坑（2026-09-22）**：PyInstaller 从 Python 安装目录打包 VC 运行库，版本过旧
   （14.28）会让 onnxruntime_pybind11_state 初始化失败（"DLL 初始化例程失败"）；
   `build_all.py` 的 `_fix_vc_runtime` 在组装/更新时用 System32 较新版覆盖 `_internal/`
