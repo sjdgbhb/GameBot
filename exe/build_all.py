@@ -13,8 +13,8 @@
 英雄/场景/原子任务配置），未打包任务与真实玩家变体不进包。
 
 版本溯源：组装/单任务更新时把 pyproject.toml version、git commit/branch/dirty
-和构建时间写入包根目录 build_info.json，并在 exe/dist/ 生成带版本号的 zip
-与 SHA256SUMS.txt；二进制产物不进 Git，正式发布用 git tag + GitHub Release 管理。
+和构建时间写入包根目录 build_info.json，并在 exe/dist/ 生成带版本号的 7z
+高压缩产物与 SHA256SUMS.txt；二进制产物不进 Git，正式发布用 git tag + GitHub Release 管理。
 
 用法（单步构建，自动分两步调用对应环境）：
 
@@ -34,9 +34,10 @@ import re
 import shutil
 import subprocess
 import sys
-import zipfile
 from datetime import datetime
 from pathlib import Path
+
+import py7zr
 
 # 无尽任务共用图片：属性面板折叠图标、卡牌检测、结算页检测、小地图信号（游戏内检测）
 _ENDLESS_IMAGES = [
@@ -352,20 +353,24 @@ def _artifact_stem(info: dict) -> str:
 
 
 def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, info: dict):
-    """把组装产物压缩为 zip，并维护 exe/dist/SHA256SUMS.txt。
+    """把组装产物压缩为 7z 高压缩包，并维护 exe/dist/SHA256SUMS.txt。
 
-    包目录允许保留用户运行产生的日志/自定义文件；发布 zip 只收组装产物条目。
-    真实玩家变体即使在包目录中存在，也不进入发布 zip。
+    包目录允许保留用户运行产生的日志/自定义文件；发布 7z 只收组装产物条目。
+    真实玩家变体即使在包目录中存在，也不进入发布 7z。
     """
     dist_dir = exe_dir / "dist"
     stem = _artifact_stem(info)
-    zip_path = dist_dir / f"{stem}.zip"
+    archive_path = dist_dir / f"{stem}.7z"
     allowed_entries = _generated_entries(project_root)
     displays = [Path(t["config_dst"]).stem for t in TASKS if t.get("config_dst")]
     skipped = 0
-    if zip_path.exists():
-        zip_path.unlink()
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
+    if archive_path.exists():
+        archive_path.unlink()
+    filters = [
+        {"id": py7zr.FILTER_X86},
+        {"id": py7zr.FILTER_LZMA2, "preset": 7 | py7zr.PRESET_EXTREME},
+    ]
+    with py7zr.SevenZipFile(archive_path, "w", filters=filters) as archive:
         for item in sorted(pkg_dir.rglob("*")):
             if not item.is_file():
                 continue
@@ -382,10 +387,10 @@ def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, in
                     skipped += 1
                     continue
             arcname = Path(pkg_dir.name) / rel
-            zf.write(item, arcname.as_posix())
+            archive.write(item, arcname.as_posix())
 
     digest = hashlib.sha256()
-    with open(zip_path, "rb") as f:
+    with open(archive_path, "rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             digest.update(chunk)
     checksums = dist_dir / "SHA256SUMS.txt"
@@ -394,13 +399,13 @@ def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, in
         lines = [
             line
             for line in checksums.read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.endswith(f"  {zip_path.name}")
+            if line.strip() and not line.endswith(f"  {archive_path.name}")
         ]
-    lines.append(f"{digest.hexdigest()}  {zip_path.name}")
+    lines.append(f"{digest.hexdigest()}  {archive_path.name}")
     checksums.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if skipped:
         print(f"  压缩排除非产物/真实玩家文件: {skipped} 个")
-    print(f"  打包产物: {zip_path}")
+    print(f"  打包产物: {archive_path}")
     print(f"  校验文件: {checksums}")
 
 
@@ -652,7 +657,7 @@ def assemble(project_root: Path, exe_dir: Path):
         else:
             print(f"  警告: 说明文档不存在 {doc_src}")
 
-    # 3.7 写入版本溯源信息并生成带版本号的 zip 产物 + SHA256 校验
+    # 3.7 写入版本溯源信息并生成带版本号的 7z 产物 + SHA256 校验
     info = _write_build_info(project_root, pkg_dir)
     _create_release_archive(project_root, exe_dir, pkg_dir, info)
 
@@ -845,7 +850,7 @@ def update_task(project_root: Path, exe_dir: Path, task_name: str):
                 shutil.copy2(src, models_dst / model_file)
                 print(f"  更新: resources/models/{model_file}")
 
-    # 6. 更新版本溯源信息并重新生成带版本号的 zip 产物 + SHA256 校验
+    # 6. 更新版本溯源信息并重新生成带版本号的 7z 产物 + SHA256 校验
     info = _write_build_info(project_root, pkg_dir)
     _create_release_archive(project_root, exe_dir, pkg_dir, info)
 
