@@ -65,6 +65,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   监测线程出错记 monitor.error/event.error，watch/wait_for/stop 时抛出
 - 帧停滞分两级：窗口销毁/最小化/锁屏（OpenInputDesktop 不可达）抛 CaptureError；
   窗口健康但应用忙（war3 加载地图单线程不产帧）沿用最后一帧继续轮询，不误杀任务
+- Windows 10 旧版本可能不支持显式关闭捕获边框/光标；启动时仅对这类明确的
+  unsupported 错误逐项降级为系统默认行为，其他 WGC 启动失败仍直接终止任务
 
 ## KK 平台窗口（Layered 刷新）
 
