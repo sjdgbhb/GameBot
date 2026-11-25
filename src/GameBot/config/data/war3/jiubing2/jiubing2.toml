@@ -4,19 +4,50 @@ extends = ["war3"]
 # =============================================================================
 
 # ------------------------------ 物品定义表（全局唯一ID） ------------------------------
+# id：持久化标识（web/user_configs/hero.inventory 的 item_id），不得重新编号
+# key：稳定字符串标识，代码按 key 经 ItemTable 取 id（禁止写数字 id）
+# name：显示名（只在这里定义）；旧名放 aliases
+# cd：冷却秒数（必填，无缺省值）；landing：使用后到达的位置（只有传送卷有）
+# delay：施法延迟秒数（可选，使用到落点的耗时，物品边代价，需实测）
+# todo = ["cd"]：cd 是未实测的估计值（python -m GameBot.config todos <配置名> 可列出）
 [this]
 items = [
-  {id = 0, name = "拾取"},        # 拾取物品，在物品栏最后一格
-  {id = 1, name = "血瓶"},
-  {id = 2, name = "蓝瓶"},
-  {id = 3, name = "无敌"},
-  {id = 4, name = "米奈希尔传送卷轴"},
-  {id = 5, name = "远古森林外围入口传送卷轴"},
-  {id = 6, name = "跳刀"},
-  {id = 7, name = "鱼竿"},
-  {id = 8, name = "水晶"},
-  {id = 9, name = "宠物食物"},
+  {id = 0, key = "pickup", name = "拾取", cd = 0},        # 拾取物品，在物品栏最后一格
+  {id = 1, key = "hp_potion", name = "血瓶", cd = 32},
+  {id = 2, key = "mp_potion", name = "蓝瓶", cd = 32},
+  {id = 3, key = "invincible", name = "无敌", cd = 62},
+  {id = 4, key = "menethil_scroll", name = "米奈希尔传送卷轴", cd = 32, delay = 4, landing = "menethil.resurrection_stone"},
+  {id = 5, key = "forest_entrance_scroll", name = "远古森林外围入口传送卷轴", cd = 32, delay = 4, landing = "menethil.forest_entrance"},
+  {id = 6, key = "blink_dagger", name = "跳刀", cd = 62},
+  {id = 7, key = "fishing_rod", name = "鱼竿", cd = 3},   # 钓鱼抛竿循环按此 cd 等冷却
+  {id = 8, key = "crystal", name = "水晶", cd = 62},
+  {id = 9, key = "pet_food", name = "宠物食物", cd = 0},
 ]
+
+# ------------------------------ 层级（位置状态的顶层区域，不挂锚点） ------------------------------
+[this.layers.kk_room]
+name = "KK房间"
+
+[this.layers.ingame]
+name = "局内"
+
+# ------------------------------ 会话边（跨层单向边：进出游戏） ------------------------------
+# 进游戏：KK 房间开图 → 读图 → 选英雄（读档/圣痕/卡片/技能选择是这条边的执行内容，
+# 不是位置节点）→ 落在酒馆出生点
+[this.edges.session.enter_game]
+desc = "进游戏"
+from = "kk_room"
+to = "tavern.spawn"
+time = 60            # 读图+选英雄估时，待实测
+todo = ["time"]
+
+# 退游戏：局内任意位置退出 → 回 KK 房间
+[this.edges.session.leave_game]
+desc = "退游戏"
+from = "ingame.*"
+to = "kk_room"
+time = 5
+todo = ["time"]
 
 # ------------------------------ 基础设置 ------------------------------
 [this.game]

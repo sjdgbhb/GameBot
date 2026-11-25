@@ -81,10 +81,7 @@ class GameUI:
         hwnd = hwnd or self._war3._find_war3_hwnd()
         if not keywords or not hwnd:
             return False
-        # 窗口可能未统一客户区尺寸（认领前检测），按尺寸差外扩 OCR 区域
         ocr_cfg = dict(diff_cfg)
-        if "area_coords" in ocr_cfg:
-            ocr_cfg["area_coords"] = self._war3._size_tolerant_area(hwnd, ocr_cfg["area_coords"])
         lines = self._war3.ocr_lines(hwnd, ocr_cfg)
         return any(kw in line.get("text", "") for kw in keywords for line in lines)
 

@@ -8,12 +8,14 @@
 注册表结构（JSON）::
 
     {
-      "instances": {"<script_pid>": {"player": str, "task": str, "registered_at": float}},
+      "instances": {"<script_pid>": {"player": str, "task": str,
+                    "start_time": int, "registered_at": float}},  # start_time: FILETIME u64
       "kk_owner":  {"<kk_pid>": {"player": str, "start_time": int}},  # FILETIME u64
       "windows":   {"<kind>:<hwnd>": kk_pid}  # kind: war3 / kk_room / kk_hall ...
     }
 
-活性校验：instances 条目读时以 OpenProcess 剪枝死实例；kk_owner 条目以
+活性校验：instances 条目以"进程存活 + 启动时间一致"剪枝（旧版条目无
+start_time 时按"进程启动晚于 registered_at"判定 PID 复用）；kk_owner 条目以
 "进程存活 + 启动时间一致"防 PID 复用错认；windows 条目以 IsWindow +
 归属关系复核（war3 复核直接父进程 PID、KK 窗口复核窗口 PID）。
 
@@ -179,6 +181,32 @@ def window_owner_pid(kind: str, hwnd: int) -> int:
     return parent_pid(pid) if kind == "war3" else pid
 
 
+FILETIME_EPOCH_OFFSET = 116444736000000000  # 1601-01-01 → 1970-01-01 的 100ns 数
+
+
+def _filetime_to_epoch(filetime: int) -> float:
+    """FILETIME（u64，100ns）转 Unix 秒。"""
+    return (int(filetime) - FILETIME_EPOCH_OFFSET) / 10_000_000
+
+
+def _instance_stale(pid: int, info: dict) -> bool:
+    """实例条目是否失效：进程已死，或进程启动时间与登记不符（PID 复用）。
+
+    新条目带 start_time（FILETIME）：与现进程启动时间不一致即复用。
+    旧版条目只有 registered_at（Unix 秒）：脚本启动必早于登记时刻，
+    故进程启动晚于 registered_at 即可判定 PID 复用。
+    """
+    info = info or {}
+    if not pid_alive(pid):
+        return True
+    start = process_start_time(pid)
+    recorded = int(info.get("start_time") or 0)
+    if recorded:
+        return start != recorded
+    registered_at = float(info.get("registered_at") or 0)
+    return bool(start and registered_at and _filetime_to_epoch(start) > registered_at)
+
+
 class ClaimRegistry:
     """机器级共享认领注册表。
 
@@ -241,7 +269,7 @@ class ClaimRegistry:
     def _prune(self, data: dict) -> bool:
         """剪枝失效条目（死实例/死 KK 进程/死窗口句柄），返回是否有改动。"""
         changed = False
-        for pid_str in [p for p in data["instances"] if not pid_alive(int(p))]:
+        for pid_str in [p for p in data["instances"] if _instance_stale(int(p), data["instances"][p])]:
             del data["instances"][pid_str]
             changed = True
         for pid_str in [p for p in data["kk_owner"] if not pid_alive(int(p))]:
@@ -267,6 +295,7 @@ class ClaimRegistry:
             data["instances"][pid_str] = {
                 "player": player,
                 "task": task,
+                "start_time": process_start_time(os.getpid()),
                 "registered_at": time.time(),
             }
             self._save(data)

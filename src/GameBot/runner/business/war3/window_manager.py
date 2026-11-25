@@ -19,7 +19,6 @@ from GameBot.runner.business.claim import (
     self_kk_pid,
 )
 from GameBot.runner.driver.claim_registry import parent_pid, window_pid
-from GameBot.runner.driver.wgc_capture import WgcCapture
 from GameBot.utils import WindowLostError, logger
 
 _user32 = ctypes.windll.user32
@@ -181,6 +180,7 @@ class WindowManagerMixin:
             retry_interval=retry_interval,
             stop_event=stop_event,
             registry=reg,
+            log_label=(f"归属玩家 {target_player}" if target_player else ""),
         )
         self._claimed_mutex = mutex
         self._claimed_hwnd = hwnd
@@ -192,7 +192,6 @@ class WindowManagerMixin:
                 # token 自举写入的是聊天 speaker 原文（带阵营/称号前缀）；
                 # 认领成功后补写干净 target_player，供 kk_pid_of 精确命中与其他实例复用
                 reg.set_kk_owner(kk_pid, target_player)
-        logger.info(f"已认领 war3 窗口 hwnd={hwnd}" + (f"，归属玩家 {target_player}" if target_player else ""))
         return hwnd
 
     def release_war3_claim(self) -> None:
@@ -345,20 +344,6 @@ class WindowManagerMixin:
             self.interruptible_wait(interval, stop_event)
         raise TimeoutError(f"等待进入游戏超时（{timeout}s），可能卡在加载界面")
 
-    def _size_tolerant_area(self, hwnd: int, area: list) -> list:
-        """未统一尺寸的窗口按"实际-校准"客户区尺寸差外扩检测区域。
-
-        读图期不允许改尺寸，但检测区域按校准分辨率标定——外扩保证锚点位移后
-        目标仍落在区域内（找图/OCR 都是区域内识别，非定点比对，外扩无副作用）。
-        """
-        try:
-            cw, ch = WgcCapture.for_hwnd(hwnd).client_size()
-        except Exception:
-            return list(area)  # 取不到实际尺寸（窗口将死/无帧）时按原样返回
-        ew, eh = self.war3_cfg.get("client_size", [cw, ch])
-        mx, my = abs(cw - ew) + 8, abs(ch - eh) + 8
-        return [max(0, area[0] - mx), max(0, area[1] - my), min(cw, area[2] + mx), min(ch, area[3] + my)]
-
     def is_in_game(self, hwnd: int = 0):
         """
         是否处于游戏内
@@ -366,14 +351,25 @@ class WindowManagerMixin:
             为 0 时检测当前绑定窗口
         :return:
         """
-        area = list(self.war3_cfg["mini_map_signal_area_coords"])
-        if hwnd:
-            area = self._size_tolerant_area(hwnd, area)
         index, x, y = self.dm.find_pic(
-            *area,
+            *self.war3_cfg["mini_map_signal_area_coords"],
             self.war3_cfg["mini_map_signal_img"],
             self.war3_cfg["mini_map_signal_sim"],
             self.war3_cfg["mini_map_signal_delta_color"],
+            hwnd=hwnd,
+        )
+        return index > -1
+
+    def is_on_end_screen(self, hwnd: int = 0):
+        """是否处于对局结算页（对局已自行结束待确认，窗口存活但无小地图信号）。
+
+        :param hwnd: 非 0 时对指定窗口做 WGC 找图（无需绑定）；为 0 时检测当前绑定窗口
+        """
+        index, x, y = self.dm.find_pic(
+            *self.war3_cfg["end_statistics_area_coords"],
+            self.war3_cfg["end_statistics_img"],
+            self.war3_cfg["end_statistics_sim"],
+            self.war3_cfg["end_statistics_delta_color"],
             hwnd=hwnd,
         )
         return index > -1

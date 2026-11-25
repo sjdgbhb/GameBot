@@ -10,8 +10,50 @@ provenance 中以 "<派生:xxx>" 标记来源。
 
 import copy
 import logging
+from typing import NamedTuple, Optional
 
 logger = logging.getLogger(__name__)
+
+
+class TodoEntry(NamedTuple):
+    """占位条目：path 为点路径（列表元素用 [key]/[id]/[下标]），fields 为 None 表示整条占位。"""
+
+    path: str
+    fields: Optional[tuple]
+
+
+def collect_todos(node, prefix: str = "") -> list:
+    """递归收集配置树中的 todo 占位标记。
+
+    约定：`todo = true` 表示整条数据是占位；`todo = ["字段", ...]` 表示列出的字段是占位；
+    其他取值（如 false）视为无占位。列表元素路径优先用元素的 key、其次 id、最后下标，
+    避免表调整顺序后路径漂移。
+
+    :param node: 任意配置节点（dict / list / 标量）
+    :param prefix: 当前节点的点路径前缀
+    :return: TodoEntry 列表（深度优先，父节点在前）
+    """
+    result = []
+    if isinstance(node, dict):
+        todo = node.get("todo")
+        if todo is True:
+            result.append(TodoEntry(prefix, None))
+        elif isinstance(todo, list) and todo:
+            result.append(TodoEntry(prefix, tuple(str(f) for f in todo)))
+        for k, v in node.items():
+            if k == "todo":
+                continue
+            result.extend(collect_todos(v, f"{prefix}.{k}" if prefix else str(k)))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            tag = i
+            if isinstance(v, dict):
+                if v.get("key") is not None:
+                    tag = v["key"]
+                elif v.get("id") is not None:
+                    tag = v["id"]
+            result.extend(collect_todos(v, f"{prefix}[{tag}]"))
+    return result
 
 
 def get_task_view(cfg: dict, task_name: str) -> dict:
@@ -73,14 +115,20 @@ def resolve_item_names(inventory: list, items: list) -> int:
     """将条目中的 item（物品名）解析为 item_id（原地修改）。
 
     支持用物品名替代数字 ID，提升配置可读性。已有 item_id 的条目不受影响。
+    item 可写显示名 name、别名 aliases 或稳定 key；重复名先到先得
+    （冲突检查由 ItemTable 构建时负责，这里不引入新的失败点）。
 
     :param inventory: 条目列表（原地修改）
-    :param items: 物品定义表（含 id/name 字段，如 jiubing2.toml 的 items）
+    :param items: 物品定义表（含 id/name/key/aliases 字段，如 jiubing2.toml 的 items）
     :return: 成功解析的条目数
     """
     if not inventory or not items:
         return 0
-    name_to_id = {it.get("name", ""): it.get("id") for it in items if it.get("name")}
+    name_to_id = {}
+    for it in items:
+        for ref in (it.get("name"), *(it.get("aliases") or []), it.get("key")):
+            if ref and ref not in name_to_id:
+                name_to_id[ref] = it.get("id")
     resolved = 0
     for entry in inventory:
         if "item_id" not in entry and "item" in entry:

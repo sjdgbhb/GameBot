@@ -25,6 +25,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 ## 编码规范
 - 配置值不要硬编码在代码中，应从 TOML 配置文件读取
 - 物品快捷键从英雄配置的 `inventory` 列表获取，不要硬编码
+- 代码引用物品用 `ItemTable` key（如 `ItemTable.from_cfg(cfg).item_id("pet_food")`），禁止写数字 id
 - 修改代码前先阅读相关配置文件和业务层代码
 - 遵循现有 TOML 配置继承机制；任务代码取自身参数用 `get_task_view(cfg, task_name)`（旧 `cfg["task"]` 已废弃）
 - 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 TOML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
@@ -98,7 +99,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   （多开必须后台绑定；任务 `[this]` 不支持 bind_mode）；可加 `[base.float_window] y`
   错开浮窗、`[hero.xxx]` 覆盖账号差异配置（hero 浅合并，子键整表覆盖须写全字段）
 - 启动：`uv run python -m GameBot.runner.tasks.war3.jiubing2.<组>.<任务> <任务>_<玩家名>`
-  （如 `...endless.endless endless_善木木`）
+  （如 `...endless.endless endless_玩家名`）
 - 隔离机制（注册表 + PPID 模型，`runner/driver/claim_registry.py` +
   `runner/business/claim.py::claim_window`）：
   - 机器级共享注册表 `%LOCALAPPDATA%\GameBot\claim_registry.json`
@@ -131,12 +132,24 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 而非读图并发本身。新认领协议归属判定为纯只读（进程关系比对 + 互斥锁），
 读图期天然零窗口操作；进游戏后仍按"等待 → 统一尺寸 → 绑定"顺序操作。
 - 启动要求：账号停留在 **KK 房间**内（创建好密码房即可运行）
+- **前提：多开场景必须保证各 KK 客户端未使用过"切换账号"功能**——切换账号后
+  同一 Platform.exe 进程内登录的账号已变，但注册表 `kk_pid→player` 映射仍指向
+  旧账号，归属判定会错认窗口；切换过账号须重启该客户端再跑
 - 注意：浮窗停止键 NumPad- 是全局热键，两个脚本同时按会一起停；单独停用各浮窗 ✕ 按钮
 
 ## EXE 打包（exe/build_all.py）
 
 - 任务定义在 `exe/build_all.py` 的 TASKS；各任务 spec/入口/用户配置在 `exe/<task>/`
-- spec 直接打包完整 `config/data/`（变体 TOML 运行时按名加载）；组装时再覆盖一遍保证最新
+- spec 不打包 `config/data/`；组装时按任务 `task_ns` 的 extends 闭包复制最小集
+  （含依赖的英雄/场景/原子任务，未打包任务与 web.toml 不进包）
+- 示例变体 `EXAMPLE_PLAYER="玩家名"`：exe 用户变体仅 `<显示名>_玩家名.toml` 进入安装包；
+  真实玩家变体（exe 用户变体与 config/data 任务变体）组装/更新时剔除，不进入安装包；
+  所有打包 TOML 的 `hero.shard.is_absorb` 强制改写为 `false`
+- EXE 配置选择窗口与浮窗共用 `runner/ui/theme.py` 暗黑配色；选择窗口/实例互斥锁
+  统一在 `runner/ui/config_select.py`（入口调 `select_task_config`）
+- 产物版本溯源：组装/单任务更新时写包根目录 `build_info.json`
+  （`pyproject.toml` version + git commit/branch/dirty + 构建时间），并生成
+  `exe/dist/<包名>-v<version>-<commit>[-dirty].zip` 与 `exe/dist/SHA256SUMS.txt`
 - **坑（2026-09-22）**：PyInstaller 从 Python 安装目录打包 VC 运行库，版本过旧
   （14.28）会让 onnxruntime_pybind11_state 初始化失败（"DLL 初始化例程失败"）；
   `build_all.py` 的 `_fix_vc_runtime` 在组装/更新时用 System32 较新版覆盖 `_internal/`
@@ -160,3 +173,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - 扩展命令（new/continue/ff/verify/bulk-archive/onboard）用 `openspec config profile` 切换
 - 更新 OpenSpec：`openspec update`（刷新技能/命令文件）
 - OpenSpec 生成的 spec/tasks 仍须遵守本文件所有规则
+
+## GitHub
+
+- dev/main 分支受保护：合入必须走 PR（`gh pr create --base dev` + `gh pr merge`），
+  直接 push 会被仓库规则拒绝

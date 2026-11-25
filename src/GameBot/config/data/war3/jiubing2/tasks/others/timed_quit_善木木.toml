@@ -1,0 +1,18 @@
+# =============================================================================
+# 定时退出变体 — 善木木（多开认领，大号）
+# 继承 timed_quit 全部配置，[this] 只写差异字段；文件名即启动参数。
+# 启动：uv run python -m GameBot.runner.tasks.war3.jiubing2.others.timed_quit timed_quit_善木木
+# 启动要求：无（任意时刻可启动，认领失败任务停止）
+# =============================================================================
+extends = ["war3.jiubing2.tasks.others.timed_quit"]
+
+[this]
+# 多开认领目标玩家名：war3 按 ppid(窗口进程) == kk_pid 判归属，
+# kk_pid 未知时发聊天 token 自举。显示名/日志名由任务动态拼接。
+target_player = "善木木"
+
+# 多开认领必须后台绑定：直接覆盖命名空间级默认值
+[war3]
+bind_mode = "background"
+[kk]
+bind_mode = "background"

@@ -134,14 +134,8 @@ class VisualMixin:
 
     # ── 找色 ─────────────────────────────────────────────
 
-    def find_color(self, x1, y1, x2, y2, color="ff0000-000000", sim=0.9, dir=0) -> Tuple[int, int, int]:
-        """找色，返回 (是否找到, x, y)。
-
-        color 格式 "RRGGBB-DDGGBB"（大漠语义：目标色-每通道偏色，RGB 序）。
-        命中条件：搜索区内存在像素，其三通道与目标色各差值 ≤ 容差。
-        容差取值：偏色 delta 非 0 时用 delta；delta 为 0 时用 (1-sim)*255 推导
-        （与大漠"无偏色时 sim 控制色差范围"的行为一致）。
-        """
+    def _color_mask(self, x1, y1, x2, y2, color, sim) -> np.ndarray:
+        """目标色匹配掩码（bool ndarray，同 find_color 的颜色语义）。"""
         if "-" in color:
             target_hex, delta_hex = color.split("-", 1)
         else:
@@ -152,11 +146,29 @@ class VisualMixin:
             tol = round((1.0 - sim) * 255)
             dr = dg = db = tol
         region = self._wgc().grab_client_rgb((x1, y1, x2, y2)).astype(np.int16)
-        mask = (
+        return (
             (np.abs(region[..., 0] - tr) <= dr)
             & (np.abs(region[..., 1] - tg) <= dg)
             & (np.abs(region[..., 2] - tb) <= db)
         )
+
+    def count_color(self, x1, y1, x2, y2, color="ff0000-000000", sim=0.9) -> int:
+        """统计搜索区内匹配目标色的像素数。"""
+        return int(self._color_mask(x1, y1, x2, y2, color, sim).sum())
+
+    def grab_rgb(self, x1, y1, x2, y2) -> np.ndarray:
+        """绑定窗口客户区矩形最新帧的 RGB ndarray（调用方做多色掩码分析用）。"""
+        return self._wgc().grab_client_rgb((x1, y1, x2, y2))
+
+    def find_color(self, x1, y1, x2, y2, color="ff0000-000000", sim=0.9, dir=0) -> Tuple[int, int, int]:
+        """找色，返回 (是否找到, x, y)。
+
+        color 格式 "RRGGBB-DDGGBB"（大漠语义：目标色-每通道偏色，RGB 序）。
+        命中条件：搜索区内存在像素，其三通道与目标色各差值 ≤ 容差。
+        容差取值：偏色 delta 非 0 时用 delta；delta 为 0 时用 (1-sim)*255 推导
+        （与大漠"无偏色时 sim 控制色差范围"的行为一致）。
+        """
+        mask = self._color_mask(x1, y1, x2, y2, color, sim)
         ys, xs = np.nonzero(mask)
         if len(xs) == 0:
             return 0, -1, -1

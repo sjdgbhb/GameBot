@@ -14,7 +14,13 @@ from GameBot.config import config, get_task_view, resolve_bind_cfg
 from GameBot.inference import get_inference_client
 from GameBot.runner import create_dm_client
 from GameBot.runner.business.war3 import TextMonitor, War3Business
-from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI, get_inventory_hotkey, get_inventory_hotkeys
+from GameBot.runner.business.war3.jiubing2 import (
+    CombatHelper,
+    GameUI,
+    ItemTable,
+    get_inventory_hotkey,
+    get_inventory_hotkeys,
+)
 from GameBot.runner.driver.wgc_capture import WgcCapture
 from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import StopTaskError, logger, setup_log_file
@@ -46,6 +52,10 @@ class PatrolLootTask:
         self.combat = CombatHelper(self.dm, war3_cfg, hero_cfg, self.task_cfg, self.war3)
         self.war3_cfg = war3_cfg
         self.hero_cfg = hero_cfg
+        # 物品表：代码按 key 引用物品（禁止写数字 id）
+        items = ItemTable.from_cfg(cfg)
+        self._pet_food = items.item("pet_food")
+        self._pickup_id = items.item_id("pickup")
 
         self.chest_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("chest", {})
         self.item_text_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("item_text", {})
@@ -118,9 +128,9 @@ class PatrolLootTask:
             f"刷装备任务开始：路线方案「{self.route_scheme}」，路线点 {len(points)} 个，轮数 {'无限' if rounds == 0 else rounds}"
         )
 
-        # 校验必须携带宠物食物（id=9），否则宠物会逃亡
-        if not get_inventory_hotkeys(self.hero_cfg, 9):
-            logger.error("未装备宠物食物（物品 id=9），任务拒绝启动")
+        # 校验必须携带宠物食物（key=pet_food），否则宠物会逃亡
+        if not get_inventory_hotkeys(self.hero_cfg, self._pet_food.id):
+            logger.error(f"未装备{self._pet_food.name}，任务拒绝启动")
             return
 
         hwnd = self.war3.find_game_window()
@@ -461,7 +471,7 @@ class PatrolLootTask:
 
     def _pickup_one(self, cx: int, cy: int, monitor: TextMonitor) -> str:
         """执行一次拾取操作，返回 'picked' / 'unclickable' / 'storage_full'。"""
-        hotkey = get_inventory_hotkey(self.hero_cfg, 0)
+        hotkey = get_inventory_hotkey(self.hero_cfg, self._pickup_id)
         key_time = self.war3_cfg["key_time"]
 
         # 先选中英雄，避免悬停识别物品时选中了其他单位

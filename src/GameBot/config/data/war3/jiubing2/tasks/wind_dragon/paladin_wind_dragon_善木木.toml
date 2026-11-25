@@ -10,6 +10,7 @@ extends = ["war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon"]
 # 多开认领目标玩家名：向候选窗口发随机 token，OCR 聊天区匹配
 # "玩家名：token" 行提取归属名，仅匹配此值才认领。
 target_player = "善木木"
+max_times = 15            # 最大打 boss 轮数：一轮 = 走位开 boss + 打到 boss 死，0 不限
 
 # 多开认领必须后台绑定：直接覆盖命名空间级默认值（基任务已配，显式声明保持一致）
 [war3]

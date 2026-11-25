@@ -111,12 +111,12 @@ class AtomicTaskBase:
         self._interruptible_wait(gt)
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
-        # 先走到 NPC 附近，再点击接任务
-        wait_time = self.walk_time if self.walk_time is not None else npc.get("time", 5)
+        # 先走到 NPC 附近，再点击接任务（走法/等待是任务自身的接近参数 npc_walk_*）
+        wait_time = self.walk_time if self.walk_time is not None else self.cfg.get("npc_walk_time", 5)
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=npc.get("walk_mode", 1),
+            mode=self.cfg.get("npc_walk_mode", 1),
             wait_time=wait_time,
             stop_event=self._stop_event,
         )

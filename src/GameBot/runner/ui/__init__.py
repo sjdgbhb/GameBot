@@ -5,6 +5,8 @@
 子模块：
 - float_window.py    — 任务运行控制（Tkinter 暗黑弹窗 + 倒计时 + 小键盘减号停止）
 - display_monitor.py — 显示器变化监听器
+- config_select.py   — EXE 启动配置选择窗口（与浮窗同一套暗黑风格）
+- theme.py           — Tkinter 暗黑主题配色常量
 """
 
 
@@ -17,7 +19,11 @@ def __getattr__(name):
         from .display_monitor import DisplayChangeMonitor
 
         return DisplayChangeMonitor
+    if name == "select_task_config":
+        from .config_select import select_task_config
+
+        return select_task_config
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-__all__ = ["run_with_float_window", "DisplayChangeMonitor"]
+__all__ = ["run_with_float_window", "DisplayChangeMonitor", "select_task_config"]
