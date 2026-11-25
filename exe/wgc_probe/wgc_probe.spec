@@ -8,7 +8,7 @@
 import os
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
 
 block_cipher = None
 project_root = Path(os.getcwd()).resolve()
@@ -24,12 +24,25 @@ datas += wc[0]
 binaries += wc[1]
 hiddenimports += wc[2]
 
+for pkg in ("cv2", "shapely", "pyclipper"):
+    pkg_datas, pkg_binaries, pkg_hiddenimports = collect_all(pkg)
+    datas += pkg_datas
+    binaries += pkg_binaries
+    hiddenimports += pkg_hiddenimports
+
+datas += collect_data_files("rapidocr")
+hiddenimports += ["rapidocr", "onnxruntime"]
+hiddenimports += collect_submodules("rapidocr")
+hiddenimports = [
+    name for name in hiddenimports if name != "pytest" and not name.startswith(("pytest.", "shapely.tests"))
+]
+
 excludes = [
-    "cv2",
-    "onnxruntime",
-    "rapidocr",
     "torch",
     "torchvision",
+    "tensorrt",
+    "pytest",
+    "shapely.tests",
     "openvino",
     "paddle",
     "paddleocr",

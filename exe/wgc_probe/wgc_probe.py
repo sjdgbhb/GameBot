@@ -29,6 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
+os.environ.setdefault("RUST_BACKTRACE", "1")
+
 _user32 = ctypes.windll.user32
 _kernel32 = ctypes.windll.kernel32
 _EnumWindowsProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -157,10 +159,12 @@ class CaptureSession:
         self.capture = None
         self.control = None
         self.first_frame = threading.Event()
+        self.latest = None
 
     def _on_frame(self, frame, capture_control):
         # 生产代码必须复制整帧；这里同样复制以复现 CPU/内存/回调压力
         data = np.array(frame.frame_buffer, copy=True)
+        self.latest = data
         self.frames += 1
         self.bytes_copied += data.nbytes
         self.first_frame.set()
@@ -300,6 +304,112 @@ def command_serial(args, log: ProbeLog) -> int:
     return 0
 
 
+def build_ocr_engine(log: ProbeLog):
+    log.log("初始化 RapidOCR 前")
+    from rapidocr import RapidOCR
+
+    params = {
+        "Global.use_cls": False,
+        "Global.log_level": "ERROR",
+        "Det.limit_type": "max",
+        "Det.limit_side_len": 960,
+        "EngineConfig.onnxruntime.use_cuda": False,
+    }
+    engine = RapidOCR(params=params)
+    log.log("RapidOCR 初始化完成")
+    return engine
+
+
+def ocr_test_image(session: CaptureSession) -> np.ndarray:
+    arr = session.latest
+    if arr is None:
+        raise RuntimeError(f"[{session.label}] 尚无最新帧")
+    height, width = arr.shape[:2]
+    x1, y1 = 100, 120
+    x2, y2 = min(width, 300), min(height, 180)
+    if x2 <= x1 or y2 <= y1:
+        raise RuntimeError(f"[{session.label}] 帧尺寸过小: {width}x{height}")
+    crop = arr[y1:y2, x1:x2, :]
+    return np.ascontiguousarray(crop[:, :, [2, 1, 0]])
+
+
+def command_ocr(args, log: ProbeLog) -> int:
+    hwnd1, hwnd2 = resolve_hwnds(args, log)
+    log.log(f"=== ocr 模式：同进程双 WGC + RapidOCR 推理 hwnd={hwnd1}, hwnd={hwnd2} ===")
+    engine = build_ocr_engine(log)
+    first = CaptureSession(hwnd1, "ocr-1", log)
+    second = CaptureSession(hwnd2, "ocr-2", log)
+    first.start()
+    second.start()
+    log.log("两个会话均已启动，开始 OCR 压力循环（关键阶段）")
+    deadline = time.time() + args.seconds
+    count = 0
+    errors = 0
+    total_ms = 0.0
+    next_report = time.time() + 2
+    while time.time() < deadline:
+        for session in (first, second):
+            try:
+                img = ocr_test_image(session)
+                started = time.perf_counter()
+                result = engine(img)
+                elapsed_ms = (time.perf_counter() - started) * 1000
+                total_ms += elapsed_ms
+                count += 1
+                txts = getattr(result, "txts", None) or []
+                if count <= 3 or count % 20 == 0:
+                    log.log(f"OCR#{count}: {session.label} {elapsed_ms:.1f}ms texts={len(txts)}")
+            except Exception as exc:
+                errors += 1
+                if errors <= 5:
+                    log.log(f"OCR 异常({errors}): {session.label}: {exc}")
+            if time.time() >= deadline:
+                break
+        if time.time() >= next_report:
+            avg = total_ms / count if count else 0
+            log.log(
+                f"OCR 压力运行中 count={count} errors={errors} avg={avg:.1f}ms frames1={first.frames} frames2={second.frames}"
+            )
+            next_report += 2
+    log.log("准备关闭第一个会话")
+    first.stop()
+    log.log("准备关闭第二个会话")
+    second.stop()
+    avg = total_ms / count if count else 0
+    log.log(
+        f"RESULT_OK ocr count={count} errors={errors} avg={avg:.1f}ms first={first.stats()} second={second.stats()}"
+    )
+    return 0
+
+
+def command_gil(args, log: ProbeLog) -> int:
+    hwnd1, hwnd2 = resolve_hwnds(args, log)
+    log.log(f"=== gil 模式：同进程双 WGC + Python CPU/GIL 压力 hwnd={hwnd1}, hwnd={hwnd2} ===")
+    first = CaptureSession(hwnd1, "gil-1", log)
+    second = CaptureSession(hwnd2, "gil-2", log)
+    first.start()
+    second.start()
+    log.log("两个会话均已启动，开始 Python CPU/GIL 压力循环（关键阶段）")
+    deadline = time.time() + args.seconds
+    next_report = time.time() + 2
+    loops = 0
+    value = 0
+    while time.time() < deadline:
+        for i in range(2000):
+            value += i * i
+        loops += 1
+        if time.time() >= next_report:
+            log.log(f"GIL 压力运行中 loops={loops} frames1={first.frames} frames2={second.frames}")
+            next_report += 2
+    log.log(f"GIL 压力结束 loops={loops} checksum={value % 1000003}")
+    log.log("准备关闭第一个会话")
+    first.stop()
+    log.log("准备关闭第二个会话")
+    second.stop()
+    log.log(f"RESULT_OK gil loops={loops} first={first.stats()} second={second.stats()}")
+    return 0
+
+
 def worker_command(args) -> int:
     log_path = Path(args.log_file) if args.log_file else default_log_dir() / f"wgc_probe_worker_{os.getpid()}.log"
     log = ProbeLog(log_path)
@@ -401,6 +511,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("same", "同进程同时捕获两个窗口"),
         ("separate", "两个独立子进程分别捕获一个窗口"),
         ("serial", "同进程串行捕获并关闭两个窗口"),
+        ("ocr", "同进程双捕获并并发执行 RapidOCR 推理"),
+        ("gil", "同进程双捕获并并发执行 Python CPU/GIL 压力"),
     ):
         p = sub.add_parser(name, help=help_text)
         p.add_argument("hwnd1", nargs="?", help="第一个窗口 hwnd（十进制或 0x 十六进制）")
@@ -440,6 +552,10 @@ def main() -> int:
             return command_separate(args, log)
         if args.command == "serial":
             return command_serial(args, log)
+        if args.command == "ocr":
+            return command_ocr(args, log)
+        if args.command == "gil":
+            return command_gil(args, log)
         raise RuntimeError(f"未知命令: {args.command}")
     except Exception:
         log.log("PROBE_EXCEPTION\n" + traceback.format_exc())
