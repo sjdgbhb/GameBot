@@ -17,68 +17,118 @@ pytestmark = [pytest.mark.unit]
 
 ITEMS = [
     {"id": 0, "key": "pickup", "name": "拾取", "cd": 0},
-    {"id": 4, "key": "menethil_scroll", "name": "米奈希尔传送卷轴", "cd": 30, "delay": 4,
-     "landing": "menethil.resurrection_stone", "aliases": ["米奈希尔传送券"], "todo": ["cd"]},
-    {"id": 5, "key": "forest_entrance_scroll", "name": "远古森林外围入口传送卷轴", "cd": 30,
-     "landing": "menethil.forest_entrance", "todo": ["cd"]},
+    {
+        "id": 4,
+        "key": "menethil_scroll",
+        "name": "米奈希尔传送卷轴",
+        "cd": 30,
+        "delay": 4,
+        "landing": "menethil.resurrection_stone",
+        "aliases": ["米奈希尔传送券"],
+        "todo": ["cd"],
+    },
+    {
+        "id": 5,
+        "key": "forest_entrance_scroll",
+        "name": "远古森林外围入口传送卷轴",
+        "cd": 30,
+        "landing": "menethil.forest_entrance",
+        "todo": ["cd"],
+    },
     {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 0},
     {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 60, "todo": ["cd"]},
 ]
 
-WAYGATE = {"desc": "远古森林外围入口（传送圈）", "trigger": "walk", "walk_mode": 2,
-           "time": 2, "to": "forest_city.menethil_waygate"}
+WAYGATE = {
+    "desc": "远古森林外围入口（传送圈）",
+    "trigger": "walk",
+    "walk_mode": 2,
+    "time": 2,
+    "to": "forest_city.menethil_waygate",
+}
 
 SCENES = {
     "tavern": {"name": "酒馆", "layer": "ingame", "anchors": {"spawn": {"name": "出生点"}}},
     "menethil": {
-        "name": "米奈希尔", "layer": "ingame", "anchors": {
-            "resurrection_stone": {"name": "复活石", "mini_coords": [291, 931],
-                                    "coords": [687, 506]},
+        "name": "米奈希尔",
+        "layer": "ingame",
+        "anchors": {
+            "resurrection_stone": {"name": "复活石", "mini_coords": [291, 931], "coords": [687, 506]},
             "forest_entrance": {"name": "森林入口"},
             "forest_waygate": {"mini_coords": [161, 931], "coords": [790, 532]},
-            "palace_waygate": {"name": "皇宫传送圈", "mini_coords": [287, 928],
-                               "coords": [1711, 433]}},
-        "edges": {"teleport": {
-            "forest_waygate": WAYGATE,
-            "palace_waygate": {"trigger": "walk", "walk_mode": 2, "time": 2,
-                               "to": "palace.menethil_waygate"},
-        }, "routes": {
-            "resurrection_stone": {"from": "menethil.*", "to": "menethil.resurrection_stone",
-                                    "time": 2, "walk_mode": 2},
-        }},
+            "palace_waygate": {"name": "皇宫传送圈", "mini_coords": [287, 928], "coords": [1711, 433]},
+        },
+        "edges": {
+            "teleport": {
+                "forest_waygate": WAYGATE,
+                "palace_waygate": {"trigger": "walk", "walk_mode": 2, "time": 2, "to": "palace.menethil_waygate"},
+            },
+            "routes": {
+                "resurrection_stone": {
+                    "from": "menethil.*",
+                    "to": "menethil.resurrection_stone",
+                    "time": 2,
+                    "walk_mode": 2,
+                },
+            },
+        },
     },
     "forest_city": {
-        "name": "森之城", "layer": "ingame", "anchors": {
-            "fishing_spot": {"name": "鱼点", "desc": "森之城钓鱼点",
-                             "mini_coords": [138, 961], "coords": [945, 462]},
-            "diana": {"name": "狄安娜", "desc": "月之女祭司狄安娜",
-                      "mini_coords": [230, 986], "coords": [936, 432],
-                      "walk_offset": [0, 100], "beast_grid": [1, 1]},
-            "menethil_waygate": {"mini_coords": [260, 993], "coords": [1326, 280]}},
+        "name": "森之城",
+        "layer": "ingame",
+        "anchors": {
+            "fishing_spot": {"name": "鱼点", "desc": "森之城钓鱼点", "mini_coords": [138, 961], "coords": [945, 462]},
+            "diana": {
+                "name": "狄安娜",
+                "desc": "月之女祭司狄安娜",
+                "mini_coords": [230, 986],
+                "coords": [936, 432],
+                "walk_offset": [0, 100],
+                "beast_grid": [1, 1],
+            },
+            "menethil_waygate": {"mini_coords": [260, 993], "coords": [1326, 280]},
+        },
         "edges": {
-            "teleport": {"menethil_waygate": {"desc": "森之城传送圈", "trigger": "walk",
-                                              "walk_mode": 2, "time": 2,
-                                              "to": "menethil.forest_waygate"}},
+            "teleport": {
+                "menethil_waygate": {
+                    "desc": "森之城传送圈",
+                    "trigger": "walk",
+                    "walk_mode": 2,
+                    "time": 2,
+                    "to": "menethil.forest_waygate",
+                }
+            },
             "routes": {
-                "diana": {"from": "forest_city.menethil_waygate", "to": "forest_city.diana",
-                          "time": 5, "walk_mode": 2},
-                "fishing_spot": {"from": "forest_city.diana",
-                                 "to": "forest_city.fishing_spot", "time": 15, "walk_mode": 2},
+                "diana": {"from": "forest_city.menethil_waygate", "to": "forest_city.diana", "time": 5, "walk_mode": 2},
+                "fishing_spot": {
+                    "from": "forest_city.diana",
+                    "to": "forest_city.fishing_spot",
+                    "time": 15,
+                    "walk_mode": 2,
+                },
             },
         },
     },
     "blackstone_city": {
-        "name": "黑石城", "layer": "ingame",
-        "anchors": {"guard_captain": {"name": "守卫队长", "desc": "黑石城守卫队长",
-                                    "mini_coords": [254, 867], "coords": [1018, 369],
-                                    "walk_offset": [-100, 0]},
-                    "stigmata": {"name": "圣痕", "desc": "圣痕npc",
-                                 "mini_coords": [209, 887], "coords": [1096, 339]}},
+        "name": "黑石城",
+        "layer": "ingame",
+        "anchors": {
+            "guard_captain": {
+                "name": "守卫队长",
+                "desc": "黑石城守卫队长",
+                "mini_coords": [254, 867],
+                "coords": [1018, 369],
+                "walk_offset": [-100, 0],
+            },
+            "stigmata": {"name": "圣痕", "desc": "圣痕npc", "mini_coords": [209, 887], "coords": [1096, 339]},
+        },
     },
-    "palace": {"name": "皇宫", "layer": "ingame",
-               "anchors": {"menethil_waygate": {"name": "米奈希尔传送圈"}},
-               "edges": {"teleport": {"menethil_waygate": {"trigger": "walk", "time": 2,
-                                                           "to": "menethil.palace_waygate"}}}},
+    "palace": {
+        "name": "皇宫",
+        "layer": "ingame",
+        "anchors": {"menethil_waygate": {"name": "米奈希尔传送圈"}},
+        "edges": {"teleport": {"menethil_waygate": {"trigger": "walk", "time": 2, "to": "menethil.palace_waygate"}}},
+    },
 }
 
 LAYERS = {"kk_room": {"name": "KK房间"}, "ingame": {"name": "局内"}}
@@ -132,12 +182,15 @@ class TestItemTable:
         with pytest.raises(EntityRegistryError, match="war3.jiubing2.items"):
             ItemTable.from_cfg({"war3": {"jiubing2": {} if items is None else {"items": items}}})
 
-    @pytest.mark.parametrize("patch, msg", [
-        ({"key": None}, "缺少 key"),
-        ({"key": "Bad-Key"}, "非法"),
-        ({"cd": -1}, "非负"),
-        ({"delay": -1}, "非负"),
-    ])
+    @pytest.mark.parametrize(
+        "patch, msg",
+        [
+            ({"key": None}, "缺少 key"),
+            ({"key": "Bad-Key"}, "非法"),
+            ({"cd": -1}, "非负"),
+            ({"delay": -1}, "非负"),
+        ],
+    )
     def test_bad_fields(self, patch, msg):
         items = copy.deepcopy(ITEMS)
         items[3].update(patch)
@@ -319,20 +372,23 @@ class TestStates:
         with pytest.raises(EntityRegistryError, match="两段"):
             reg.parse_state("局内.森之城.狄安娜")
 
-    @pytest.mark.parametrize("req, prov, expected", [
-        ("局内.*", "森之城.鱼点", True),
-        ("局内.*", "森之城.*", True),
-        ("森之城.*", "局内.*", False),
-        ("森之城.狄安娜", "森之城.*", False),
-        ("局内.*", "KK房间", False),
-        ("森之城.狄安娜", "forest_city.diana", True),
-        ("森之城.狄安娜", "森之城.鱼点", False),
-        ("森之城.*", "森之城.狄安娜", True),
-        ("森之城.*", "米奈希尔.复活石", False),
-        ("KK房间", "KK房间", True),
-        ("KK房间", "局内.*", False),
-        ("局内.*", "局内.*", True),
-    ])
+    @pytest.mark.parametrize(
+        "req, prov, expected",
+        [
+            ("局内.*", "森之城.鱼点", True),
+            ("局内.*", "森之城.*", True),
+            ("森之城.*", "局内.*", False),
+            ("森之城.狄安娜", "森之城.*", False),
+            ("局内.*", "KK房间", False),
+            ("森之城.狄安娜", "forest_city.diana", True),
+            ("森之城.狄安娜", "森之城.鱼点", False),
+            ("森之城.*", "森之城.狄安娜", True),
+            ("森之城.*", "米奈希尔.复活石", False),
+            ("KK房间", "KK房间", True),
+            ("KK房间", "局内.*", False),
+            ("局内.*", "局内.*", True),
+        ],
+    )
     def test_covers(self, reg, req, prov, expected):
         assert reg.covers(req, prov) is expected
 
@@ -364,18 +420,20 @@ class TestRoutes:
 
     def test_default_point_pure_anchor(self, reg):
         """纯位置锚点自带接近数据，无 points 路线同样可直走。"""
-        scenes = _scenes_with_route("forest_city", "to_spot", {
-            "from": "forest_city.diana", "to": "forest_city.fishing_spot", "time": 9, "walk_mode": 0})
+        scenes = _scenes_with_route(
+            "forest_city",
+            "to_spot",
+            {"from": "forest_city.diana", "to": "forest_city.fishing_spot", "time": 9, "walk_mode": 0},
+        )
         r = EntityRegistry.from_cfg(make_cfg(scenes=scenes)).route("forest_city.to_spot")
-        assert r.points[0].data == {"mini_coords": [138, 961], "coords": [945, 462],
-                                    "walk_mode": 0, "time": 9}
+        assert r.points[0].data == {"mini_coords": [138, 961], "coords": [945, 462], "walk_mode": 0, "time": 9}
         assert r.points[0].source == "war3.jiubing2.scenes.forest_city.anchors.fishing_spot"
 
     def test_default_point_anchor_without_coords(self):
         scenes = copy.deepcopy(SCENES)
-        scenes["palace"]["edges"]["routes"] = {"nowhere": {
-            "from": "palace.menethil_waygate", "to": "palace.menethil_waygate",
-            "time": 3, "walk_mode": 2}}
+        scenes["palace"]["edges"]["routes"] = {
+            "nowhere": {"from": "palace.menethil_waygate", "to": "palace.menethil_waygate", "time": 3, "walk_mode": 2}
+        }
         with pytest.raises(EntityRegistryError, match="缺少接近坐标"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
@@ -383,9 +441,12 @@ class TestRoutes:
         """同场景路线可含 teleport / npc 点：walk_mode/time 是边属性，取路线级值。"""
         scenes = copy.deepcopy(SCENES)
         scenes["forest_city"]["edges"]["routes"]["demo"] = {
-            "from": "forest_city.fishing_spot", "to": "forest_city.menethil_waygate",
-            "time": 6, "walk_mode": 0,
-            "points": [{"npc": "forest_city.diana"}, {"teleport": "forest_city.menethil_waygate"}]}
+            "from": "forest_city.fishing_spot",
+            "to": "forest_city.menethil_waygate",
+            "time": 6,
+            "walk_mode": 0,
+            "points": [{"npc": "forest_city.diana"}, {"teleport": "forest_city.menethil_waygate"}],
+        }
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         npc, tp = reg.route("forest_city.demo").points
         assert npc.kind == "walk" and npc.data["coords"] == [936, 532]
@@ -401,33 +462,41 @@ class TestRoutes:
         assert reg.route("forest_city.diana").points[0].data["coords"] == [936, 432]
 
     def test_from_not_in_scene(self):
-        scenes = _scenes_with_route("forest_city", "bad", {
-            "from": "menethil.resurrection_stone", "to": "forest_city.diana",
-            "time": 1, "walk_mode": 2})
+        scenes = _scenes_with_route(
+            "forest_city",
+            "bad",
+            {"from": "menethil.resurrection_stone", "to": "forest_city.diana", "time": 1, "walk_mode": 2},
+        )
         with pytest.raises(EntityRegistryError, match="应声明在 menethil"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_from_region_must_be_own_scene(self):
         """from 可为 <本场景>.*（任意位置→锚点的接近走段）；其他场景/层级的区域起点不允许。"""
-        scenes = _scenes_with_route("forest_city", "ok", {
-            "from": "forest_city.*", "to": "forest_city.diana", "time": 1, "walk_mode": 2})
+        scenes = _scenes_with_route(
+            "forest_city", "ok", {"from": "forest_city.*", "to": "forest_city.diana", "time": 1, "walk_mode": 2}
+        )
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         assert str(reg.route("forest_city.ok").from_) == "forest_city.*"
-        scenes = _scenes_with_route("forest_city", "bad", {
-            "from": "ingame.*", "to": "forest_city.diana", "time": 1, "walk_mode": 2})
+        scenes = _scenes_with_route(
+            "forest_city", "bad", {"from": "ingame.*", "to": "forest_city.diana", "time": 1, "walk_mode": 2}
+        )
         with pytest.raises(EntityRegistryError, match="须为场景 forest_city"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_to_must_be_anchor(self):
-        scenes = _scenes_with_route("forest_city", "bad", {
-            "from": "forest_city.diana", "to": "forest_city.*", "time": 1, "walk_mode": 2})
+        scenes = _scenes_with_route(
+            "forest_city", "bad", {"from": "forest_city.diana", "to": "forest_city.*", "time": 1, "walk_mode": 2}
+        )
         with pytest.raises(EntityRegistryError, match="具体锚点"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_to_must_be_same_scene(self):
         """跨场景 to 直接报错（废止胖路线），无论目标场景是否在闭包内。"""
-        scenes = _scenes_with_route("menethil", "bad", {
-            "from": "menethil.forest_entrance", "to": "forest_city.diana", "time": 1, "walk_mode": 2})
+        scenes = _scenes_with_route(
+            "menethil",
+            "bad",
+            {"from": "menethil.forest_entrance", "to": "forest_city.diana", "time": 1, "walk_mode": 2},
+        )
         with pytest.raises(EntityRegistryError, match="须为场景 menethil 内的具体锚点"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
@@ -450,22 +519,32 @@ class TestRoutes:
         assert "forest_city.fishing_spot" in msg and "points[0]" in msg and "mini_coords" in msg
 
     def test_walk_point_overrides_route_fields(self):
-        scenes = self._with_points(copy.deepcopy(SCENES), [
-            {"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 0, "time": 9}])
+        scenes = self._with_points(
+            copy.deepcopy(SCENES), [{"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 0, "time": 9}]
+        )
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         d = reg.route("forest_city.fishing_spot").points[0].data
         assert (d["walk_mode"], d["time"]) == (0, 9)
 
     def test_ambiguous_point(self):
-        scenes = self._with_points(copy.deepcopy(SCENES), [
-            {"mini_coords": [1, 2], "coords": [3, 4], "npc": "forest_city.diana"}])
+        scenes = self._with_points(
+            copy.deepcopy(SCENES), [{"mini_coords": [1, 2], "coords": [3, 4], "npc": "forest_city.diana"}]
+        )
         with pytest.raises(EntityRegistryError, match="点类型不明确"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_teleport_missing(self):
-        scenes = _scenes_with_route("menethil", "bad", {
-            "from": "menethil.resurrection_stone", "to": "menethil.forest_waygate",
-            "time": 1, "walk_mode": 2, "points": [{"teleport": "menethil.no_such_gate"}]})
+        scenes = _scenes_with_route(
+            "menethil",
+            "bad",
+            {
+                "from": "menethil.resurrection_stone",
+                "to": "menethil.forest_waygate",
+                "time": 1,
+                "walk_mode": 2,
+                "points": [{"teleport": "menethil.no_such_gate"}],
+            },
+        )
         with pytest.raises(EntityRegistryError) as ei:
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         assert "menethil.bad" in str(ei.value) and "points[0]" in str(ei.value)
@@ -474,25 +553,35 @@ class TestRoutes:
         scenes = copy.deepcopy(SCENES)
         del scenes["menethil"]["edges"]["teleport"]["forest_waygate"]["trigger"]
         scenes["menethil"]["edges"].setdefault("routes", {})["demo"] = {
-            "from": "menethil.resurrection_stone", "to": "menethil.forest_waygate",
-            "time": 1, "walk_mode": 2, "points": [{"teleport": "menethil.forest_waygate"}]}
+            "from": "menethil.resurrection_stone",
+            "to": "menethil.forest_waygate",
+            "time": 1,
+            "walk_mode": 2,
+            "points": [{"teleport": "menethil.forest_waygate"}],
+        }
         with pytest.raises(EntityRegistryError, match="trigger"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_npc_missing(self):
-        scenes = _scenes_with_route("forest_city", "bad", {
-            "from": "forest_city.menethil_waygate", "to": "forest_city.diana",
-            "time": 1, "walk_mode": 2, "points": [{"npc": "forest_city.nobody"}]})
+        scenes = _scenes_with_route(
+            "forest_city",
+            "bad",
+            {
+                "from": "forest_city.menethil_waygate",
+                "to": "forest_city.diana",
+                "time": 1,
+                "walk_mode": 2,
+                "points": [{"npc": "forest_city.nobody"}],
+            },
+        )
         with pytest.raises(EntityRegistryError, match="points\\[0\\]"):
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_routes_from(self, reg):
-        assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {
-            "forest_city.diana"}
+        assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {"forest_city.diana"}
         assert {r.ref for r in reg.routes_from("森之城.狄安娜")} == {"forest_city.fishing_spot"}
         # 区域起点路线（menethil.* → 复活石）从场景内任意锚点可用
-        assert {r.ref for r in reg.routes_from("米奈希尔.复活石")} == {
-            "menethil.resurrection_stone"}
+        assert {r.ref for r in reg.routes_from("米奈希尔.复活石")} == {"menethil.resurrection_stone"}
 
     def test_unknown_route(self, reg):
         with pytest.raises(EntityRegistryError, match="未知路线"):
@@ -503,19 +592,19 @@ class TestRoutes:
         r = reg.route("menethil.resurrection_stone")
         assert r.from_.kind == "region" and str(r.to) == "menethil.resurrection_stone"
         assert r.points[0].data["coords"] == [687, 506]
-        assert "menethil.resurrection_stone" in {
-            x.ref for x in reg.routes_from("menethil.forest_entrance")}
+        assert "menethil.resurrection_stone" in {x.ref for x in reg.routes_from("menethil.forest_entrance")}
 
     def test_session_edges(self):
         """层间会话边：进/退游戏单向边（裸层级/区域/锚点均可端点）。"""
-        edges = {"session": {
-            "enter_game": {"from": "kk_room", "to": "tavern.spawn", "time": 60},
-            "leave_game": {"from": "ingame.*", "to": "kk_room", "time": 5},
-        }}
+        edges = {
+            "session": {
+                "enter_game": {"from": "kk_room", "to": "tavern.spawn", "time": 60},
+                "leave_game": {"from": "ingame.*", "to": "kk_room", "time": 5},
+            }
+        }
         reg = EntityRegistry.from_cfg(make_cfg(edges=edges))
         enter, leave = reg.session_edges["enter_game"], reg.session_edges["leave_game"]
-        assert (str(enter["from"]), str(enter["to"]), enter["time"]) == (
-            "kk_room", "tavern.spawn", 60)
+        assert (str(enter["from"]), str(enter["to"]), enter["time"]) == ("kk_room", "tavern.spawn", 60)
         assert (str(leave["from"]), str(leave["to"])) == ("ingame.*", "kk_room")
 
     def test_session_edge_bad_ref(self):
@@ -551,8 +640,7 @@ class TestAnchorsAndTeleportEdges:
     def test_same_key_teleport_anchor(self, reg):
         """锚点与同键 teleport 条目关联（圈即锚点）；未写 name 时沿用条目 desc。"""
         assert reg.parse_state("menethil.forest_waygate") == State("anchor", "menethil", "forest_waygate")
-        assert reg.parse_state("米奈希尔.远古森林外围入口（传送圈）") == State(
-            "anchor", "menethil", "forest_waygate")
+        assert reg.parse_state("米奈希尔.远古森林外围入口（传送圈）") == State("anchor", "menethil", "forest_waygate")
         assert reg.parse_state("米奈希尔.皇宫传送圈") == State("anchor", "menethil", "palace_waygate")
         a = reg.anchor("forest_city.menethil_waygate")
         assert a.name == "森之城传送圈" and a.coords == (1326, 280)
@@ -574,7 +662,12 @@ class TestAnchorsAndTeleportEdges:
         """teleport 条目未在 anchors 列出时不是锚点（边仍在）。"""
         scenes = copy.deepcopy(SCENES)
         scenes["menethil"]["edges"]["teleport"]["orphan_gate"] = {
-            "trigger": "walk", "mini_coords": [1, 1], "coords": [2, 2], "walk_mode": 2, "time": 1}
+            "trigger": "walk",
+            "mini_coords": [1, 1],
+            "coords": [2, 2],
+            "walk_mode": 2,
+            "time": 1,
+        }
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         with pytest.raises(EntityRegistryError, match="orphan_gate"):
             reg.parse_state("menethil.orphan_gate")
@@ -610,9 +703,15 @@ class TestClosureDeferral:
     def test_closure_deferred_route_point(self):
         """路线点引用闭包外实体：构建成功标 unavailable，查询时报错。"""
         scenes = copy.deepcopy({k: SCENES[k] for k in ("menethil", "palace")})
-        scenes["menethil"]["edges"]["routes"] = {"demo": {
-            "from": "menethil.resurrection_stone", "to": "menethil.forest_entrance",
-            "time": 1, "walk_mode": 2, "points": [{"npc": "forest_city.diana"}]}}
+        scenes["menethil"]["edges"]["routes"] = {
+            "demo": {
+                "from": "menethil.resurrection_stone",
+                "to": "menethil.forest_entrance",
+                "time": 1,
+                "walk_mode": 2,
+                "points": [{"npc": "forest_city.diana"}],
+            }
+        }
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         with pytest.raises(SceneUnavailableError, match="不在当前配置闭包"):
             reg.route("menethil.demo")
@@ -625,9 +724,9 @@ class TestClosureDeferral:
 
     def test_strict_unknown_scene(self):
         scenes = copy.deepcopy(SCENES)
-        scenes["menethil"]["edges"]["routes"] = {"bad": {
-            "from": "menethil.forest_entrance", "to": "forest_citty.diana",
-            "time": 1, "walk_mode": 2}}
+        scenes["menethil"]["edges"]["routes"] = {
+            "bad": {"from": "menethil.forest_entrance", "to": "forest_citty.diana", "time": 1, "walk_mode": 2}
+        }
         EntityRegistry.from_cfg(make_cfg(scenes=scenes))  # 非严格：延迟
         with pytest.raises(EntityRegistryError) as ei:
             EntityRegistry(make_cfg(scenes=scenes), strict=True)
@@ -641,26 +740,36 @@ class TestTodos:
     def test_route_point_todo(self):
         scenes = copy.deepcopy(SCENES)
         scenes["forest_city"]["edges"]["routes"]["fishing_spot"]["points"] = [
-            {"mini_coords": [1, 2], "coords": [3, 4], "todo": True}]
+            {"mini_coords": [1, 2], "coords": [3, 4], "todo": True}
+        ]
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         r = reg.route("forest_city.fishing_spot")
         assert "todo" not in r.points[0].data
         assert reg.route_todos("forest_city.fishing_spot") == [
-            TodoEntry("war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot.points[0]", None)]
+            TodoEntry("war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot.points[0]", None)
+        ]
 
     def test_route_todos_include_referenced_entries(self):
         """路线占位数 = 路线自身 + 各点 + 被引用的传送/NPC 条目；无 points 路线含锚点源条目。"""
         scenes = copy.deepcopy(SCENES)
         scenes["forest_city"]["anchors"]["diana"]["todo"] = ["coords"]
         scenes["menethil"]["edges"]["teleport"]["forest_waygate"]["todo"] = ["time"]
-        scenes["menethil"]["edges"]["routes"] = {"demo": {
-            "from": "menethil.resurrection_stone", "to": "menethil.forest_waygate",
-            "time": 1, "walk_mode": 2, "points": [{"teleport": "menethil.forest_waygate"}]}}
+        scenes["menethil"]["edges"]["routes"] = {
+            "demo": {
+                "from": "menethil.resurrection_stone",
+                "to": "menethil.forest_waygate",
+                "time": 1,
+                "walk_mode": 2,
+                "points": [{"teleport": "menethil.forest_waygate"}],
+            }
+        }
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         assert reg.route_todos("forest_city.diana") == [
-            TodoEntry("war3.jiubing2.scenes.forest_city.anchors.diana", ("coords",))]
+            TodoEntry("war3.jiubing2.scenes.forest_city.anchors.diana", ("coords",))
+        ]
         assert reg.route_todos("menethil.demo") == [
-            TodoEntry("war3.jiubing2.scenes.menethil.edges.teleport.forest_waygate", ("time",))]
+            TodoEntry("war3.jiubing2.scenes.menethil.edges.teleport.forest_waygate", ("time",))
+        ]
 
     def test_no_todos(self, reg):
         assert reg.route_todos("forest_city.fishing_spot") == []

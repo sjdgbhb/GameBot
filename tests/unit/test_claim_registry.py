@@ -189,9 +189,7 @@ class TestInstanceRegistration(unittest.TestCase):
         other_pid = 999999
         with self.reg._locked():
             data = self.reg._load()
-            data["instances"][str(other_pid)] = {
-                "player": "玩家A", "task": "", "start_time": 111, "registered_at": 0
-            }
+            data["instances"][str(other_pid)] = {"player": "玩家A", "task": "", "start_time": 111, "registered_at": 0}
             self.reg._save(data)
         # 同 PID 被复用：进程存活但启动时间已变
         with _patches(pid_alive=True, process_start_time=lambda p: 222 if p == other_pid else 333):
@@ -208,9 +206,7 @@ class TestInstanceRegistration(unittest.TestCase):
         reuse_start = int((registered_at + 3600 + 11644473600) * 10_000_000)
         with self.reg._locked():
             data = self.reg._load()
-            data["instances"][str(other_pid)] = {
-                "player": "玩家A", "task": "", "registered_at": registered_at
-            }
+            data["instances"][str(other_pid)] = {"player": "玩家A", "task": "", "registered_at": registered_at}
             self.reg._save(data)
         with _patches(pid_alive=True, process_start_time=reuse_start):
             self.reg.register_instance("玩家A")  # 不抛
@@ -227,9 +223,7 @@ class TestInstanceRegistration(unittest.TestCase):
         real_start = int((registered_at - 10 + 11644473600) * 10_000_000)  # 登记前 10s 启动
         with self.reg._locked():
             data = self.reg._load()
-            data["instances"][str(other_pid)] = {
-                "player": "玩家A", "task": "", "registered_at": registered_at
-            }
+            data["instances"][str(other_pid)] = {"player": "玩家A", "task": "", "registered_at": registered_at}
             self.reg._save(data)
         with _patches(pid_alive=True, process_start_time=real_start):
             with self.assertRaises(ClaimError):

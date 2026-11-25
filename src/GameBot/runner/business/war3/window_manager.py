@@ -137,10 +137,7 @@ class WindowManagerMixin:
         window_title = self.war3_cfg.get("window_title", "")
 
         def _candidates() -> list:
-            return [
-                w["hwnd"]
-                for w in self.dm.find_windows(window_class, window_title)
-            ]
+            return [w["hwnd"] for w in self.dm.find_windows(window_class, window_title)]
 
         def _resolve(hwnd: int):
             """war3 归属判定（只读）：窗口进程的直接父 PID 与本账号 kk_pid 比对。"""
@@ -410,5 +407,3 @@ class WindowManagerMixin:
                 logger.warning(f"结算页面检测失败：{e}")
         except Exception as e:
             logger.warning(f"退出游戏流程异常：{e}")
-
-

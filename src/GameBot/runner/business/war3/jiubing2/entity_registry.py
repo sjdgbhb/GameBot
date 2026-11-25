@@ -151,8 +151,8 @@ class Route:
     id: str
     from_: State
     to: Optional[State]  # 同场景锚点；None = 闭包外场景引用延迟中
-    time: float          # 路线级耗时（选路代价 + 点缺省等待）
-    walk_mode: int       # 路线级走法（点可显式覆盖）
+    time: float  # 路线级耗时（选路代价 + 点缺省等待）
+    walk_mode: int  # 路线级走法（点可显式覆盖）
     points: tuple = ()  # tuple[RoutePoint, ...]
     unavailable_reason: Optional[str] = None
     todos: tuple = field(default=(), compare=False)  # tuple[TodoEntry, ...]
@@ -189,8 +189,11 @@ def _check_coords(raw, what: str) -> Optional[tuple]:
     """[x, y] 坐标校验；None 直返，否则返回二元组。"""
     if raw is None:
         return None
-    if (not isinstance(raw, list) or len(raw) != 2
-            or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in raw)):
+    if (
+        not isinstance(raw, list)
+        or len(raw) != 2
+        or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in raw)
+    ):
         raise EntityRegistryError(f"{what} 须为 [x, y] 两个数，收到 {raw!r}")
     return tuple(raw)
 
@@ -234,9 +237,7 @@ class ItemTable:
         for raw in items:
             item = self._parse_item(raw)
             if item.id in self._by_id:
-                raise EntityRegistryError(
-                    f"物品 id={item.id} 重复：{self._by_id[item.id].key} 与 {item.key}"
-                )
+                raise EntityRegistryError(f"物品 id={item.id} 重复：{self._by_id[item.id].key} 与 {item.key}")
             self._index.add((item.key, item.name, *item.aliases), item, item.key)
             self._by_id[item.id] = item
             self._raw[item.key] = raw
@@ -267,9 +268,7 @@ class ItemTable:
         if landing is not None and not isinstance(landing, str):
             raise EntityRegistryError(f"{what} 的 landing 须为位置字符串，收到 {landing!r}")
         delay = raw.get("delay")
-        if delay is not None and (
-            isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0
-        ):
+        if delay is not None and (isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0):
             raise EntityRegistryError(f"{what} 的 delay 须为非负数，收到 {delay!r}")
         return Item(iid, key, name, cd, landing, _check_aliases(raw.get("aliases"), what), delay)
 
@@ -387,7 +386,7 @@ class EntityRegistry:
                 awhat = f"场景 {sid} 的锚点 {aid}"
                 _check_id(aid, awhat)
                 if not isinstance(acfg, dict):
-                    raise EntityRegistryError(f"{awhat} 须为表（如 {{name = \"显示名\"}}）")
+                    raise EntityRegistryError(f'{awhat} 须为表（如 {{name = "显示名"}}）')
                 # 同键关联：锚点即该传送圈；显示名、desc、接近数据可继承条目
                 entry = tps.get(aid)
                 aname = acfg.get("name") or (entry or {}).get("name") or (entry or {}).get("desc")
@@ -398,12 +397,17 @@ class EntityRegistry:
                 for f in ("mini_coords", "coords", "walk_offset"):
                     av, ev = acfg.get(f), (entry or {}).get(f)
                     if av is not None and ev is not None and av != ev:
-                        raise EntityRegistryError(
-                            f"{awhat} 的 {f} 与同键 teleport 条目不一致（锚点 {av} / 条目 {ev}）")
+                        raise EntityRegistryError(f"{awhat} 的 {f} 与同键 teleport 条目不一致（锚点 {av} / 条目 {ev}）")
                     fields[f] = _check_coords(av if av is not None else ev, f"{awhat} 的 {f}")
-                anchor = Anchor(aid, _check_name(aname, awhat), desc or "",
-                                _check_aliases(acfg.get("aliases"), awhat),
-                                fields["mini_coords"], fields["coords"], fields["walk_offset"])
+                anchor = Anchor(
+                    aid,
+                    _check_name(aname, awhat),
+                    desc or "",
+                    _check_aliases(acfg.get("aliases"), awhat),
+                    fields["mini_coords"],
+                    fields["coords"],
+                    fields["walk_offset"],
+                )
                 index.add((anchor.id, anchor.name, *anchor.aliases), anchor, awhat)
                 anchors.append(anchor)
             scene = Scene(sid, name, layer, tuple(anchors), _check_aliases(decl.get("aliases"), what))
@@ -442,9 +446,7 @@ class EntityRegistry:
                 except EntityRegistryError as e:
                     raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 无法解析：{e}") from None
                 if st.kind != "anchor":
-                    raise EntityRegistryError(
-                        f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）"
-                    )
+                    raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）")
                 reach_text = entry.get("reach")
                 if reach_text is not None:
                     try:
@@ -453,7 +455,8 @@ class EntityRegistry:
                         continue  # 目标场景不在闭包：延迟到使用时再报
                     except EntityRegistryError as e:
                         raise EntityRegistryError(
-                            f"传送条目 {sid}.{tid} 的 reach {reach_text!r} 无法解析：{e}") from None
+                            f"传送条目 {sid}.{tid} 的 reach {reach_text!r} 无法解析：{e}"
+                        ) from None
 
     def _anchor_entry(self, sid: str, aid: str):
         """锚点接近数据的原始定义条目与配置路径（锚点声明优先，同键 edges.teleport 条目兜底）。"""
@@ -509,8 +512,7 @@ class EntityRegistry:
             to = self.parse_state(to_text)
             if to.kind != "anchor" or to.area != sid:
                 raise EntityRegistryError(
-                    f"须为场景 {sid} 内的具体锚点，收到 '{to_text}'"
-                    f"（跨场景移动拆为 路线→传送边→路线 由编排器拼接）"
+                    f"须为场景 {sid} 内的具体锚点，收到 '{to_text}'（跨场景移动拆为 路线→传送边→路线 由编排器拼接）"
                 )
         except SceneUnavailableError as e:
             unavailable = str(e)
@@ -537,8 +539,7 @@ class EntityRegistry:
                     continue
                 points.append(point)
                 todos.extend(ref_todos)
-        return Route(ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable,
-                     tuple(dict.fromkeys(todos)))
+        return Route(ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos)))
 
     def _build_session_edges(self, edges):
         """层间会话边（war3.jiubing2.edges.session.<id>）：如进游戏 kk_room→出生点、
@@ -568,9 +569,7 @@ class EntityRegistry:
         """无 points 路线的缺省走点：to 锚点的接近数据 + 路线级 walk_mode/time。"""
         anchor = self.scenes[sid].anchor(to.anchor)
         if anchor.mini_coords is None or anchor.coords is None:
-            raise EntityRegistryError(
-                f"路线 {ref} 未写 points，且锚点 {to} 缺少接近坐标（mini_coords/coords）"
-            )
+            raise EntityRegistryError(f"路线 {ref} 未写 points，且锚点 {to} 缺少接近坐标（mini_coords/coords）")
         off = anchor.walk_offset or (0, 0)
         data = {
             "mini_coords": list(anchor.mini_coords),
@@ -584,11 +583,15 @@ class EntityRegistry:
     def _build_point(self, p, where: str, path: str, route_time, route_walk_mode):
         if not isinstance(p, dict):
             raise EntityRegistryError(f"{where} 须为表")
-        kinds = [k for k, hit in (
-            ("teleport", "teleport" in p),
-            ("npc", "npc" in p),
-            ("walk", any(f in p for f in _WALK_FIELDS)),
-        ) if hit]
+        kinds = [
+            k
+            for k, hit in (
+                ("teleport", "teleport" in p),
+                ("npc", "npc" in p),
+                ("walk", any(f in p for f in _WALK_FIELDS)),
+            )
+            if hit
+        ]
         if len(kinds) != 1:
             raise EntityRegistryError(
                 f"{where} 点类型不明确：须恰好是走点（{'/'.join(_WALK_FIELDS)}）、teleport 或 npc 之一，"
@@ -768,8 +771,6 @@ class EntityRegistry:
     def teleports(self, sid: str) -> dict:
         """场景内的传送条目（id -> 条目配置），场景不在闭包或无条目时返回 {}。"""
         return _edges(self._scenes_cfg.get(sid) or {}, "teleport")
-
-
 
     def teleport_to(self, ref: str) -> Optional[State]:
         """传送条目的 to 解析为落点状态；条目无 to 返回 None，目标场景不在闭包时报错。"""

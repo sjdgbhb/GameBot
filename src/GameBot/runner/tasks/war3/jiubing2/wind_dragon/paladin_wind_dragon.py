@@ -74,8 +74,7 @@ class PaladinWindDragonTask(WindDragonTask):
     @property
     def _npc(self) -> dict:
         """风龙裂隙锚点配置（scenes/wind_dragon.toml [this.anchors.wind_dragon]）。"""
-        return scene_anchor_view(
-            self._jiubing2.get("scenes", {}).get("wind_dragon", {}), "wind_dragon")
+        return scene_anchor_view(self._jiubing2.get("scenes", {}).get("wind_dragon", {}), "wind_dragon")
 
     # ── 挂机循环钩子 ──────────────────────────────────────
 
@@ -127,7 +126,9 @@ class PaladinWindDragonTask(WindDragonTask):
             return False
         if now - self._boss_alive_seen <= self.boss_alive_timeout:
             return False
-        logger.info(f"{self.boss_alive_timeout}s 未检测到“{self.boss_alive_text}”（boss 已死），本轮结束，重新走位开 boss")
+        logger.info(
+            f"{self.boss_alive_timeout}s 未检测到“{self.boss_alive_text}”（boss 已死），本轮结束，重新走位开 boss"
+        )
         return True
 
     # ── 清地面 ────────────────────────────────────────────
@@ -176,9 +177,7 @@ class PaladinWindDragonTask(WindDragonTask):
         # 找图前把鼠标挪开，避免光标/tooltip 遮挡裂隙图
         self.dm.move_to(*self.mouse_avoid_pos)
         self._interruptible_wait(0.15)
-        index, x, y = self.dm.find_pic(
-            *region, image, sim=sim, delta_color=delta_color
-        )
+        index, x, y = self.dm.find_pic(*region, image, sim=sim, delta_color=delta_color)
         if index == -1:
             return None
         return x + offset[0], y + offset[1]

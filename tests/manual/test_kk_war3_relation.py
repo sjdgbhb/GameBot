@@ -220,7 +220,9 @@ def main() -> int:
     for hwnd, cur in cur_kk.items():
         old = baseline_kk.get(hwnd)
         if old is None:
-            logger.info(f"[变化] 新增 KK 窗口 hwnd={hwnd}, pid={cur['pid']}, rect={cur['rect']}, visible={cur['visible']}")
+            logger.info(
+                f"[变化] 新增 KK 窗口 hwnd={hwnd}, pid={cur['pid']}, rect={cur['rect']}, visible={cur['visible']}"
+            )
         elif old["rect"] != cur["rect"] or old["visible"] != cur["visible"]:
             logger.info(
                 f"[变化] KK 窗口 hwnd={hwnd}, pid={cur['pid']}: "
@@ -290,8 +292,10 @@ def main() -> int:
     for w in war3_wins:
         for field in ("parent", "owner", "hwndparent", "root", "rootowner"):
             if w[field] in kk_hwnds:
-                logger.info(f"[窗口] war3 hwnd={w['hwnd']} 的 {field} 指向 KK 窗口 hwnd={w[field]}"
-                            f"（{hwnd_map[w[field]]['title']!r}）")
+                logger.info(
+                    f"[窗口] war3 hwnd={w['hwnd']} 的 {field} 指向 KK 窗口 hwnd={w[field]}"
+                    f"（{hwnd_map[w[field]]['title']!r}）"
+                )
                 found_link = True
     for w in kk_wins:
         for field in ("parent", "owner", "hwndparent", "root", "rootowner"):

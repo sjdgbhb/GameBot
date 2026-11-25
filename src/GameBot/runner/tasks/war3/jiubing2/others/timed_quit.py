@@ -158,8 +158,7 @@ class TimedQuitTask:
                 return
             if state == "timeout":
                 logger.warning(
-                    f"war3 窗口 {self.in_game_wait:.0f}s 内帧流停滞（疑似读图/卡死）"
-                    "且结算页未命中，跳过本次退出"
+                    f"war3 窗口 {self.in_game_wait:.0f}s 内帧流停滞（疑似读图/卡死）且结算页未命中，跳过本次退出"
                 )
                 self.dm.save_screenshot(label="timed_quit_timeout", force=True, hwnd=hwnd)
                 return
@@ -228,7 +227,9 @@ def main():
     def task_wrapper(stop_event, progress_callback=None):
         TimedQuitTask(cfg, task_name=task_name).run(stop_event=stop_event, progress_callback=progress_callback)
 
-    run_with_float_window(title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {}))
+    run_with_float_window(
+        title, task_wrapper, countdown_seconds=5, float_cfg=cfg.get("base", {}).get("float_window", {})
+    )
 
 
 if __name__ == "__main__":

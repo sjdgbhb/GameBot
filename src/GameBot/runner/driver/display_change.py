@@ -54,9 +54,18 @@ def _thread_main():
         wc.hInstance = hinst = win32gui.GetModuleHandle(None)
         cls = win32gui.RegisterClass(wc)
         win32gui.CreateWindowEx(
-            0, cls, "GameBotDisplayChangeSink", 0,
-            0, 0, 0, 0,
-            0, None, hinst, None,
+            0,
+            cls,
+            "GameBotDisplayChangeSink",
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            None,
+            hinst,
+            None,
         )
         win32gui.PumpMessages()
     except Exception as e:
@@ -75,9 +84,7 @@ def _ensure_started():
             return
         _started = True
         try:
-            t = threading.Thread(
-                target=_thread_main, name="display-change-sink", daemon=True
-            )
+            t = threading.Thread(target=_thread_main, name="display-change-sink", daemon=True)
             t.start()
         except Exception:
             _start_failed = True

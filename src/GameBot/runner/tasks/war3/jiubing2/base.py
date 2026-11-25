@@ -159,7 +159,10 @@ class AtomicLoopTask:
         interval = atomic_task_cfg.get("monitor_interval", 0.2)
         # 监测线程截图出错 → set stop_event 让主线程尽快中断，异常由 monitor.stop() 抛出
         monitor = TextMonitor(
-            self.war3, self.full_cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text"), interval=interval, on_error=self._on_monitor_error
+            self.war3,
+            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text"),
+            interval=interval,
+            on_error=self._on_monitor_error,
         )
         monitor.start(hwnd)
         return monitor
@@ -573,7 +576,9 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                     continue
             points.append(pt)
 
-        complete_text = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
+        complete_text = (
+            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
+        )
         if not complete_text:
             logger.error("未配置 atomic_task.complete_text")
             return

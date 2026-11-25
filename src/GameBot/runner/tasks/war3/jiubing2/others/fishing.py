@@ -78,7 +78,9 @@ class FishingTask:
         x1, y1, x2, y2 = self.check_cfg["status_area_coords"]
         color_str = f"{self.check_cfg.get('hook_color', 'ff0000')}-{self.check_cfg.get('hook_delta_color', '000000')}"
         cnt = self.dm.count_color(x1, y1, x2, y2, color_str)
-        logger.info(f"抛竿后红像素计数={cnt}（阈值 {self.check_cfg.get('hook_count_jump', 40)}），颜色={color_str}, 区域=[{x1},{y1},{x2},{y2}]")
+        logger.info(
+            f"抛竿后红像素计数={cnt}（阈值 {self.check_cfg.get('hook_count_jump', 40)}），颜色={color_str}, 区域=[{x1},{y1},{x2},{y2}]"
+        )
         self.dm.move_to(x1, y1)
         self._interruptible_wait(0.1)
         self.dm.left_down()
@@ -140,10 +142,7 @@ class FishingTask:
                 return True
             time.sleep(interval)
 
-        logger.warning(
-            f"等待中钩超时（{timeout}s）— 请检查检测区域坐标"
-            f"（{checks} 次检测，末次红像素 {prev}）"
-        )
+        logger.warning(f"等待中钩超时（{timeout}s）— 请检查检测区域坐标（{checks} 次检测，末次红像素 {prev}）")
         self._dump_check_region("timeout")
         return False
 
@@ -235,7 +234,9 @@ def main():
     def task_wrapper(stop_event, progress_callback):
         FishingTask(cfg, task_name=task_name, stop_event=stop_event, progress_callback=progress_callback).run()
 
-    run_with_float_window(title, task_wrapper, countdown_seconds=5, float_cfg=(cfg.get("base", {}).get("float_window", {})))
+    run_with_float_window(
+        title, task_wrapper, countdown_seconds=5, float_cfg=(cfg.get("base", {}).get("float_window", {}))
+    )
 
 
 if __name__ == "__main__":

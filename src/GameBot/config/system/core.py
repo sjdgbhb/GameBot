@@ -65,7 +65,9 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
     _instance: Optional["Config"] = None
     _instance_lock = threading.Lock()  # 单例创建锁，保证多线程下只创建一个实例
     _loaded_files: Dict[str, dict]  # 配置名 -> 原始 TOML 解析结果（缓存）
-    _task_configs: Dict[str, Tuple[dict, float, Dict[str, List[str]]]]  # 任务名 -> (合并后配置, user_configs.json 的 mtime, provenance)
+    _task_configs: Dict[
+        str, Tuple[dict, float, Dict[str, List[str]]]
+    ]  # 任务名 -> (合并后配置, user_configs.json 的 mtime, provenance)
 
     def __new__(cls, config_path: Optional[str] = None):
         # 双重检查锁：第一次检查避免已创建后每次加锁的开销，

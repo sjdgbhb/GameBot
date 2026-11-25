@@ -147,7 +147,9 @@ class WindDragonTask:
         for s in self.cfg.get("skills", []):
             base = by_name.get(s.get("skill")) or by_id.get(s.get("id"))
             if not base and not (s.get("key") and s.get("image") and s.get("grid")):
-                logger.warning(f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过')
+                logger.warning(
+                    f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过'
+                )
                 continue
             merged = {**base, **s}
             merged["key"] = str(merged.get("key", "")).lower()
@@ -261,10 +263,7 @@ class WindDragonTask:
         if self._round_no:
             total = f"/{self.max_times}" if self.max_times > 0 else ""
             lines.append(f"轮次：第 {self._round_no}{total} 轮")
-        lines += [
-            f"{skill['name']}：{self._cast_counts.get(skill['key'], 0)} 次"
-            for skill in self.skills
-        ]
+        lines += [f"{skill['name']}：{self._cast_counts.get(skill['key'], 0)} 次" for skill in self.skills]
         if self.pet_feed_interval > 0:
             lines.append(f"喂宠物：{self._feed_count} 次")
         self._progress_lines_callback(lines)

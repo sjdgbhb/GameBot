@@ -60,25 +60,26 @@ _FAIL_TEXTS = ("认领超时", "拒绝重复启动", "未捕获异常", "ClaimEr
 class Instance:
     """一个待验证的任务实例。"""
 
-    player: str          # 预期归属玩家（变体 target_player）
-    module: str          # 任务模块，如 GameBot.runner.tasks...endless.endless
-    variant: str         # 启动变体名（TOML 叶子名）
-    war3_claims: int     # 期望的 war3 认领次数（多局=2 验证局间重认领，局内=1）
-    expect_room: bool    # 是否期待 kk_room 认领（多局任务从房间启动）
-    wait_marker: str = ""       # 局间触发标记（如"已进入游戏"）：标记+停留期满 → 测试侧 quit_game 退本局进下一局
-    marker_dwell: float = 0     # 标记出现后停留秒数（war3 只能在游戏内退出）
-    temp_variant: Path = None   # 临时变体文件（场景1 生成）
+    player: str  # 预期归属玩家（变体 target_player）
+    module: str  # 任务模块，如 GameBot.runner.tasks...endless.endless
+    variant: str  # 启动变体名（TOML 叶子名）
+    war3_claims: int  # 期望的 war3 认领次数（多局=2 验证局间重认领，局内=1）
+    expect_room: bool  # 是否期待 kk_room 认领（多局任务从房间启动）
+    wait_marker: str = ""  # 局间触发标记（如"已进入游戏"）：标记+停留期满 → 测试侧 quit_game 退本局进下一局
+    marker_dwell: float = 0  # 标记出现后停留秒数（war3 只能在游戏内退出）
+    temp_variant: Path = None  # 临时变体文件（场景1 生成）
     proc: subprocess.Popen = None
-    room_claims: list = field(default_factory=list)   # 认领到的 kk_room hwnd
+    room_claims: list = field(default_factory=list)  # 认领到的 kk_room hwnd
     war3_claim_hwnds: list = field(default_factory=list)  # 认领到的 war3 hwnd
-    marker_at: float = 0        # wait_marker 命中时间戳
-    quit_war3_hwnds: set = field(default_factory=set)   # 已被测试侧 quit_game 触发局间流转的 war3 hwnd
-    failed: str = ""     # 命中的失败文本
-    out_lines: list = field(default_factory=list)     # 输出尾部缓冲（失败时打印）
+    marker_at: float = 0  # wait_marker 命中时间戳
+    quit_war3_hwnds: set = field(default_factory=set)  # 已被测试侧 quit_game 触发局间流转的 war3 hwnd
+    failed: str = ""  # 命中的失败文本
+    out_lines: list = field(default_factory=list)  # 输出尾部缓冲（失败时打印）
     done: threading.Event = field(default_factory=threading.Event)
 
 
 # ── 场景定义 ────────────────────────────────────────────────
+
 
 def _multi_instances() -> list:
     """场景1：三个多局任务，games=2。"""
@@ -134,10 +135,7 @@ def _write_temp_variant(inst: Instance):
     base_full = f"war3.jiubing2.tasks.{group}.{base_variant}"
     override_key = "endless" if "endless" in base_variant else "game_count"
     inst.temp_variant.write_text(
-        f'extends = ["{base_full}"]\n\n'
-        "[this]\n"
-        f'name = "认领测试-{inst.player}"\n'
-        + _MULTI_OVERRIDE[override_key],
+        f'extends = ["{base_full}"]\n\n[this]\nname = "认领测试-{inst.player}"\n' + _MULTI_OVERRIDE[override_key],
         encoding="utf-8",
     )
 
@@ -197,6 +195,7 @@ def _quit_war3(hwnd: int) -> bool:
 
 
 # ── 子进程监控 ──────────────────────────────────────────────
+
 
 def _drain(inst: Instance):
     """读子进程输出，累积认领/失败标记。"""
@@ -260,9 +259,7 @@ def _wait_claims(instances: list, timeout: float) -> bool:
         for i in instances:
             if i.done.is_set() or i.failed:
                 continue
-            claims_ok = len(i.war3_claim_hwnds) >= i.war3_claims and (
-                not i.expect_room or i.room_claims
-            )
+            claims_ok = len(i.war3_claim_hwnds) >= i.war3_claims and (not i.expect_room or i.room_claims)
             dwell_elapsed = i.marker_at and now - i.marker_at >= i.marker_dwell
             if claims_ok and (not i.wait_marker or dwell_elapsed):
                 i.done.set()
@@ -278,8 +275,7 @@ def _wait_claims(instances: list, timeout: float) -> bool:
                     i.quit_war3_hwnds.add(hwnd)
                     i.marker_at = 0
                     logger.info(
-                        f"[{i.player}] 停留期满，quit_game hwnd={hwnd} "
-                        f"{'已发送' if ok_quit else '失败'}（触发下一局）"
+                        f"[{i.player}] 停留期满，quit_game hwnd={hwnd} {'已发送' if ok_quit else '失败'}（触发下一局）"
                     )
             elif i.proc.poll() is not None:
                 i.failed = f"进程提前退出 rc={i.proc.returncode}"
@@ -297,6 +293,7 @@ def _kill_all(instances: list):
 
 
 # ── 注册表校验 ──────────────────────────────────────────────
+
 
 def _verify(instances: list) -> bool:
     """校验注册表归属记录：kk_owner 映射、窗口记录与真实进程关系一致。"""
@@ -333,8 +330,7 @@ def _verify(instances: list) -> bool:
             stored = reg.window_kk_pid("war3", hwnd)
             if real != kk_pid or stored != kk_pid:
                 logger.error(
-                    f"[{inst.player}] war3 hwnd={hwnd} 归属不符: "
-                    f"ppid={real}, 注册表={stored}, 期望 kk_pid={kk_pid}"
+                    f"[{inst.player}] war3 hwnd={hwnd} 归属不符: ppid={real}, 注册表={stored}, 期望 kk_pid={kk_pid}"
                 )
                 ok = False
             else:
@@ -354,6 +350,7 @@ def _verify(instances: list) -> bool:
 
 
 # ── 场景执行 ────────────────────────────────────────────────
+
 
 def _run_scenario(name: str, instances: list, timeout: float) -> bool:
     """launch → 等认领达标（达标即杀进程）→ 校验注册表归属 → 收尾。"""

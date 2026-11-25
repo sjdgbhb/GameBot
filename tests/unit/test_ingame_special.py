@@ -20,16 +20,18 @@ from tests.common.items import with_items  # noqa: E402
 pytestmark = [pytest.mark.unit]
 
 _FOREST_CITY = {
-    "name": "森之城", "layer": "ingame", "anchors": {
+    "name": "森之城",
+    "layer": "ingame",
+    "anchors": {
         "fishing_spot": {"name": "鱼点", "mini_coords": [138, 961], "coords": [945, 462]},
         "diana": {"name": "狄安娜", "mini_coords": [230, 986], "coords": [936, 432]},
-        "menethil_waygate": {"name": "森之城传送圈", "mini_coords": [260, 993],
-                             "coords": [1326, 280]}},
+        "menethil_waygate": {"name": "森之城传送圈", "mini_coords": [260, 993], "coords": [1326, 280]},
+    },
     "edges": {
         "teleport": {"menethil_waygate": {"trigger": "walk", "walk_mode": 2, "time": 2}},
-        "routes": {"fishing_spot": {
-            "from": "forest_city.diana", "to": "forest_city.fishing_spot",
-            "time": 15, "walk_mode": 2}},
+        "routes": {
+            "fishing_spot": {"from": "forest_city.diana", "to": "forest_city.fishing_spot", "time": 15, "walk_mode": 2}
+        },
     },
 }
 
@@ -62,8 +64,10 @@ def test_route_out_of_closure_fails_before_reputation(mock_daily):
 
 @patch.object(ingame_special, "DailyReputationTask")
 def test_route_missing_fails_before_reputation(mock_daily):
-    scene_only = {"forest_city": {k: v for k, v in _FOREST_CITY.items() if k != "edges"}
-                  | {"edges": {"teleport": _FOREST_CITY["edges"]["teleport"]}}}
+    scene_only = {
+        "forest_city": {k: v for k, v in _FOREST_CITY.items() if k != "edges"}
+        | {"edges": {"teleport": _FOREST_CITY["edges"]["teleport"]}}
+    }
     with pytest.raises(EntityRegistryError, match="未知路线"):
         ingame_special.IngameSpecialTask(_cfg(scene_only))
     mock_daily.assert_not_called()
@@ -81,6 +85,11 @@ def test_walk_inside_bind_context(mock_daily, _mock_bind):
     stop = MagicMock()
     task._walk_to_fishing_spot(stop)
     names = [c[0] for c in order.mock_calls]
-    assert names.index("war3.set_client_size") < names.index("dm.bind_window") < names.index(
-        "dm.bind_window().__enter__") < names.index("war3.walk_points") < names.index("dm.bind_window().__exit__")
+    assert (
+        names.index("war3.set_client_size")
+        < names.index("dm.bind_window")
+        < names.index("dm.bind_window().__enter__")
+        < names.index("war3.walk_points")
+        < names.index("dm.bind_window().__exit__")
+    )
     task.war3.walk_points.assert_called_once_with(task.fishing_route.points, stop)

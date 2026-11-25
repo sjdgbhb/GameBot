@@ -52,10 +52,15 @@ def diagnose_card_detect(dm, card_cfg: dict) -> float:
     area = card_cfg["card_show_area_coords"]
     delta_color = card_cfg.get("card_show_delta_color", "000000")
     tol = _parse_rgb(delta_color)
-    already_open = dm.find_pic(
-        *area, card_cfg["card_show_img"],
-        sim=card_cfg["card_show_sim"], delta_color=delta_color,
-    )[0] > -1
+    already_open = (
+        dm.find_pic(
+            *area,
+            card_cfg["card_show_img"],
+            sim=card_cfg["card_show_sim"],
+            delta_color=delta_color,
+        )[0]
+        > -1
+    )
     if already_open:
         logger.info("卡牌窗口已打开，直接测量匹配分（不按 F4）")
     else:

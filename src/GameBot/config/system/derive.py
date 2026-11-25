@@ -160,10 +160,7 @@ def resolve_action_item_names(tasks_cfg: dict, items: list) -> int:
         if isinstance(node, dict):
             actions = node.get("actions")
             if isinstance(actions, list):
-                item_acts = [
-                    a for a in actions
-                    if isinstance(a, dict) and a.get("type") == "item"
-                ]
+                item_acts = [a for a in actions if isinstance(a, dict) and a.get("type") == "item"]
                 resolved += resolve_item_names(item_acts, items)
             for v in node.values():
                 _walk(v)

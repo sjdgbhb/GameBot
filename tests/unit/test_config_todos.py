@@ -32,10 +32,16 @@ def test_prefix():
 
 def test_list_element_by_key():
     """列表内联表含 key 时路径用 [key]（优先于 id）。"""
-    cfg = {"war3": {"jiubing2": {"items": [
-        {"id": 0, "key": "pickup", "cd": 0},
-        {"id": 4, "key": "menethil_scroll", "cd": 30, "todo": ["cd"]},
-    ]}}}
+    cfg = {
+        "war3": {
+            "jiubing2": {
+                "items": [
+                    {"id": 0, "key": "pickup", "cd": 0},
+                    {"id": 4, "key": "menethil_scroll", "cd": 30, "todo": ["cd"]},
+                ]
+            }
+        }
+    }
     assert collect_todos(cfg) == [TodoEntry("war3.jiubing2.items[menethil_scroll]", ("cd",))]
 
 

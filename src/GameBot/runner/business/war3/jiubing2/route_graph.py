@@ -132,15 +132,17 @@ def render_mermaid(reg: EntityRegistry) -> str:
         anchors = {a.id: a for a in scene.anchors}
         tp_ids = set(reg.teleports(scene.id))
         need_region = any(
-            r.from_ is not None and r.from_.kind == "region"
-            for r in reg.routes.values() if r.scene == scene.id
+            r.from_ is not None and r.from_.kind == "region" for r in reg.routes.values() if r.scene == scene.id
         )
-        nodes = [f'    {_node_id("A", scene.id, aid)}["{a.name}<br>{aid}"]'
-                 for aid, a in anchors.items() if aid not in tp_ids]
+        nodes = [
+            f'    {_node_id("A", scene.id, aid)}["{a.name}<br>{aid}"]'
+            for aid, a in anchors.items()
+            if aid not in tp_ids
+        ]
         for tid, entry in sorted(reg.teleports(scene.id).items()):
             anchor = anchors.get(tid)
             label = anchor.name if anchor else (entry.get("desc") or tid)
-            nodes.append(f'    {_node_id("T", scene.id, tid)}' + '{{"' + f"{label}<br>{tid}" + '"}}')
+            nodes.append(f"    {_node_id('T', scene.id, tid)}" + '{{"' + f"{label}<br>{tid}" + '"}}')
         if need_region:
             nodes.append(f'    {_node_id("W", scene.id)}["{scene.id}.* 任意位置"]')
         if not nodes:
@@ -212,10 +214,10 @@ def render_mermaid(reg: EntityRegistry) -> str:
                     label = f"传送圈 ~{t:g}s"
                 else:
                     label = "传送圈"
-                edges.append(f"  {tnode} <-->|\"{label}\"| {_state_node(reg, to)}")
+                edges.append(f'  {tnode} <-->|"{label}"| {_state_node(reg, to)}')
             else:
                 label = f"传送圈 ~{t:g}s" if isinstance(t, (int, float)) else "传送圈"
-                edges.append(f"  {tnode} -->|\"{label}\"| {_state_node(reg, to)}")
+                edges.append(f'  {tnode} -->|"{label}"| {_state_node(reg, to)}')
 
     # 场景内路线：沿点展开为腿链（途经传送圈显示为 ==> 转场腿）；
     # 路线默认可逆画 <-->（walk 走法物理上可往返）；含转场腿的路线有向，

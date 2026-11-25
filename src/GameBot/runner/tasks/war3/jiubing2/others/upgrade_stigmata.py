@@ -52,8 +52,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
     def _npc(self) -> dict:
         """圣痕升级 NPC 锚点配置（来自依赖闭包的 blackstone_city 场景）。"""
         return scene_anchor_view(
-            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(
-                "blackstone_city", {}),
+            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get("blackstone_city", {}),
             "stigmata",
         )
 

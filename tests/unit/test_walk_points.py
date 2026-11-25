@@ -20,16 +20,25 @@ def test_walk_then_teleport_order_and_args():
     ctl = _Ctl()
     points = [
         RoutePoint("walk", {"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 2, "time": 0}),
-        RoutePoint("teleport", {"trigger": "click", "mini_coords": [5, 6], "coords": [7, 8],
-                                "walk_mode": 0, "time": 0}),
+        RoutePoint(
+            "teleport", {"trigger": "click", "mini_coords": [5, 6], "coords": [7, 8], "walk_mode": 0, "time": 0}
+        ),
     ]
     ctl.walk_points(points)
     assert ctl.dm.mock_calls == [
         # walk：小地图切视角 → M + 左键移动到目标
-        call.move_to(1, 2), call.left_click(), call.move_to(3, 4), call.key_press_char("M"), call.left_click(),
+        call.move_to(1, 2),
+        call.left_click(),
+        call.move_to(3, 4),
+        call.key_press_char("M"),
+        call.left_click(),
         # teleport：小地图切视角 → 右键移动（walk_mode=0）→ trigger=click 再右键物体
-        call.move_to(5, 6), call.left_click(), call.move_to(7, 8), call.right_click(),
-        call.move_to(7, 8), call.right_click(),
+        call.move_to(5, 6),
+        call.left_click(),
+        call.move_to(7, 8),
+        call.right_click(),
+        call.move_to(7, 8),
+        call.right_click(),
     ]
 
 
@@ -47,10 +56,13 @@ def test_walk_passes_fields_without_defaults():
     ctl.go_through_teleport = MagicMock()
     stop = MagicMock()
     tp = {"trigger": "walk", "mini_coords": [9, 9], "coords": [8, 8], "walk_mode": 1, "time": 7}
-    ctl.walk_points([
-        RoutePoint("walk", {"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 2, "time": 15}),
-        RoutePoint("teleport", tp),
-    ], stop)
+    ctl.walk_points(
+        [
+            RoutePoint("walk", {"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 2, "time": 15}),
+            RoutePoint("teleport", tp),
+        ],
+        stop,
+    )
     ctl.move_to_minimap_point.assert_called_once_with([1, 2], [3, 4], 2, 15, stop)
     ctl.go_through_teleport.assert_called_once_with(tp, stop)
 

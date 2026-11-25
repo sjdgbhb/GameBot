@@ -52,9 +52,7 @@ def _client_info(hwnd):
 
 def _dwm_rect(hwnd):
     rc = wintypes.RECT()
-    hr = _dwmapi.DwmGetWindowAttribute(
-        hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(rc), ctypes.sizeof(rc)
-    )
+    hr = _dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(rc), ctypes.sizeof(rc))
     return None if hr != 0 else (rc.left, rc.top, rc.right, rc.bottom)
 
 
@@ -74,7 +72,7 @@ def diagnose(hwnd):
     wr = _window_rect(hwnd)
     dr = _dwm_rect(hwnd)
     print(f"\n=== hwnd={hwnd} ===")
-    print(f"窗口矩形 GetWindowRect : {wr}（{wr[2]-wr[0]}x{wr[3]-wr[1]}）")
+    print(f"窗口矩形 GetWindowRect : {wr}（{wr[2] - wr[0]}x{wr[3] - wr[1]}）")
     print(f"DWM 可见矩形           : {dr}")
     print(f"客户区原点(屏幕)       : ({cx}, {cy})")
     print(f"客户区尺寸 GetClientRect: {cw}x{ch}（标定 1902x1033）")
@@ -103,7 +101,7 @@ def diagnose(hwnd):
         mean_color = client[:, fcw - 5 :, :].mean(axis=(0, 1))
         print(f"死区均值颜色 (B,G,R)   : {mean_color.round(1)}")
     if right_band or bottom_band:
-        print(f"推断渲染目标尺寸       : {fcw-right_band}x{fch-bottom_band}")
+        print(f"推断渲染目标尺寸       : {fcw - right_band}x{fch - bottom_band}")
         print("→ 客户区未变而渲染画面缩水：back buffer 失配确认")
     else:
         print("→ 帧内无死区，渲染与客户区一致（或失配表现为其他形态）")

@@ -52,9 +52,7 @@ class ConfigResolverMixin:
         task→task 任意引用允许（编排任务、变体继承均为既有用法）。
         违反当前只告警，未来版本升级为 ConfigurationError。
         """
-        if dep_name.startswith("war3.jiubing2.tasks.") and not config_name.startswith(
-            "war3.jiubing2.tasks."
-        ):
+        if dep_name.startswith("war3.jiubing2.tasks.") and not config_name.startswith("war3.jiubing2.tasks."):
             logging.getLogger(__name__).warning(
                 "%s: 低层配置不应 extends 任务层配置 %s（分层约束，未来版本将报错）",
                 config_name,

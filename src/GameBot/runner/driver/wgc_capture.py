@@ -131,7 +131,9 @@ class WgcCapture:
     # ── 会话获取 / 释放（引用计数） ──────────────────────
 
     @classmethod
-    def acquire(cls, hwnd: int, min_interval_ms: Optional[int] = None, stale_timeout: Optional[float] = None) -> "WgcCapture":
+    def acquire(
+        cls, hwnd: int, min_interval_ms: Optional[int] = None, stale_timeout: Optional[float] = None
+    ) -> "WgcCapture":
         """获取 hwnd 对应的会话；首次调用创建并启动，之后复用并增加引用计数。"""
         with cls._sessions_lock:
             cap = cls._sessions.get(hwnd)
@@ -334,9 +336,7 @@ class WgcCapture:
             if _user32.IsIconic(self._hwnd):
                 raise CaptureError(f"WGC 帧流停止 {age:.1f}s 且窗口已最小化: hwnd={self._hwnd}")
             if not _input_desktop_accessible():
-                raise CaptureError(
-                    f"WGC 帧流停止 {age:.1f}s 且输入桌面不可达（锁屏/RDP 断开）: hwnd={self._hwnd}"
-                )
+                raise CaptureError(f"WGC 帧流停止 {age:.1f}s 且输入桌面不可达（锁屏/RDP 断开）: hwnd={self._hwnd}")
             if not self._stale_warned:
                 self._stale_warned = True
                 logger.warning(

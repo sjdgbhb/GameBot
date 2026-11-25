@@ -269,9 +269,7 @@ class ClaimRegistry:
     def _prune(self, data: dict) -> bool:
         """剪枝失效条目（死实例/死 KK 进程/死窗口句柄），返回是否有改动。"""
         changed = False
-        for pid_str in [
-            p for p in data["instances"] if _instance_stale(int(p), data["instances"][p])
-        ]:
+        for pid_str in [p for p in data["instances"] if _instance_stale(int(p), data["instances"][p])]:
             del data["instances"][pid_str]
             changed = True
         for pid_str in [p for p in data["kk_owner"] if not pid_alive(int(p))]:
@@ -293,9 +291,7 @@ class ClaimRegistry:
             if player:
                 for other_pid, info in data["instances"].items():
                     if other_pid != pid_str and info.get("player") == player:
-                        raise ClaimError(
-                            f"玩家 {player} 已被存活脚本实例 pid={other_pid} 注册，拒绝重复启动"
-                        )
+                        raise ClaimError(f"玩家 {player} 已被存活脚本实例 pid={other_pid} 注册，拒绝重复启动")
             data["instances"][pid_str] = {
                 "player": player,
                 "task": task,

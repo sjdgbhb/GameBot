@@ -258,7 +258,8 @@ class EndlessRunner:
         actions = pt_eff.get("actions")
         if actions and floor < endless_cfg.get("use_shard_floor", 0):
             filtered = [
-                a for a in actions
+                a
+                for a in actions
                 if not (a and a.get("type") == "item" and int(a.get("item_id", -1)) == self._crystal_id)
             ]
             if filtered:

@@ -278,6 +278,9 @@ def _generated_entries(project_root: Path) -> set:
         if not task.get("config_src"):
             continue
         names.add(task["config_dst"])
+        ext = task.get("external_task_toml")
+        if ext:
+            names.add(ext[1])
         # 变体配置：源目录里的 <显示名>_<玩家>.toml（含真实玩家变体，旧包里可能残留）
         display = Path(task["config_dst"]).stem
         config_src = project_root / task["config_src"]
@@ -348,18 +351,38 @@ def _artifact_stem(info: dict) -> str:
     return f"{PACKAGE_NAME}-v{version}-{short}{dirty}"
 
 
-def _create_release_archive(exe_dir: Path, pkg_dir: Path, info: dict):
-    """把组装目录压缩为 zip，并维护 exe/dist/SHA256SUMS.txt。"""
+def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, info: dict):
+    """把组装产物压缩为 zip，并维护 exe/dist/SHA256SUMS.txt。
+
+    包目录允许保留用户运行产生的日志/自定义文件；发布 zip 只收组装产物条目。
+    真实玩家变体即使在包目录中存在，也不进入发布 zip。
+    """
     dist_dir = exe_dir / "dist"
     stem = _artifact_stem(info)
     zip_path = dist_dir / f"{stem}.zip"
+    allowed_entries = _generated_entries(project_root)
+    displays = [Path(t["config_dst"]).stem for t in TASKS if t.get("config_dst")]
+    skipped = 0
     if zip_path.exists():
         zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
         for item in sorted(pkg_dir.rglob("*")):
-            if item.is_file():
-                arcname = Path(pkg_dir.name) / item.relative_to(pkg_dir)
-                zf.write(item, arcname.as_posix())
+            if not item.is_file():
+                continue
+            rel = item.relative_to(pkg_dir)
+            if rel.parts[0] not in allowed_entries:
+                skipped += 1
+                continue
+            if item.parent == pkg_dir and item.suffix.lower() == ".toml":
+                player = next(
+                    (p for d in displays if (p := _variant_player_of(item.stem, d)) is not None),
+                    None,
+                )
+                if player is not None and player != EXAMPLE_PLAYER:
+                    skipped += 1
+                    continue
+            arcname = Path(pkg_dir.name) / rel
+            zf.write(item, arcname.as_posix())
 
     digest = hashlib.sha256()
     with open(zip_path, "rb") as f:
@@ -375,6 +398,8 @@ def _create_release_archive(exe_dir: Path, pkg_dir: Path, info: dict):
         ]
     lines.append(f"{digest.hexdigest()}  {zip_path.name}")
     checksums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if skipped:
+        print(f"  压缩排除非产物/真实玩家文件: {skipped} 个")
     print(f"  打包产物: {zip_path}")
     print(f"  校验文件: {checksums}")
 
@@ -629,7 +654,7 @@ def assemble(project_root: Path, exe_dir: Path):
 
     # 3.7 写入版本溯源信息并生成带版本号的 zip 产物 + SHA256 校验
     info = _write_build_info(project_root, pkg_dir)
-    _create_release_archive(exe_dir, pkg_dir, info)
+    _create_release_archive(project_root, exe_dir, pkg_dir, info)
 
     # 3.8 输出目录结构
     print()
@@ -822,7 +847,7 @@ def update_task(project_root: Path, exe_dir: Path, task_name: str):
 
     # 6. 更新版本溯源信息并重新生成带版本号的 zip 产物 + SHA256 校验
     info = _write_build_info(project_root, pkg_dir)
-    _create_release_archive(exe_dir, pkg_dir, info)
+    _create_release_archive(project_root, exe_dir, pkg_dir, info)
 
     print()
     print(f"更新完成。{task['name']}.exe 已更新到 {pkg_dir}")
