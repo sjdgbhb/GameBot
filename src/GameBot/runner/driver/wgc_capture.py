@@ -222,18 +222,31 @@ class WgcCapture:
         except ImportError as e:
             raise CaptureError(f"windows-capture 未安装或加载失败（需 Win10 1903+，仅主环境）: {e}") from e
 
-        capture = WindowsCapture(
-            cursor_capture=False,
-            draw_border=False,
-            minimum_update_interval=self._min_interval_ms,
-            window_hwnd=self._hwnd,
+        capture_kwargs = {
+            "cursor_capture": False,
+            "draw_border": False,
+            "minimum_update_interval": self._min_interval_ms,
+            "window_hwnd": self._hwnd,
+        }
+        unsupported_settings = (
+            ("Toggling the capture border is not supported", "draw_border", "关闭捕获边框"),
+            ("Toggling cursor capture is not supported", "cursor_capture", "关闭光标捕获"),
         )
-        capture.frame_handler = self._on_frame_arrived
-        capture.closed_handler = self._on_closed
-        try:
-            self._control = capture.start_free_threaded()
-        except Exception as e:
-            raise CaptureError(f"WGC 会话启动失败: hwnd={self._hwnd}, {e}") from e
+        while True:
+            try:
+                capture = WindowsCapture(**capture_kwargs)
+                capture.frame_handler = self._on_frame_arrived
+                capture.closed_handler = self._on_closed
+                self._control = capture.start_free_threaded()
+                break
+            except Exception as e:
+                message = str(e)
+                fallback = next((item for item in unsupported_settings if item[0] in message), None)
+                if fallback is not None and capture_kwargs[fallback[1]] is not None:
+                    capture_kwargs[fallback[1]] = None
+                    logger.warning(f"当前系统不支持{fallback[2]}，WGC 改用系统默认行为: hwnd={self._hwnd}")
+                    continue
+                raise CaptureError(f"WGC 会话启动失败: hwnd={self._hwnd}, {e}") from e
         self._capture = capture
         self._started = True
         if not self._first_frame.wait(self.FIRST_FRAME_TIMEOUT):
