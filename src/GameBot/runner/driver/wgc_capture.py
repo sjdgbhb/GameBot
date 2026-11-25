@@ -231,6 +231,7 @@ class WgcCapture:
         unsupported_settings = (
             ("Toggling the capture border is not supported", "draw_border", "关闭捕获边框"),
             ("Toggling cursor capture is not supported", "cursor_capture", "关闭光标捕获"),
+            ("Setting a minimum update interval is not supported", "minimum_update_interval", "设置最小出帧间隔"),
         )
         while True:
             try:
@@ -258,7 +259,9 @@ class WgcCapture:
         if self._callback_error is not None:
             self.close()
             raise CaptureError(f"WGC 首帧处理异常: {self._callback_error}") from self._callback_error
-        logger.info(f"WGC 截图会话已启动: hwnd={self._hwnd}, interval={self._min_interval_ms}ms")
+        interval = capture_kwargs["minimum_update_interval"]
+        interval_text = f"{interval}ms" if interval is not None else "系统默认"
+        logger.info(f"WGC 截图会话已启动: hwnd={self._hwnd}, interval={interval_text}")
 
     def close(self):
         """停止收帧线程并释放资源。超时只记 error（资源问题，不影响业务判定）。"""
