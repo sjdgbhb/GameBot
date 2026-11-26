@@ -103,7 +103,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   （多开必须后台绑定；任务 `[this]` 不支持 bind_mode）；可加 `[base.float_window] y`
   错开浮窗、`[hero.xxx]` 覆盖账号差异配置（hero 浅合并，子键整表覆盖须写全字段）
 - 英雄差异不得与玩家差异混写：需要切换英雄技能池时，先建 `<任务>_<英雄>.toml`
-  英雄适配配置（继承基任务与英雄池并集中写英雄差异），玩家变体命名
+  英雄适配配置（继承基任务与英雄池并集中写英雄差异；补 `[this] name`，通常与
+  基任务一致，保证其本身是完整可加载任务节点），玩家变体命名
   `<任务>_<英雄>_<玩家名>.toml` 且只 extends 该英雄适配配置
 - 启动：`uv run python -m GameBot.runner.tasks.war3.jiubing2.<组>.<任务> <任务>_<玩家名>`
   （如 `...endless.endless endless_玩家名`）
@@ -155,9 +156,11 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - EXE 配置选择窗口与浮窗共用 `runner/ui/theme.py` 暗黑配色；选择窗口/实例互斥锁
   统一在 `runner/ui/config_select.py`（入口调 `select_task_config`）
 - 产物版本溯源：组装/单任务更新时写包根目录 `build_info.json`
-  （`pyproject.toml` version + git commit/branch/dirty + 构建时间），并生成
-  `exe/dist/<包名>-v<version>-<commit>[-dirty].7z` 与 `exe/dist/SHA256SUMS.txt`；
-  7z 使用 LZMA2 高压缩以减小分发体积
+  （`pyproject.toml` version + git commit/branch/tag/dirty + 构建时间），并生成
+  `exe/dist/SHA256SUMS.txt`；7z 使用 LZMA2 高压缩以减小分发体积。
+  精确版本 tag 上的干净构建产物名为 `GameBot-v<version>-windows-x64.7z`；
+  开发/诊断构建保留 commit/dirty 后缀。GitHub Release 资产统一使用 ASCII 文件名
+  （GitHub 会剥离资产文件名里的中文字符）
 - **坑（2026-09-22）**：PyInstaller 从 Python 安装目录打包 VC 运行库，版本过旧
   （14.28）会让 onnxruntime_pybind11_state 初始化失败（"DLL 初始化例程失败"）；
   `build_all.py` 的 `_fix_vc_runtime` 在组装/更新时用 System32 较新版覆盖 `_internal/`

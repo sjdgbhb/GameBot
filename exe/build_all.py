@@ -12,10 +12,11 @@
 最小化原则：_internal/config/data 按各任务的 extends 闭包复制（含依赖的
 英雄/场景/原子任务配置），未打包任务与真实玩家变体不进包。
 
-版本溯源：组装/单任务更新时把 pyproject.toml version、git commit/branch/dirty
+版本溯源：组装/单任务更新时把 pyproject.toml version、git commit/branch/tag/dirty
 和构建时间写入包根目录 build_info.json；同时从 CHANGELOG.md 提取当前版本小节
-生成简洁的“版本更新说明.txt”，并在 exe/dist/ 生成带版本号的 7z 高压缩产物与
-SHA256SUMS.txt；二进制产物不进 Git，正式发布用 git tag + GitHub Release 管理。
+生成简洁的“版本更新说明.txt”，并在 exe/dist/ 生成 7z 高压缩产物与 SHA256SUMS.txt。
+精确版本 tag 上的干净构建使用 GameBot-v<version>-windows-x64.7z；开发/诊断构建
+保留 commit/dirty 后缀。二进制产物不进 Git，正式发布用 git tag + GitHub Release 管理。
 
 用法（单步构建，自动分两步调用对应环境）：
 
@@ -266,6 +267,8 @@ def _copy_minimal_config_data(src_dir: Path, dst_dir: Path):
 
 
 PACKAGE_NAME = "九兵2脚本集合"
+ARTIFACT_BASENAME = "GameBot"
+ARTIFACT_PLATFORM = "windows-x64"
 
 # 随包分发的说明文档（源文件在 exe/ 下，组装时复制到包根目录；
 # a 前缀让必看文档在目录排序中排在最前面）
@@ -323,11 +326,13 @@ def _build_info(project_root: Path) -> dict:
     """收集写入安装包的版本溯源信息。"""
     commit = _git_output(project_root, ["rev-parse", "HEAD"])
     branch = _git_output(project_root, ["branch", "--show-current"])
+    tag = _git_output(project_root, ["describe", "--exact-match", "--tags", "HEAD"])
     status = _git_output(project_root, ["status", "--porcelain"])
     return {
         "version": _project_version(project_root),
         "git_commit": commit or "unknown",
         "git_branch": branch or "unknown",
+        "git_tag": tag or "",
         "git_dirty": True if status is None else bool(status),
         "built_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
@@ -385,12 +390,20 @@ def _write_release_notes(project_root: Path, pkg_dir: Path, info: dict):
 
 
 def _artifact_stem(info: dict) -> str:
-    """产物文件名主体：包名-v版本-commit[-dirty]。"""
+    """产物文件名主体。
+
+    精确打在版本 tag 上的干净构建使用正式 Release 文件名，不再附加 commit；
+    其他开发/诊断构建保留 commit 与 dirty 标记，避免不同构建产物混淆。
+    """
     version = re.sub(r"[^0-9A-Za-z.\-]+", "-", str(info.get("version") or "unknown"))
+    git_tag = str(info.get("git_tag") or "")
+    if not info.get("git_dirty") and git_tag in {version, f"v{version}"}:
+        return f"{ARTIFACT_BASENAME}-v{version}-{ARTIFACT_PLATFORM}"
+
     commit = str(info.get("git_commit") or "unknown")
     short = commit[:7] if commit != "unknown" else "unknown"
     dirty = "-dirty" if info.get("git_dirty") else ""
-    return f"{PACKAGE_NAME}-v{version}-{short}{dirty}"
+    return f"{ARTIFACT_BASENAME}-v{version}-dev-{short}{dirty}-{ARTIFACT_PLATFORM}"
 
 
 def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, info: dict):

@@ -105,8 +105,8 @@ CI 配置位于 `.github/workflows/ci.yml`，在任意分支 push 和 PR 时触�
 - 主依赖安装（`uv sync`）
 - 代码风格检查（`uv run ruff check`）
 - 代码格式检查（`uv run ruff format --check`）
-- 单元测试（`uv run pytest tests/unit/ --cov`，覆盖率门槛 45%）
-- 集成测试（`uv run pytest tests/integration/`）
+- 单元测试（`uv run python -m pytest tests/unit/ --cov`，覆盖率门槛 45%）
+- 集成测试（`uv run python -m pytest tests/integration/`）
 
 PR 目标为 `main` 时还会额外校验来源分支必须为 `dev`（`main` 只接受来自 `dev` 的合并）。
 

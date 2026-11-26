@@ -8,6 +8,9 @@ extends = [
     "war3.jiubing2.heroes.shaman",
 ]
 
+[this]
+name = "风龙挂机"
+
 # 技能列表：按顺序轮询检测，就绪即放；技能名引用萨满技能池
 [[this.skills]]
 skill = "嗜血"          # Q，自身
