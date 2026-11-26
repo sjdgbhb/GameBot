@@ -158,6 +158,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - **坑（2026-09-22）**：PyInstaller 从 Python 安装目录打包 VC 运行库，版本过旧
   （14.28）会让 onnxruntime_pybind11_state 初始化失败（"DLL 初始化例程失败"）；
   `build_all.py` 的 `_fix_vc_runtime` 在组装/更新时用 System32 较新版覆盖 `_internal/`
+- 版本与更新说明：用户可见变更须在 `CHANGELOG.md` 为当前 `pyproject.toml` version 写简洁重点小节；
+  打包只提取当前版本生成包根 `版本更新说明.txt`，缺少对应小节会让构建失败；版本号变更后同步 `uv lock`
 - `windows_capture`（WGC）是惰性导入的 Rust pyd，spec 里须 `collect_all` 收集
 - exe 入口无旧全局配置：用户覆盖与 exe 路径补丁写进任务闭包 + 常用自加载闭包缓存
   （base/kk/war3.jiubing2）；多开用用户配置 `[tasks.<组>.<任务>] target_player = "玩家名"`，
