@@ -172,12 +172,16 @@ def select_task_config(
     def _ok():
         label, cfg_path = options[state["sel"]]
         # 同一配置不可重复启动：有 target_player 按玩家名判重，否则按文件名
-        key = read_target_player(cfg_path, task_group, base_task_leaf) if cfg_path else ""
-        handle = _acquire_instance_mutex(key or (cfg_path.stem if cfg_path else "default"))
+        target_player = read_target_player(cfg_path, task_group, base_task_leaf) if cfg_path else ""
+        handle = _acquire_instance_mutex(target_player or (cfg_path.stem if cfg_path else "default"))
         if not handle:
             error_label.config(text=f"「{_split_label(label)[0]}」已在运行中")
             return
         _INSTANCE_MUTEXES.append(handle)
+        # 配置一经确认就切换到任务日志：后续用户配置加载/检查日志不再写入全局默认文件
+        from GameBot.utils.logger import setup_log_file
+
+        setup_log_file(f"{display_prefix}-{target_player}" if target_player else display_prefix)
         chosen.append((label, cfg_path))
         root.destroy()
 
