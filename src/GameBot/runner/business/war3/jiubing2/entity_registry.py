@@ -1,0 +1,832 @@
+"""九种兵器2 实体注册表 — 物品、层级、场景、锚点、位置状态与场景路线。
+
+纯数据模块：由已加载的配置闭包（load_task 结果）构建，不导入 dm/pywin32，
+不做输入注入也不截图，可直接单元测试。
+
+- ItemTable：只读 war3.jiubing2.items（数字 id + 稳定 key + 显示名 + cd/landing/aliases），
+  只需物品 id 的使用方只构建它，不牵连场景/路线校验
+- EntityRegistry：组合 ItemTable，再加层级/场景/锚点/路线与物品落点解析
+
+位置状态写法（点分两段，每段接受 id / 显示名 / 别名）：
+- 具体位置 `forest_city.diana` / `森之城.狄安娜`
+- 区域 `forest_city.*` / `局内.*`
+- 无场景层级 `KK房间`
+
+全量校验：`uv run python -m GameBot.runner.business.war3.jiubing2.entity_registry check`
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+import sys
+from dataclasses import dataclass, field
+from typing import Optional, Union
+
+from GameBot.config.system.derive import collect_todos
+
+_ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_BAD_NAME_RE = re.compile(r"[.*\s]")
+WILDCARD = "*"
+_SCENES_PREFIX = "war3.jiubing2.scenes"
+_ITEMS_PATH = "war3.jiubing2.items"
+# 走点/NPC/锚点接近数据必需字段；time/walk_mode 已上移到路线级（点内可显式覆盖）
+_WALK_FIELDS = ("mini_coords", "coords")
+_TELEPORT_FIELDS = _WALK_FIELDS + ("walk_mode", "time", "trigger")
+
+
+class EntityRegistryError(Exception):
+    """实体注册表构建或查询错误。"""
+
+
+class SceneUnavailableError(EntityRegistryError):
+    """引用的场景不在当前配置闭包内（可能存在，但当前任务未 extends）。"""
+
+    def __init__(self, scene_id: str, message: str):
+        super().__init__(message)
+        self.scene_id = scene_id
+
+
+def scene_anchor_view(scene_cfg: dict, aid: str) -> dict:
+    """锚点消费视图：anchors.<aid> 条目 + 指向该锚点的接近路线（from=场景.*）走路参数。
+
+    锚点条目只放位置与交互数据；"场景.* → 锚点"接近走段是一条 from 为区域起点的
+    场景内路线（edges.routes，walk_mode/time 在路线上），用于业务导航接近（如复活石
+    落地、皇宫入口→无尽NPC）；任务积木内部的接/交走段写在任务自身配置
+    （[[this.points]] / npc_walk_*），不在场景文件重复。
+    """
+    anchor = (scene_cfg.get("anchors") or {}).get(aid) or {}
+    approach: dict = {}
+    for entry in ((scene_cfg.get("edges") or {}).get("routes") or {}).values():
+        if not isinstance(entry, dict):
+            continue
+        frm, to = str(entry.get("from") or ""), str(entry.get("to") or "")
+        if frm.endswith(".*") and to.endswith(f".{aid}"):
+            approach = entry
+            break
+    view = copy.deepcopy(anchor)
+    for k in ("walk_mode", "time"):
+        if k in approach:
+            view[k] = copy.deepcopy(approach[k])
+    return view
+
+
+# ── 数据模型 ─────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Item:
+    id: int
+    key: str
+    name: str
+    cd: float
+    landing: Optional[str] = None  # 落点原始文本（解析结果由 EntityRegistry.landing 提供）
+    aliases: tuple = ()
+    delay: Optional[float] = None  # 施法延迟（物品边耗时：使用到落点，实测值）；None = 未标定
+
+
+@dataclass(frozen=True)
+class Layer:
+    id: str
+    name: str
+    aliases: tuple = ()
+
+
+@dataclass(frozen=True)
+class Anchor:
+    id: str
+    name: str
+    desc: str = ""
+    aliases: tuple = ()
+    # 接近数据（"在哪、站哪"）：mini_coords/coords 存在时，指向该锚点的无 points 路线可直走
+    mini_coords: Optional[tuple] = None
+    coords: Optional[tuple] = None
+    walk_offset: Optional[tuple] = None
+
+
+@dataclass(frozen=True)
+class Scene:
+    id: str
+    name: str
+    layer: str
+    anchors: tuple = ()  # tuple[Anchor, ...]
+    aliases: tuple = ()
+
+    def anchor(self, aid: str) -> Optional[Anchor]:
+        return next((a for a in self.anchors if a.id == aid), None)
+
+
+@dataclass(frozen=True)
+class State:
+    """规范位置状态。kind: anchor（具体位置）/ region（区域）/ bare（无场景层级）。
+
+    str(state) 为 id 形式；显示形式用 EntityRegistry.display(state)。
+    """
+
+    kind: str
+    area: str
+    anchor: Optional[str] = None
+
+    def __str__(self) -> str:
+        if self.kind == "anchor":
+            return f"{self.area}.{self.anchor}"
+        if self.kind == "region":
+            return f"{self.area}.{WILDCARD}"
+        return self.area
+
+
+@dataclass(frozen=True)
+class RoutePoint:
+    """可执行路线点：kind 为 walk（mini_coords/coords/walk_mode/time）或 teleport（传送条目全部字段）。"""
+
+    kind: str
+    data: dict = field(compare=False, hash=False)
+    source: str = ""
+
+
+@dataclass(frozen=True)
+class Route:
+    ref: str
+    scene: str
+    id: str
+    from_: State
+    to: Optional[State]  # 同场景锚点；None = 闭包外场景引用延迟中
+    time: float  # 路线级耗时（选路代价 + 点缺省等待）
+    walk_mode: int  # 路线级走法（点可显式覆盖）
+    points: tuple = ()  # tuple[RoutePoint, ...]
+    unavailable_reason: Optional[str] = None
+    todos: tuple = field(default=(), compare=False)  # tuple[TodoEntry, ...]
+
+
+# ── 通用校验 ─────────────────────────────────────────────
+
+
+def _check_id(value, what: str) -> str:
+    if not isinstance(value, str) or not _ID_RE.match(value):
+        raise EntityRegistryError(f"{what} 的 id {value!r} 非法：须为 ASCII 小写下划线（^[a-z][a-z0-9_]*$）")
+    return value
+
+
+def _check_name(value, what: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise EntityRegistryError(f"{what} 缺少显示名或显示名不是字符串：{value!r}")
+    bad = _BAD_NAME_RE.search(value)
+    if bad:
+        ch = "空白" if bad.group().isspace() else f"'{bad.group()}'"
+        raise EntityRegistryError(f"{what} 的名称 '{value}' 含非法字符 {ch}（显示名与别名不得含 . * 空白）")
+    return value
+
+
+def _check_aliases(raw, what: str) -> tuple:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise EntityRegistryError(f"{what} 的 aliases 须为字符串列表，收到 {raw!r}")
+    return tuple(_check_name(a, f"{what} 的别名") for a in raw)
+
+
+def _check_coords(raw, what: str) -> Optional[tuple]:
+    """[x, y] 坐标校验；None 直返，否则返回二元组。"""
+    if raw is None:
+        return None
+    if (
+        not isinstance(raw, list)
+        or len(raw) != 2
+        or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in raw)
+    ):
+        raise EntityRegistryError(f"{what} 须为 [x, y] 两个数，收到 {raw!r}")
+    return tuple(raw)
+
+
+def _edges(scfg: dict, table: str) -> dict:
+    """场景配置 edges 子表：scfg["edges"]["teleport"/"routes"]。"""
+    return ((scfg.get("edges") or {}).get(table)) or {}
+
+
+class _NameIndex:
+    """命名空间索引：id/显示名/别名 → 实体；同一命名空间内文本冲突即报错。"""
+
+    def __init__(self, space: str):
+        self.space = space
+        self._map: dict = {}
+
+    def add(self, texts, owner, label: str):
+        for t in texts:
+            prev = self._map.get(t)
+            if prev is not None and prev[0] is not owner:
+                raise EntityRegistryError(f"{self.space}命名冲突：'{t}' 同时属于 {prev[1]} 与 {label}")
+            self._map[t] = (owner, label)
+
+    def get(self, text):
+        hit = self._map.get(text)
+        return hit[0] if hit else None
+
+
+# ── 物品表 ───────────────────────────────────────────────
+
+
+class ItemTable:
+    """物品表：war3.jiubing2.items 的只读索引（不涉及场景/路线）。"""
+
+    def __init__(self, items: list):
+        if not items:
+            raise EntityRegistryError(f"{_ITEMS_PATH} 缺失或为空")
+        self._by_id: dict = {}
+        self._raw: dict = {}  # key -> 原始条目（占位查询用）
+        self._index = _NameIndex("物品")
+        for raw in items:
+            item = self._parse_item(raw)
+            if item.id in self._by_id:
+                raise EntityRegistryError(f"物品 id={item.id} 重复：{self._by_id[item.id].key} 与 {item.key}")
+            self._index.add((item.key, item.name, *item.aliases), item, item.key)
+            self._by_id[item.id] = item
+            self._raw[item.key] = raw
+
+    @classmethod
+    def from_cfg(cls, cfg: dict) -> "ItemTable":
+        """由配置闭包构建（读 war3.jiubing2.items）。"""
+        return cls(cfg.get("war3", {}).get("jiubing2", {}).get("items") or [])
+
+    @staticmethod
+    def _parse_item(raw) -> Item:
+        if not isinstance(raw, dict):
+            raise EntityRegistryError(f"物品条目须为表，收到 {raw!r}")
+        what = f"物品(id={raw.get('id')!r}, name={raw.get('name')!r})"
+        iid = raw.get("id")
+        if not isinstance(iid, int) or isinstance(iid, bool):
+            raise EntityRegistryError(f"{what} 缺少整数 id")
+        if "key" not in raw:
+            raise EntityRegistryError(f"{what} 缺少 key")
+        key = _check_id(raw["key"], what)
+        name = _check_name(raw.get("name"), what)
+        if "cd" not in raw:
+            raise EntityRegistryError(f"{what} 缺少 cd（冷却秒数必填，无缺省值）")
+        cd = raw["cd"]
+        if isinstance(cd, bool) or not isinstance(cd, (int, float)) or cd < 0:
+            raise EntityRegistryError(f"{what} 的 cd 须为非负数，收到 {cd!r}")
+        landing = raw.get("landing")
+        if landing is not None and not isinstance(landing, str):
+            raise EntityRegistryError(f"{what} 的 landing 须为位置字符串，收到 {landing!r}")
+        delay = raw.get("delay")
+        if delay is not None and (isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0):
+            raise EntityRegistryError(f"{what} 的 delay 须为非负数，收到 {delay!r}")
+        return Item(iid, key, name, cd, landing, _check_aliases(raw.get("aliases"), what), delay)
+
+    def __iter__(self):
+        return iter(self._by_id.values())
+
+    def item(self, ref: Union[str, int]) -> Item:
+        """按 key / 显示名 / 别名 / 数字 id 查物品；找不到抛 EntityRegistryError。"""
+        if isinstance(ref, int) and not isinstance(ref, bool):
+            return self.item_by_id(ref)
+        hit = self._index.get(ref)
+        if hit is None and isinstance(ref, str) and ref.isdigit():
+            hit = self._by_id.get(int(ref))
+        if hit is None:
+            raise EntityRegistryError(f"未知物品引用 '{ref}'（{_ITEMS_PATH} 中无此 key/显示名/别名/id）")
+        return hit
+
+    def item_id(self, key: str) -> int:
+        """按 key（或显示名/别名）取数字 id。"""
+        return self.item(key).id
+
+    def item_by_id(self, item_id: int) -> Item:
+        hit = self._by_id.get(item_id)
+        if hit is None:
+            raise EntityRegistryError(f"未知物品 id={item_id}")
+        return hit
+
+    def item_todos(self, ref: Union[str, int]) -> list:
+        """物品条目上的占位（路径形如 war3.jiubing2.items[menethil_scroll]）。"""
+        key = self.item(ref).key
+        return collect_todos(self._raw[key], f"{_ITEMS_PATH}[{key}]")
+
+
+# ── 实体注册表 ───────────────────────────────────────────
+
+
+class EntityRegistry:
+    """层级/场景/锚点/路线 + 物品表。只读入参 cfg 闭包，不 load_task。
+
+    :param strict: 全量校验模式——引用不到的场景直接报错（而非按"闭包外"延迟）
+    """
+
+    def __init__(self, cfg: dict, strict: bool = False):
+        self._strict = strict
+        j2 = cfg.get("war3", {}).get("jiubing2", {})
+        self.items = ItemTable(j2.get("items") or [])
+        self._scenes_cfg: dict = j2.get("scenes") or {}
+        self.layers: dict = {}  # id -> Layer
+        self.scenes: dict = {}  # id -> Scene
+        self._areas = _NameIndex("层级/场景")
+        self._anchor_index: dict = {}  # scene id -> _NameIndex
+        self.routes: dict = {}  # ref -> Route
+        self.session_edges: dict = {}  # eid -> {from,to,time,desc,source}（层间会话边，单向）
+        self._landings: dict = {}  # item key -> State | SceneUnavailableError
+
+        self._build_layers(j2.get("layers"))
+        self._build_scenes()
+        self._check_teleport_tos()
+        self._build_landings()
+        self._build_routes()
+        self._build_session_edges(j2.get("edges"))
+
+    @classmethod
+    def from_cfg(cls, cfg: dict) -> "EntityRegistry":
+        """由任务配置闭包构建；闭包外场景的引用延迟到查询时报错。"""
+        return cls(cfg)
+
+    @classmethod
+    def load_all(cls) -> "EntityRegistry":
+        """全量校验入口：加载全部 scenes/*.toml 合并后严格构建（工具/集成测试用）。"""
+        from GameBot.config import config
+
+        merged = copy.deepcopy(config.load_task("war3.jiubing2"))
+        scenes = merged["war3"]["jiubing2"].setdefault("scenes", {})
+        scenes_dir = config.config_dir / "war3" / "jiubing2" / "scenes"
+        for path in sorted(scenes_dir.glob("*.toml")):
+            sid = path.stem
+            loaded = config.load_task(f"{_SCENES_PREFIX}.{sid}")
+            node = loaded.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(sid)
+            if node is not None:
+                scenes[sid] = copy.deepcopy(node)
+        return cls(merged, strict=True)
+
+    # ── 构建 ──
+
+    def _build_layers(self, raw):
+        if not isinstance(raw, dict) or not raw:
+            raise EntityRegistryError("war3.jiubing2.layers 缺失或为空")
+        for lid, lcfg in raw.items():
+            what = f"层级 {lid}"
+            _check_id(lid, what)
+            if not isinstance(lcfg, dict):
+                raise EntityRegistryError(f"{what} 须为表")
+            if "anchors" in lcfg:
+                raise EntityRegistryError(f"{what} 不得挂锚点（锚点只属于场景，如出生点属于 tavern）")
+            layer = Layer(lid, _check_name(lcfg.get("name"), what), _check_aliases(lcfg.get("aliases"), what))
+            self._areas.add((layer.id, layer.name, *layer.aliases), layer, what)
+            self.layers[lid] = layer
+
+    def _build_scenes(self):
+        for sid, scfg in self._scenes_cfg.items():
+            what = f"场景 {sid}"
+            _check_id(sid, what)
+            decl = scfg if isinstance(scfg, dict) else None
+            if not isinstance(decl, dict):
+                raise EntityRegistryError(f"{what} 缺少场景声明（{_SCENES_PREFIX}.{sid}）")
+            name = _check_name(decl.get("name"), what)
+            layer = decl.get("layer")
+            if layer not in self.layers:
+                raise EntityRegistryError(f"{what} 的 layer {layer!r} 不是已注册层级（{sorted(self.layers)}）")
+            tps = _edges(scfg, "teleport")
+            index = _NameIndex(f"场景 {sid} 的锚点")
+            anchors = []
+            for aid, acfg in (decl.get("anchors") or {}).items():
+                awhat = f"场景 {sid} 的锚点 {aid}"
+                _check_id(aid, awhat)
+                if not isinstance(acfg, dict):
+                    raise EntityRegistryError(f'{awhat} 须为表（如 {{name = "显示名"}}）')
+                # 同键关联：锚点即该传送圈；显示名、desc、接近数据可继承条目
+                entry = tps.get(aid)
+                aname = acfg.get("name") or (entry or {}).get("name") or (entry or {}).get("desc")
+                desc = acfg.get("desc")
+                if desc is None:
+                    desc = (entry or {}).get("desc", "")
+                fields = {}
+                for f in ("mini_coords", "coords", "walk_offset"):
+                    av, ev = acfg.get(f), (entry or {}).get(f)
+                    if av is not None and ev is not None and av != ev:
+                        raise EntityRegistryError(f"{awhat} 的 {f} 与同键 teleport 条目不一致（锚点 {av} / 条目 {ev}）")
+                    fields[f] = _check_coords(av if av is not None else ev, f"{awhat} 的 {f}")
+                anchor = Anchor(
+                    aid,
+                    _check_name(aname, awhat),
+                    desc or "",
+                    _check_aliases(acfg.get("aliases"), awhat),
+                    fields["mini_coords"],
+                    fields["coords"],
+                    fields["walk_offset"],
+                )
+                index.add((anchor.id, anchor.name, *anchor.aliases), anchor, awhat)
+                anchors.append(anchor)
+            scene = Scene(sid, name, layer, tuple(anchors), _check_aliases(decl.get("aliases"), what))
+            self._areas.add((scene.id, scene.name, *scene.aliases), scene, what)
+            self._anchor_index[sid] = index
+            self.scenes[sid] = scene
+
+    def _build_landings(self):
+        for item in self.items:
+            if item.landing is None:
+                continue
+            try:
+                st = self.parse_state(item.landing)
+            except SceneUnavailableError as e:
+                self._landings[item.key] = e
+                continue
+            except EntityRegistryError as e:
+                raise EntityRegistryError(f"物品 {item.key} 的 landing '{item.landing}' 无法解析：{e}") from None
+            if st.kind != "anchor":
+                raise EntityRegistryError(f"物品 {item.key} 的 landing '{item.landing}' 须为具体位置（<场景>.<锚点>）")
+            self._landings[item.key] = st
+
+    def _check_teleport_tos(self):
+        """edges.teleport.<id>.to 指向对侧的圈锚点（跨场景）；闭包外场景延迟到使用时再报。"""
+        for sid, scfg in self._scenes_cfg.items():
+            for tid, entry in _edges(scfg, "teleport").items():
+                if not isinstance(entry, dict):
+                    continue  # 锚点注册已报错
+                to_text = entry.get("to")
+                if to_text is None:
+                    continue
+                try:
+                    st = self.parse_state(to_text)
+                except SceneUnavailableError:
+                    continue  # 目标场景不在闭包：延迟到 teleport_to 使用时报
+                except EntityRegistryError as e:
+                    raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 无法解析：{e}") from None
+                if st.kind != "anchor":
+                    raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）")
+                reach_text = entry.get("reach")
+                if reach_text is not None:
+                    try:
+                        self.parse_state(reach_text)
+                    except SceneUnavailableError:
+                        continue  # 目标场景不在闭包：延迟到使用时再报
+                    except EntityRegistryError as e:
+                        raise EntityRegistryError(
+                            f"传送条目 {sid}.{tid} 的 reach {reach_text!r} 无法解析：{e}"
+                        ) from None
+
+    def _anchor_entry(self, sid: str, aid: str):
+        """锚点接近数据的原始定义条目与配置路径（锚点声明优先，同键 edges.teleport 条目兜底）。"""
+        scfg = self._scenes_cfg.get(sid) or {}
+        acfg = (scfg.get("anchors") or {}).get(aid)
+        if isinstance(acfg, dict):
+            return acfg, f"{_SCENES_PREFIX}.{sid}.anchors.{aid}"
+        entry = _edges(scfg, "teleport").get(aid)
+        if isinstance(entry, dict):
+            return entry, f"{_SCENES_PREFIX}.{sid}.edges.teleport.{aid}"
+        return None, f"{_SCENES_PREFIX}.{sid}.anchors.{aid}"
+
+    def _build_routes(self):
+        for sid, scfg in self._scenes_cfg.items():
+            for rid, rcfg in _edges(scfg, "routes").items():
+                ref = f"{sid}.{rid}"
+                _check_id(rid, f"路线 {ref}")
+                if not isinstance(rcfg, dict):
+                    raise EntityRegistryError(f"路线 {ref} 须为表")
+                self.routes[ref] = self._build_route(sid, rid, ref, rcfg)
+
+    def _build_route(self, sid: str, rid: str, ref: str, rcfg: dict) -> Route:
+        base_path = f"{_SCENES_PREFIX}.{sid}.edges.routes.{rid}"
+        frm_text = rcfg.get("from")
+        try:
+            frm = self.parse_state(frm_text)
+            frm_area = frm.area
+        except SceneUnavailableError as e:
+            frm, frm_area = None, e.scene_id
+        except EntityRegistryError as e:
+            raise EntityRegistryError(f"路线 {ref} 的 from {frm_text!r} 无法解析：{e}") from None
+        if frm is not None and frm.kind == "anchor" and frm_area != sid:
+            raise EntityRegistryError(
+                f"路线 {ref} 的 from '{frm_text}' 不属于场景 {sid}，路线应声明在 {frm_area} 场景配置中"
+            )
+        if frm is None or frm.kind not in ("anchor", "region") or frm_area != sid:
+            raise EntityRegistryError(
+                f"路线 {ref} 的 from '{frm_text}' 须为场景 {sid} 内的锚点或 '{sid}.*'"
+                f"（区域起点 = 场景内任意位置出发的接近走段；不允许其他场景/层级的区域）"
+            )
+        # 路线级字段必填："这段怎么走、走多久"是腿的属性
+        time = rcfg.get("time")
+        if isinstance(time, bool) or not isinstance(time, (int, float)) or time < 0:
+            raise EntityRegistryError(f"路线 {ref} 缺少 time（路线级耗时秒数必填，非负数），收到 {time!r}")
+        walk_mode = rcfg.get("walk_mode")
+        if isinstance(walk_mode, bool) or not isinstance(walk_mode, int):
+            raise EntityRegistryError(f"路线 {ref} 缺少 walk_mode（路线级走法必填，整数），收到 {walk_mode!r}")
+        todos = list(collect_todos(rcfg, base_path))
+        unavailable = None
+        to_text = rcfg.get("to")
+        to = None
+        try:
+            to = self.parse_state(to_text)
+            if to.kind != "anchor" or to.area != sid:
+                raise EntityRegistryError(
+                    f"须为场景 {sid} 内的具体锚点，收到 '{to_text}'（跨场景移动拆为 路线→传送边→路线 由编排器拼接）"
+                )
+        except SceneUnavailableError as e:
+            unavailable = str(e)
+        except EntityRegistryError as e:
+            raise EntityRegistryError(f"路线 {ref} 的 to {to_text!r} 无法解析：{e}") from None
+
+        raw_points = rcfg.get("points")
+        points = []
+        if raw_points is None:
+            if to is not None:
+                # 缺省 = 用 to 锚点的接近数据直接走
+                point, ref_todos = self._default_point(sid, to, time, walk_mode, ref)
+                points.append(point)
+                todos.extend(ref_todos)
+        else:
+            if not isinstance(raw_points, list) or not raw_points:
+                raise EntityRegistryError(f"路线 {ref} 的 points 须为非空列表（或省略以锚点接近数据直走）")
+            for i, p in enumerate(raw_points):
+                where = f"路线 {ref} points[{i}]"
+                try:
+                    point, ref_todos = self._build_point(p, where, f"{base_path}.points[{i}]", time, walk_mode)
+                except SceneUnavailableError as e:
+                    unavailable = unavailable or str(e)
+                    continue
+                points.append(point)
+                todos.extend(ref_todos)
+        return Route(ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos)))
+
+    def _build_session_edges(self, edges):
+        """层间会话边（war3.jiubing2.edges.session.<id>）：如进游戏 kk_room→出生点、
+        退游戏 ingame.*→kk_room。单向、显式 from/to（可为裸层级/区域/锚点）。"""
+        for eid, e in ((edges or {}).get("session") or {}).items():
+            epath = f"war3.jiubing2.edges.session.{eid}"
+            if not isinstance(e, dict):
+                raise EntityRegistryError(f"{epath} 须为表")
+            _check_id(eid, epath)
+            frm_text, to_text = e.get("from"), e.get("to")
+            entry = {"desc": e.get("desc") or eid, "source": epath}
+            t = e.get("time")
+            if isinstance(t, bool) or not isinstance(t, (int, float)) or t < 0:
+                raise EntityRegistryError(f"{epath} 缺少 time（耗时秒数必填，非负数），收到 {t!r}")
+            entry["time"] = t
+            for slot, text in (("from", frm_text), ("to", to_text)):
+                try:
+                    entry[slot] = self.parse_state(text)
+                except SceneUnavailableError as e2:
+                    entry[slot] = None
+                    entry["unavailable"] = entry.get("unavailable") or str(e2)
+                except EntityRegistryError as e2:
+                    raise EntityRegistryError(f"{epath} 的 {slot} {text!r} 无法解析：{e2}") from None
+            self.session_edges[eid] = entry
+
+    def _default_point(self, sid: str, to: State, time, walk_mode, ref: str):
+        """无 points 路线的缺省走点：to 锚点的接近数据 + 路线级 walk_mode/time。"""
+        anchor = self.scenes[sid].anchor(to.anchor)
+        if anchor.mini_coords is None or anchor.coords is None:
+            raise EntityRegistryError(f"路线 {ref} 未写 points，且锚点 {to} 缺少接近坐标（mini_coords/coords）")
+        off = anchor.walk_offset or (0, 0)
+        data = {
+            "mini_coords": list(anchor.mini_coords),
+            "coords": [anchor.coords[0] + off[0], anchor.coords[1] + off[1]],
+            "walk_mode": walk_mode,
+            "time": time,
+        }
+        entry, epath = self._anchor_entry(sid, to.anchor)
+        return RoutePoint("walk", data, epath), collect_todos(entry, epath) if entry else []
+
+    def _build_point(self, p, where: str, path: str, route_time, route_walk_mode):
+        if not isinstance(p, dict):
+            raise EntityRegistryError(f"{where} 须为表")
+        kinds = [
+            k
+            for k, hit in (
+                ("teleport", "teleport" in p),
+                ("npc", "npc" in p),
+                ("walk", any(f in p for f in _WALK_FIELDS)),
+            )
+            if hit
+        ]
+        if len(kinds) != 1:
+            raise EntityRegistryError(
+                f"{where} 点类型不明确：须恰好是走点（{'/'.join(_WALK_FIELDS)}）、teleport 或 npc 之一，"
+                f"当前识别为 {kinds or '无'}"
+            )
+        kind = kinds[0]
+        if kind == "walk":
+            self._require(p, _WALK_FIELDS, where)
+            data = {k: copy.deepcopy(v) for k, v in p.items() if k != "todo"}
+            # walk_mode/time 缺省取路线级值（多点路线需要分段计时时点内可显式写）
+            data.setdefault("walk_mode", route_walk_mode)
+            data.setdefault("time", route_time)
+            return RoutePoint("walk", data, path), []
+        if kind == "teleport":
+            entry, epath = self._lookup_entry(p["teleport"], "teleport", where)
+            data = {k: copy.deepcopy(v) for k, v in entry.items() if k != "todo"}
+            # 边写 trigger/walk_mode/time/to；圈的位置（mini_coords/coords）从同键锚点合并
+            sid2, tid = p["teleport"].split(".")
+            aent = (self._scenes_cfg[sid2].get("anchors") or {}).get(tid) or {}
+            for f in ("mini_coords", "coords"):
+                if f not in data and f in aent:
+                    data[f] = copy.deepcopy(aent[f])
+            self._require(data, _TELEPORT_FIELDS, f"{where} 引用的传送条目 {epath}（含同键锚点合并的接近坐标）")
+            todos = collect_todos(entry, epath)
+            apath = f"{_SCENES_PREFIX}.{sid2}.anchors.{tid}"
+            todos += collect_todos(aent, apath)
+            return RoutePoint("teleport", data, epath), todos
+        entry, epath = self._lookup_entry(p["npc"], "npcs", where)
+        self._require(entry, _WALK_FIELDS, f"{where} 引用的 NPC 锚点 {epath}")
+        offset = entry.get("walk_offset") or [0, 0]
+        coords = [entry["coords"][0] + offset[0], entry["coords"][1] + offset[1]]
+        data = {k: copy.deepcopy(entry[k]) for k in _WALK_FIELDS}
+        data["coords"] = coords
+        # walk_mode/time 是边属性：npc 点直接取路线级值
+        data["walk_mode"] = route_walk_mode
+        data["time"] = route_time
+        if "desc" in entry:
+            data["desc"] = entry["desc"]
+        return RoutePoint("walk", data, epath), collect_todos(entry, epath)
+
+    def _lookup_entry(self, text, table: str, where: str):
+        """解析 `<场景id>.<条目键>` 引用到 scenes.<场景>.<table>.<键>（npc 点指向锚点条目）。"""
+        parts = text.split(".") if isinstance(text, str) else []
+        if len(parts) != 2 or not all(_ID_RE.match(s) for s in parts):
+            raise EntityRegistryError(f"{where} 的 {table} 引用 {text!r} 须写成 <场景id>.<条目键>")
+        sid, key = parts
+        if sid not in self._scenes_cfg:
+            self._raise_unknown_scene(sid, f"{where} 的引用 '{text}'")
+        if table == "npcs":
+            # npc 与锚点已统一：npc 点解析 scenes.<sid>.anchors.<key>
+            entry = (self._scenes_cfg[sid].get("anchors") or {}).get(key)
+            epath = f"{_SCENES_PREFIX}.{sid}.anchors.{key}"
+        elif table == "teleport":
+            entry = _edges(self._scenes_cfg[sid], "teleport").get(key)
+            epath = f"{_SCENES_PREFIX}.{sid}.edges.teleport.{key}"
+        else:
+            entry = (self._scenes_cfg[sid].get(table) or {}).get(key)
+            epath = f"{_SCENES_PREFIX}.{sid}.{table}.{key}"
+        if not isinstance(entry, dict):
+            raise EntityRegistryError(f"{where} 引用的 {epath} 不存在")
+        return entry, epath
+
+    @staticmethod
+    def _require(entry: dict, fields: tuple, what: str):
+        missing = [f for f in fields if f not in entry]
+        if missing:
+            raise EntityRegistryError(f"{what} 缺少字段 {missing}")
+
+    def _raise_unknown_scene(self, sid: str, context: str):
+        if self._strict:
+            raise EntityRegistryError(f"{context} 中的场景 '{sid}' 不存在（全量校验未找到 {_SCENES_PREFIX}.{sid}）")
+        raise SceneUnavailableError(
+            sid, f"{context} 中的场景 '{sid}' 不在当前配置闭包，需要 extends {_SCENES_PREFIX}.{sid}"
+        )
+
+    # ── 状态解析与范围包含 ──
+
+    def _resolve_area(self, text: str, full: str):
+        hit = self._areas.get(text)
+        if hit is not None:
+            return hit
+        if text == WILDCARD:
+            raise EntityRegistryError(f"位置 '{full}' 的区域段不能为保留字 *")
+        if _ID_RE.match(text):
+            self._raise_unknown_scene(text, f"位置 '{full}'")
+        raise EntityRegistryError(
+            f"位置 '{full}' 中的未知区域 '{text}'（可能未 extends 对应场景配置 {_SCENES_PREFIX}.<场景id>）"
+        )
+
+    def _layer_has_scenes(self, lid: str) -> bool:
+        return any(s.layer == lid for s in self.scenes.values())
+
+    def parse_state(self, text: Union[str, State]) -> State:
+        """解析位置文本为规范状态（每段接受 id / 显示名 / 别名）。"""
+        if isinstance(text, State):
+            return text
+        if not isinstance(text, str) or not text:
+            raise EntityRegistryError(f"位置须为非空字符串，收到 {text!r}")
+        parts = text.split(".")
+        if len(parts) > 2:
+            raise EntityRegistryError(f"位置 '{text}' 只能写两段（<区域>.<锚点> / <区域>.* / <层级>）")
+        area = self._resolve_area(parts[0], text)
+        if len(parts) == 1:
+            if isinstance(area, Layer):
+                if self._layer_has_scenes(area.id):
+                    raise EntityRegistryError(f"层级 '{text}' 下有场景，应写成 '{text}.*' 或 '<场景>.<锚点>'")
+                return State("bare", area.id)
+            raise EntityRegistryError(f"场景 '{text}' 不能单独使用，应写成 '{text}.*' 或 '{text}.<锚点>'")
+        sub = parts[1]
+        if sub == WILDCARD:
+            if isinstance(area, Layer) and not self._layer_has_scenes(area.id):
+                raise EntityRegistryError(f"层级 '{parts[0]}' 没有场景，直接写 '{parts[0]}'，不加 .*")
+            return State("region", area.id)
+        if isinstance(area, Layer):
+            hint = self._anchor_hint(area.id, sub)
+            raise EntityRegistryError(
+                f"位置 '{text}'：层级不挂锚点，锚点须写在场景下（如 {hint}），或写 '{parts[0]}.*'"
+            )
+        anchor = self._anchor_index[area.id].get(sub)
+        if anchor is None:
+            raise EntityRegistryError(f"位置 '{text}'：锚点 '{sub}' 在{area.name}（{area.id}）中不存在")
+        return State("anchor", area.id, anchor.id)
+
+    def _anchor_hint(self, lid: str, sub: str) -> str:
+        for s in self.scenes.values():
+            if s.layer == lid:
+                a = self._anchor_index[s.id].get(sub)
+                if a is not None:
+                    return f"'{s.name}.{a.name}'"
+        return "'<场景>.<锚点>'"
+
+    def display(self, state: Union[str, State]) -> str:
+        """状态的显示形式（如 森之城.狄安娜 / 局内.* / KK房间）。"""
+        st = self.parse_state(state)
+        if st.kind == "bare":
+            return self.layers[st.area].name
+        area = self.layers.get(st.area) or self.scenes[st.area]
+        if st.kind == "region":
+            return f"{area.name}.{WILDCARD}"
+        return f"{area.name}.{self.scenes[st.area].anchor(st.anchor).name}"
+
+    def _area_in(self, r: str, x: str) -> bool:
+        """区域 r ⊆ 区域 x：相同，或 r 是场景且属于层级 x。"""
+        return r == x or (r in self.scenes and self.scenes[r].layer == x)
+
+    def covers(self, required: Union[str, State], provided: Union[str, State]) -> bool:
+        """位置 provided 是否落在范围 required 内（规则见 design D5）。"""
+        req, prov = self.parse_state(required), self.parse_state(provided)
+        if req.kind == "anchor":
+            return prov == req
+        if req.kind == "region":
+            return prov.kind in ("anchor", "region") and self._area_in(prov.area, req.area)
+        return prov.kind == "bare" and prov.area == req.area
+
+    # ── 查询 ──
+
+    def scene(self, ref: str) -> Scene:
+        hit = self._resolve_area(ref, ref)
+        if not isinstance(hit, Scene):
+            raise EntityRegistryError(f"'{ref}' 是层级而非场景")
+        return hit
+
+    def anchor(self, state: Union[str, State]) -> Anchor:
+        st = self.parse_state(state)
+        if st.kind != "anchor":
+            raise EntityRegistryError(f"'{state}' 不是具体位置")
+        return self.scenes[st.area].anchor(st.anchor)
+
+    def landing(self, item_ref: Union[str, int]) -> Optional[State]:
+        """物品落点状态；无 landing 返回 None，落点场景不在闭包时报错。"""
+        item = self.items.item(item_ref)
+        hit = self._landings.get(item.key)
+        if isinstance(hit, SceneUnavailableError):
+            raise SceneUnavailableError(hit.scene_id, f"物品 {item.key} 的落点不可用：{hit}")
+        return hit
+
+    def teleports(self, sid: str) -> dict:
+        """场景内的传送条目（id -> 条目配置），场景不在闭包或无条目时返回 {}。"""
+        return _edges(self._scenes_cfg.get(sid) or {}, "teleport")
+
+    def teleport_to(self, ref: str) -> Optional[State]:
+        """传送条目的 to 解析为落点状态；条目无 to 返回 None，目标场景不在闭包时报错。"""
+        entry, epath = self._lookup_entry(ref, "teleport", f"传送边 '{ref}'")
+        to_text = entry.get("to")
+        if to_text is None:
+            return None
+        st = self.parse_state(to_text)
+        if st.kind != "anchor":
+            raise EntityRegistryError(f"{epath} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）")
+        return st
+
+    def route_entries(self, sid: str) -> dict:
+        """场景内路线原始配置（id -> 条目），供工具读取 Registry 未收录的附加字段。"""
+        return _edges(self._scenes_cfg.get(sid) or {}, "routes")
+
+    def route(self, ref: str) -> Route:
+        """按 `<场景id>.<路线id>` 查路线；不存在或当前闭包不可用时报错。"""
+        r = self.routes.get(ref)
+        if r is None:
+            sid = ref.split(".", 1)[0]
+            if sid not in self._scenes_cfg and _ID_RE.match(sid):
+                self._raise_unknown_scene(sid, f"路线 '{ref}'")
+            raise EntityRegistryError(f"未知路线 '{ref}'")
+        if r.unavailable_reason:
+            raise SceneUnavailableError(ref, f"路线 {ref} 在当前配置闭包不可用：{r.unavailable_reason}")
+        return r
+
+    def routes_from(self, state: Union[str, State]) -> list:
+        """当前位置可用的路线（route.from_ 覆盖该位置，且路线在本闭包可用）。"""
+        st = self.parse_state(state)
+        return [r for r in self.routes.values() if not r.unavailable_reason and self.covers(r.from_, st)]
+
+    def item_todos(self, ref: Union[str, int]) -> list:
+        return self.items.item_todos(ref)
+
+    def route_todos(self, ref: str) -> list:
+        """路线用到的占位：路线本身 + 各点 + 被引用的传送/NPC 条目。"""
+        return list(self.route(ref).todos)
+
+
+def _cmd_check() -> int:
+    try:
+        reg = EntityRegistry.load_all()
+    except EntityRegistryError as e:
+        print(f"实体注册表全量校验失败：{e}")
+        return 1
+    print(
+        f"实体注册表全量校验通过：物品 {len(list(reg.items))}、层级 {len(reg.layers)}、"
+        f"场景 {len(reg.scenes)}、路线 {len(reg.routes)}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["check"]:
+        sys.exit(_cmd_check())
+    print("用法：python -m GameBot.runner.business.war3.jiubing2.entity_registry check")
+    sys.exit(2)

@@ -33,10 +33,20 @@ def __getattr__(name):
         from .nearby_cleaner import NearbyCleaner
 
         return NearbyCleaner
+    if name == "ItemTable":
+        from .entity_registry import ItemTable
+
+        return ItemTable
+    if name == "EntityRegistry":
+        from .entity_registry import EntityRegistry
+
+        return EntityRegistry
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 __all__ = [
+    "ItemTable",
+    "EntityRegistry",
     "GameUI",
     "SceneNavigator",
     "CombatHelper",

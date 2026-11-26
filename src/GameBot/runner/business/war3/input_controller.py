@@ -165,6 +165,23 @@ class InputControllerMixin:
             self.dm.right_click()
             self.interruptible_wait(self.war3_cfg["general_time"], stop_event)
 
+    def walk_points(self, points, stop_event: Optional[threading.Event] = None):
+        """按顺序执行已解析的路线点（实体注册表 RoutePoint 序列）。
+
+        walk 点 → move_to_minimap_point；teleport 点 → go_through_teleport。
+        字段完整性由注册表构建时保证，这里直接取字段、不补默认值；
+        不自行绑定窗口、不按 F1——须在调用方已有的 bind_window 上下文内调用。
+
+        :param points: RoutePoint 序列（kind 为 "walk" / "teleport"，data 为点字段）
+        :param stop_event: 事件设置时中断等待
+        """
+        for p in points:
+            if p.kind == "teleport":
+                self.go_through_teleport(p.data, stop_event)
+            else:
+                d = p.data
+                self.move_to_minimap_point(d["mini_coords"], d["coords"], d["walk_mode"], d["time"], stop_event)
+
     def use_inventory_item(self, hotkey: str, stop_event: Optional[threading.Event] = None):
         """使用背包物品（按快捷键）
 

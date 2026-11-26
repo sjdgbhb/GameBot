@@ -73,6 +73,7 @@ def _make_kk():
     kk.dm.get_client_rect.return_value = (0, 0, 1328, 945)
     kk.dm.find_windows.return_value = []
     kk.ocr_kk_lines = MagicMock(return_value=[{"text": "开始游戏"}])
+    kk._candidate_reject_reason = MagicMock(return_value="")
     return kk
 
 

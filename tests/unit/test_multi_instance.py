@@ -448,7 +448,10 @@ class TestClaimRoomWindow(unittest.TestCase):
         kk.dm.find_windows.return_value = [{"hwnd": 500}, {"hwnd": 600}]
         kk._check_room_window = MagicMock(side_effect=lambda dm, h: h == 600)
         kk.dm.get_window_state.return_value = True
-        with self._patched() as (reg, m_pid, m_wpid, m_claim):
+        with patch(
+            "GameBot.runner.business.kk.multi_instance.stable_window_candidates",
+            side_effect=lambda kk_cfg, dm, candidates, owner_pid: candidates,
+        ), self._patched() as (reg, m_pid, m_wpid, m_claim):
             kk.claim_room_window(kk.dm, "善木木")
-        candidates = m_claim.call_args.kwargs["candidates_fn"]()
+            candidates = m_claim.call_args.kwargs["candidates_fn"]()
         self.assertEqual(candidates, [600])

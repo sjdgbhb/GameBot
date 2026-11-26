@@ -1,0 +1,63 @@
+flowchart LR
+  L_kk_room["KK房间 kk_room"]
+  W_ingame(["局内任意 ingame.*"])
+  subgraph SG_blackstone_city["黑石城 blackstone_city"]
+    direction TB
+    A_blackstone_city_guard_captain["守卫队长<br>guard_captain"]
+    A_blackstone_city_stigmata["圣痕<br>stigmata"]
+  end
+  subgraph SG_forest_city["森之城 forest_city"]
+    direction TB
+    A_forest_city_fishing_spot["鱼点<br>fishing_spot"]
+    A_forest_city_diana["狄安娜<br>diana"]
+    T_forest_city_menethil_waygate{{"森之城传送圈<br>menethil_waygate"}}
+  end
+  subgraph SG_kami_village["卡米村 kami_village"]
+    direction TB
+    A_kami_village_jephite["杰菲特<br>jephite"]
+  end
+  subgraph SG_menethil["米奈希尔 menethil"]
+    direction TB
+    A_menethil_forest_entrance["远古森林外围入口<br>forest_entrance"]
+    T_menethil_forest_waygate{{"远古森林外围入口（传送圈）<br>forest_waygate"}}
+    T_menethil_palace_waygate{{"皇宫入口（传送圈）<br>palace_waygate"}}
+    T_menethil_resurrection_stone{{"米奈希尔复活石<br>resurrection_stone"}}
+    W_menethil["menethil.* 任意位置"]
+  end
+  subgraph SG_palace["皇宫 palace"]
+    direction TB
+    A_palace_endless_npc["无尽入口NPC<br>endless_npc"]
+    T_palace_menethil_waygate{{"米奈希尔传送圈<br>menethil_waygate"}}
+    W_palace["palace.* 任意位置"]
+  end
+  subgraph SG_tavern["酒馆 tavern"]
+    direction TB
+    A_tavern_spawn["出生点<br>spawn"]
+  end
+  subgraph SG_wind_dragon["风龙 wind_dragon"]
+    direction TB
+    A_wind_dragon_wind_dragon["风龙<br>wind_dragon"]
+  end
+  A_forest_city_diana <-->|"M+左键 ~15s"| A_forest_city_fishing_spot
+  A_menethil_forest_entrance <-->|"M+左键 ~2s"| T_menethil_forest_waygate
+  L_kk_room -->|"进游戏 ~60s"| A_tavern_spawn
+  T_forest_city_menethil_waygate <-->|"M+左键 ~5s"| A_forest_city_diana
+  T_forest_city_menethil_waygate <-->|"传送圈 ~2s"| T_menethil_forest_waygate
+  T_menethil_forest_waygate -. "森林区域枢纽 ~2s" .-> W_ingame
+  T_menethil_palace_waygate <-->|"传送圈 ~2s"| T_palace_menethil_waygate
+  T_menethil_resurrection_stone -. "技能传送板 ~3s" .-> W_ingame
+  T_menethil_resurrection_stone <-->|"M+左键 ~2s"| T_menethil_palace_waygate
+  W_ingame -->|"退游戏 ~5s"| L_kk_room
+  W_ingame -. "米奈希尔传送卷轴 ~4s cd32s" .-> T_menethil_resurrection_stone
+  W_ingame -. "远古森林外围入口传送卷轴 ~4s cd32s" .-> A_menethil_forest_entrance
+  W_menethil <-->|"M+左键 ~2s"| T_menethil_resurrection_stone
+  W_palace <-->|"M+左键 ~5s"| A_palace_endless_npc
+  subgraph LG[图例]
+    direction TB
+    lg_r1["锚点/区域"] <-->|"路线：走法+耗时（双向）"| lg_r2["锚点"]
+    lg_t1{{"传送圈/枢纽锚点"}} <-->|"传送圈：耗时"| lg_t2["锚点"]
+    lg_t3{{"单向传送边"}} -. "右键传送（有前置）" .-> lg_t4["锚点"]
+    lg_h1{{"枢纽"}} -. "枢纽边：可达整片区域" .-> lg_h2(["ingame.*"])
+    lg_i1(["ingame.*"]) -. "物品边：名+耗时+cd（单向）" .-> lg_i2["锚点"]
+    lg_s1(["层级"]) -->|"会话边：进/退游戏（单向）"| lg_s2["锚点"]
+  end

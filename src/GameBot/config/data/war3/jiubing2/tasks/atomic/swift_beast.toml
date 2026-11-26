@@ -7,6 +7,8 @@ extends = ["war3.jiubing2.scenes.forest_city", "kk"]
 
 [this]
 name = "迅猛野兽"
+npc_walk_mode = 2                  # 走到任务 NPC（狄安娜）的走法：M+左键
+npc_walk_time = 5                  # 走到 NPC 附近的等待时间（秒）
 accept_timeout = 8                 # 接取后等提示的超时（秒）
 route_complete_timeout = 120       # 路线走完仍未完成的兜底超时（秒）
 combat_mode = "auto_attack"        # 战斗模式：auto_attack（全程平A）/ cast_skills（自动施法）

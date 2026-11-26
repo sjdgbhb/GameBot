@@ -1,7 +1,7 @@
 """
 单局无尽 EXE 入口 — 64 位 Python 3.12（进程内 OCR 推理 + dm_bridge 子进程调大漠 COM）
 
-功能：已在无尽地图内，直接开刷（英雄需站在 3 点石笋位置）。
+功能：已在无尽地图内、英雄站在 3 点钟石笋位置，直接开刷。
 大漠 COM 经同目录下的 dm_bridge/dm_bridge.exe（32 位）子进程调用。
 
 启动后先弹出配置选择窗口，列出 exe 同目录的配置文件：
@@ -12,7 +12,6 @@
 同一配置（按 target_player，未填则按文件名）只允许一个实例运行。
 """
 
-import ctypes
 import sys
 from pathlib import Path
 
@@ -34,7 +33,7 @@ from GameBot.config import config
 
 # 指向打包在 _internal 内的 TOML 配置文件
 config.config_path = BUNDLED_DIR
-# project_root 指向 exe 所在目录（dm/、resources/、单局无尽.toml 都在这里）
+# project_root 指向 exe 所在目录（dm/、resources/、单局无尽_config.toml 都在这里）
 if getattr(sys, "frozen", False):
     config._project_root_override = EXE_DIR
 
@@ -42,7 +41,7 @@ if getattr(sys, "frozen", False):
 from GameBot.config import get_task_view, resolve_action_item_names, resolve_item_names
 from GameBot.inference import get_inference_client
 from GameBot.runner.tasks.war3.jiubing2.endless.endless_single import EndlessSingleTask
-from GameBot.runner.ui import run_with_float_window
+from GameBot.runner.ui import run_with_float_window, select_task_config
 from GameBot.utils import logger, setup_log_file
 from GameBot.utils.exception_handler import setup_global_exception_hook
 
@@ -161,104 +160,17 @@ def _apply_overrides(task_cfg: dict, user_cfg: dict):
         _deep_merge(other, {k: v for k, v in _EXE_PATH_OVERRIDES.items() if k in other})
 
 
-# ===== 配置选择与单实例锁 =====
-
-_INSTANCE_MUTEXES = []  # 持有句柄防 GC；进程退出时内核自动释放
-
-
-def _acquire_instance_mutex(key: str) -> int:
-    """同一配置只允许一个实例运行：成功返回互斥锁句柄，已被占用返回 0。"""
-    handle = ctypes.windll.kernel32.CreateMutexW(None, False, f"GameBot_task_{key}")
-    if not handle:
-        return 0
-    if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
-        ctypes.windll.kernel32.CloseHandle(handle)
-        return 0
-    return handle
-
-
-def _read_target_player(path: Path) -> str:
-    """读取配置文件的 [tasks.<组>.<任务>] target_player（用于显示与实例锁）。"""
-    data = _read_toml(path)
-    return data.get("tasks", {}).get(TASK_GROUP, {}).get(BASE_TASK_LEAF, {}).get("target_player", "")
-
-
-def _list_task_options() -> list:
-    """[(显示名, 配置路径)]：基础配置（单开）+ 同目录全部变体（单局无尽_<玩家>.toml，多开）。"""
-    options = []
-    base = EXE_DIR / BASE_CONFIG_NAME
-    if base.exists():
-        options.append((f"{base.name}（单开）", base))
-    for f in sorted(EXE_DIR.glob(f"{DISPLAY_PREFIX}_*.toml")):
-        options.append((f"{f.name}（多开）", f))
-    if not options:
-        options.append((f"{DISPLAY_PREFIX}（未找到配置文件，使用默认配置）", None))
-    return options
-
-
-def _select_task() -> tuple | None:
-    """弹出配置选择窗口，返回 (显示名, 配置路径)；取消返回 None。"""
-    options = _list_task_options()
-
-    import tkinter as tk
-    from tkinter import messagebox
-
-    chosen: list[tuple] = []
-    root = tk.Tk()
-    root.title(f"{DISPLAY_PREFIX} - 选择配置")
-    root.resizable(False, False)
-    root.attributes("-topmost", True)
-
-    tk.Label(root, text="选择要运行的配置：", anchor="w").pack(fill="x", padx=12, pady=(12, 4))
-
-    lb = tk.Listbox(
-        root,
-        width=46,
-        height=min(len(options), 10),
-        exportselection=False,
-        font=("Microsoft YaHei UI", 10),
-    )
-    for label, _ in options:
-        lb.insert(tk.END, label)
-    lb.selection_set(0)
-    lb.pack(padx=12)
-
-    def _ok():
-        sel = lb.curselection()
-        if not sel:
-            return
-        label, cfg_path = options[sel[0]]
-        # 同一配置不可重复启动：有 target_player 按玩家名判重，否则按文件名
-        key = _read_target_player(cfg_path) if cfg_path else ""
-        handle = _acquire_instance_mutex(key or (cfg_path.stem if cfg_path else "default"))
-        if not handle:
-            messagebox.showerror("无法启动", f"「{label}」已在运行中", parent=root)
-            return
-        _INSTANCE_MUTEXES.append(handle)
-        chosen.append((label, cfg_path))
-        root.destroy()
-
-    btns = tk.Frame(root)
-    btns.pack(pady=(6, 12))
-    tk.Button(btns, text="启动", width=10, command=_ok).pack(side="left", padx=6)
-    tk.Button(btns, text="取消", width=10, command=root.destroy).pack(side="left", padx=6)
-    lb.bind("<Double-Button-1>", lambda _e: _ok())
-    root.bind("<Return>", lambda _e: _ok())
-
-    # 居中偏上显示
-    root.update_idletasks()
-    x = (root.winfo_screenwidth() - root.winfo_width()) // 2
-    y = (root.winfo_screenheight() - root.winfo_height()) // 3
-    root.geometry(f"+{x}+{y}")
-
-    root.mainloop()
-    return chosen[0] if chosen else None
-
-
 def main():
     setup_global_exception_hook()
     # 先选配置再加载任务（基础配置=单开，变体配置=多开认领指定玩家窗口）
-    selected = _select_task()
+    # 选择窗口与实例互斥锁见 runner/ui/config_select.py（与浮窗同一套风格）
+    selected = select_task_config(
+        exe_dir=EXE_DIR,
+        base_config_name=BASE_CONFIG_NAME,
+        display_prefix=DISPLAY_PREFIX,
+        task_group=TASK_GROUP,
+        base_task_leaf=BASE_TASK_LEAF,
+    )
     if selected is None:
         return
     _label, cfg_path = selected
@@ -290,7 +202,7 @@ def main():
         logger.error(f"请确保 dm_bridge/dm_bridge.exe 与 {DISPLAY_PREFIX}.exe 在同一目录下")
         sys.exit(1)
 
-    # 预加载 OCR（无尽单局不需要宝箱和战斗模型）
+    # 预加载 OCR（无尽任务不需要宝箱和战斗模型）
     get_inference_client(load_chest=False, load_combat=False)
 
     def task_wrapper(stop_event, progress_callback=None):

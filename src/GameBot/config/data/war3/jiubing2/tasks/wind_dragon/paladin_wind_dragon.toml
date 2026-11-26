@@ -20,16 +20,34 @@ inventory = [
 [this]
 name = "圣骑士风龙"
 description = "圣骑士风龙挂机：检测技能图标就绪即施放，冷却自动跳过。"
+npc_walk_mode = 2                 # 走到裂隙附近的走法：M+左键
+npc_walk_time = 1                 # 走到裂隙附近的等待时间（秒）
 pet_feed_interval = 100  # “喂宠物的时间是否到了”的检测间隔（秒），0 关闭；实际喂食间隔由 pet.feeding_interval（分钟）控制
 boss_open_timeout = 10   # 到位后在裂隙区域找图开 boss 的最长等待（秒），超时未找到则跳过直接挂机
-boss_check_interval = 3  # 挂机中裂隙复检间隔（秒）：boss 被打死后裂隙重现，命中即右击再开；0 关闭
+boss_reopen_timeout = 10  # 开 boss 流程总超时（秒）：循环右击确认裂隙消失的上限；
+                           # 超时仍见裂隙则放弃本轮，施法阶段的存续检测会驱动下一轮重试
+open_boss = true          # 是否执行开 boss 流程：false 跳过开 boss 与 boss 存续检测
+                           # （单机测试地图限制开 boss 时用——存续文本缺失会导致无限重开、永不施法）
+max_times = 10            # 最大打 boss 轮数：一轮 = 走位开 boss + 打到 boss 死，0 不限
+
+# boss 存续判定：施法阶段 OCR 屏幕提示文本，命中说明正在打 boss（不再复检裂隙）；
+# 连续 boss_alive_timeout 秒未命中判 boss 已死，结束本轮重新走位开 boss
+boss_alive_text = "风神的幻影"  # boss 存续提示文本关键词（OCR 子串匹配）
+boss_alive_timeout = 5          # 连续未命中超过该秒数判 boss 已死
+boss_alive_interval = 1         # OCR 检测间隔（秒）
+#boss_alive_area = [110,351,500,644]  # OCR 检测区域（客户区坐标），缺省沿用 jiubing2 prompt_text 提示区
 mouse_avoid_pos = [200, 200]  # 找图检测前的鼠标避让位置（防光标/tooltip 遮挡）
 
-skill_gap = 0.8             # 任意两次技能施放之间的最小间隔（秒），等待后摇
-poll_interval = 0.5         # 无技能就绪时的轮询间隔（秒）
-cast_confirm_time = 3     # 施放确认窗口（秒）：按技能后需观察到图标变灰才允许再放。
-                            # 注意：技能施法前摇/动画期间图标不变灰，窗口需大于技能最大前摇；
-                            # 超时未变灰视为按键被吞，自动重按（覆盖被控制场景）
+ready_delay = 1           # 就绪延迟（秒）：图标检测就绪后等待该时长二次确认再施放；
+                            # 图标在 CD 末尾会提前近似就绪态，防抖可减少提前施放吞键与重按
+cast_settle = 0.5           # 施放后等图标变灰的上限（秒），即两次施放的最小间隔；
+                            # 变灰即提前返回。图标变灰存在施法动画/UI 延迟（实测 ~2s），
+                            # 调太小会让下一键落在上一技能动画内
+poll_interval = 0.2         # 无技能就绪时的轮询间隔（秒），控制"冷却完毕→施放"的感知延迟
+cast_confirm_time = 3     # 施放确认窗口（秒）：按键后需观察到图标变灰才算生效。
+                            # 注意：窗口必须大于技能最大"变灰延迟"（施法动画/UI 延迟，实测 ~2s），
+                            # 窗口内图标仍就绪不会重按（防误按冷却中技能）；
+                            # 超时仍未变灰才判按键被吞（提前于冷却结束/被控制），重按
 f1_min_interval = 1       # 两次 F1 最小间隔（秒），防止被判定双击 F1 镜头跳英雄
 reselect_idle_time = 10      # 连续无技能就绪超过该秒数时按一次 F1（防选中丢失卡死）
 

@@ -96,7 +96,19 @@ if __name__ == "__main__":
 ## 4. 关键注意事项
 
 - **配置注入**：`main()` 中调用 `load_task` 一次，注入到任务类构造函数
-- **物品快捷键**：通过 `get_inventory_hotkey(hero_cfg, item_id)` 获取，不要硬编码
+- **物品快捷键**：按物品 key 经物品表取 id，再 `get_inventory_hotkey(hero_cfg, item_id)` 获取，
+  禁止写数字 id：
+
+  ```python
+  from GameBot.runner.business.war3.jiubing2 import ItemTable, get_inventory_hotkey
+
+  rod_id = ItemTable.from_cfg(cfg).item_id("fishing_rod")   # key 见 jiubing2.toml 的 items
+  hotkey = get_inventory_hotkey(hero_cfg, rod_id)
+  ```
+
+  TOML 里 `inventory` / `type="item"` 动作的 `item = "..."` 可写显示名、别名或 key
+- **场景路线**：需要走位时优先复用场景路线（`EntityRegistry.from_cfg(cfg).route("<场景>.<路线>")`
+  + `war3.walk_points(route.points)`，在 `bind_window` 上下文内），见 [配置系统](../modules/config.md) → 路线
 - **配置值**：从 TOML 读取，不要硬编码在代码中
 - **浮窗包装**：用 `run_with_float_window` 包装任务入口，支持停止
 - **参考现有任务**：如 `patrol_loot.py`、`endless_single.py` 的写法

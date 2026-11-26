@@ -22,6 +22,10 @@ def __getattr__(name):
         from GameBot.runner.tasks.war3.jiubing2.others.game_count import GameCountTask
 
         return GameCountTask
+    if name == "TimedQuitTask":
+        from GameBot.runner.tasks.war3.jiubing2.others.timed_quit import TimedQuitTask
+
+        return TimedQuitTask
     if name == "PaladinWindDragonTask":
         from GameBot.runner.tasks.war3.jiubing2.wind_dragon.paladin_wind_dragon import PaladinWindDragonTask
 
@@ -63,6 +67,7 @@ __all__ = [
     "EndlessSingleTask",
     "PatrolLootTask",
     "GameCountTask",
+    "TimedQuitTask",
     "PaladinWindDragonTask",
     "WindDragonTask",
     "UpgradeStigmataTask",

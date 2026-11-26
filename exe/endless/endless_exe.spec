@@ -20,8 +20,8 @@ project_root = Path(os.getcwd()).resolve()
 
 exe_name = '多局无尽'
 
-# 完整打包配置目录（变体 TOML 运行时按名加载；组装时再用主仓库 config/data 覆盖一次保证最新）
-datas = [(str(project_root / 'src' / 'GameBot' / 'config' / 'data'), 'config/data')]
+# 不打包配置目录：组装阶段 build_all.py 按任务闭包 + 变体白名单复制最小集到 _internal/config/data
+datas = []
 binaries = []
 
 # 隐藏导入（PyInstaller 可能无法自动检测的模块）
@@ -74,6 +74,10 @@ excludes = [
     'GameBot.web',
     # 推理 worker 子进程模式（exe 内进程内推理，不用 worker）
     'GameBot.inference.worker',
+    # dm_bridge 仅 32 位子进程使用，主 EXE 运行时调用同目录 dm_bridge/dm_bridge.exe
+    'GameBot.dm_bridge',
+    # 配置 CLI 工具（lint/new 命令），exe 不用
+    'GameBot.config.__main__',
 ]
 
 a = Analysis(

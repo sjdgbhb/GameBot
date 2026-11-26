@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     from GameBot.runner.driver.base import DmClientBase as DmClient
 from GameBot.utils import logger
 
+from .entity_registry import EntityRegistryError, ItemTable
+
 
 def _build_slot_hotkey_map(hero_cfg: dict) -> dict:
     """构建 slot → hotkey 映射表（来自 hero_cfg["inventory_slots"]，kk.toml 默认或任务级覆盖）。"""
@@ -79,12 +81,16 @@ class CombatHelper:
         self.cfg = cfg
         self.game_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("game", {})
         self._war3 = war3
-        # 物品 id → name 映射，用于日志可读性
-        self._item_names = {
-            it.get("id"): it.get("name", "")
-            for it in cfg.get("war3", {}).get("jiubing2", {}).get("items", [])
-            if it.get("id") is not None
-        }
+        # 物品表：按 key 取 id（禁止写数字 id），按 id 取显示名用于日志
+        self._items = ItemTable.from_cfg(cfg)
+        self._pet_food_id = self._items.item_id("pet_food")
+
+    def _item_name(self, item_id) -> str:
+        """物品 id → 显示名（日志可读性）；未知 id 退回 id=xx。"""
+        try:
+            return self._items.item_by_id(int(item_id)).name
+        except EntityRegistryError:
+            return f"id={item_id}"
 
     def resolve_point_skills(self, point_skills) -> list:
         """将路线点的技能配置与英雄技能池合并，返回完整技能列表。
@@ -156,7 +162,7 @@ class CombatHelper:
         """喂宠物。
 
         根据 pet 配置段的 feeding_interval（分钟）判断是否需要喂食。
-        需要喂时按物品栏9号位快捷键，并更新 task.pet_feed_time。
+        需要喂时按物品栏中宠物食物（key=pet_food）的快捷键，并更新 task.pet_feed_time。
 
         :param task: 任务对象（需有 pet_feed_time 属性）
         :param stop_event: 停止事件，设置时中断等待
@@ -165,7 +171,7 @@ class CombatHelper:
         feeding_interval = self.cfg.get("war3", {}).get("jiubing2", {}).get("pet", {}).get("feeding_interval", 10) * 60
         if passed_time >= feeding_interval:
             logger.info(f"喂食宠物（距上次喂食已过 {passed_time}s，间隔 {feeding_interval}s）")
-            hotkeys = get_inventory_hotkeys(self.hero_cfg, 9)
+            hotkeys = get_inventory_hotkeys(self.hero_cfg, self._pet_food_id)
             if hotkeys:
                 hotkey = random.choice(hotkeys)
                 self._war3.use_inventory_item(hotkey, stop_event)
@@ -223,20 +229,18 @@ class CombatHelper:
                 if item_id is None:
                     continue
                 hotkeys = get_inventory_hotkeys(self.hero_cfg, int(item_id))
+                item_name = self._item_name(item_id)
                 if not hotkeys:
-                    item_name = self._item_names.get(int(item_id), f"id={item_id}")
                     logger.warning(f"物品 {item_name} 未在物品栏中找到，跳过")
                     continue
                 hotkey = random.choice(hotkeys)
                 if coords:
-                    item_name = self._item_names.get(int(item_id), f"id={item_id}")
                     logger.info(f"使用物品（目标坐标）：{item_name}（{hotkey}）→ {coords}")
                     self.dm.move_to(*coords)
                     self.dm.key_press_char(hotkey)
                     self._war3.interruptible_wait(self.war3_cfg["key_time"], stop_event)
                     self.dm.left_click()
                 else:
-                    item_name = self._item_names.get(int(item_id), f"id={item_id}")
                     logger.info(f"使用物品：{item_name}（{hotkey}）")
                     self._war3.use_inventory_item(hotkey, stop_event)
                 # 施放后等待（物品动画/施放延迟），默认只等 key_time

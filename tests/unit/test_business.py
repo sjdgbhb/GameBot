@@ -27,6 +27,8 @@ from GameBot.runner.business.war3.jiubing2.combat_helper import (
     get_inventory_hotkey,
     get_inventory_hotkeys,
 )
+from GameBot.runner.business.war3.jiubing2.entity_registry import ItemTable
+from tests.common.items import JIUBING2_ITEMS, with_items
 
 HERO_CFG = {
     "skills": [
@@ -137,7 +139,7 @@ class TestCombatHelperFeedPet(unittest.TestCase):
             dm=MagicMock(),
             war3_cfg={},
             hero_cfg=HERO_CFG,
-            cfg={"pet": {"feeding_interval": 8.5}},
+            cfg=with_items({"pet": {"feeding_interval": 8.5}}),
             war3=self.mock_war3,
         )
 
@@ -158,7 +160,7 @@ class TestCombatHelperFeedPet(unittest.TestCase):
             dm=MagicMock(),
             war3_cfg={},
             hero_cfg={"inventory": []},
-            cfg={"pet": {"feeding_interval": 1}},
+            cfg=with_items({"pet": {"feeding_interval": 1}}),
             war3=self.mock_war3,
         )
         task = MagicMock()
@@ -182,7 +184,7 @@ class TestCombatHelperFeedPet(unittest.TestCase):
             dm=MagicMock(),
             war3_cfg={},
             hero_cfg=multi_hero_cfg,
-            cfg={"pet": {"feeding_interval": 1}},
+            cfg=with_items({"pet": {"feeding_interval": 1}}),
             war3=self.mock_war3,
         )
         task = MagicMock()
@@ -192,6 +194,22 @@ class TestCombatHelperFeedPet(unittest.TestCase):
             combat.feed_pet(task)
         mock_choice.assert_called_once_with(["4", "5"])
         self.mock_war3.use_inventory_item.assert_called_once_with("4", None)
+
+
+class TestFishingRodHotkey(unittest.TestCase):
+    """钓鱼任务按 key=fishing_rod 经物品表取 id，再查物品栏快捷键。"""
+
+    def test_fishing_rod_hotkey_matches_slot(self):
+        from GameBot.config import resolve_item_names
+        from GameBot.runner.tasks.war3.jiubing2.others.fishing import FishingTask
+
+        slots = [{"slot": i, "hotkey": hk} for i, hk in enumerate("qwerty")]
+        hero = {"inventory_slots": slots, "inventory": [{"slot": 3, "item": "鱼竿"}]}
+        resolve_item_names(hero["inventory"], JIUBING2_ITEMS)
+        cfg = with_items({"hero": hero})
+        task = FishingTask(cfg, dm=MagicMock())
+        # 第 4 格 = slot 3（0-based）
+        self.assertEqual(task.fishing_hotkey, slots[3]["hotkey"])
 
 
 class TestPatrolLootItemLogic(unittest.TestCase):
@@ -520,6 +538,7 @@ class TestPatrolLootPickupOne(unittest.TestCase):
         task.war3_cfg = cfg["war3"]
         task.hero_cfg = cfg["hero"]
         task.pickup_cfg = cfg["pickup"]
+        task._pickup_id = ItemTable(JIUBING2_ITEMS).item_id("pickup")
         task.dm = MagicMock()
         task.war3 = MagicMock()
         task._stop_event = None

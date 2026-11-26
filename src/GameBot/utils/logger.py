@@ -31,7 +31,8 @@ _base_cfg = config.load_task("base").get("base", {})
 log_dir = config.resolve_path(_base_cfg.get("paths", {}).get("log_path") or "logs")
 log_dir.mkdir(parents=True, exist_ok=True)
 
-# 默认日志文件 sink 的 ID，setup_log_file 调用时会移除
+# 默认日志文件 sink 的 ID，setup_log_file 调用时会移除；
+# delay=True 避免模块导入阶段就创建空的全局日志文件。
 _default_file_sinks = []
 
 # 默认文件输出：自动按天轮转，保留30天
@@ -44,6 +45,7 @@ _default_file_sinks.append(
         retention="30 days",
         encoding="utf-8",
         enqueue=True,
+        delay=True,
     )
 )
 
@@ -57,20 +59,63 @@ _default_file_sinks.append(
         retention="30 days",
         encoding="utf-8",
         enqueue=True,
+        delay=True,
     )
 )
+
+# 当前脚本日志 sink；setup_log_file 可重复调用，同名时直接复用
+_script_file_sinks = []
+_current_script_name = None
+
+
+def _migrate_script_log_files(old_name: str, new_name: str):
+    """脚本名变化时迁移当天旧日志文件，避免启动期日志残留在额外文件中。"""
+    import datetime as _dt
+
+    today = _dt.date.today().strftime("%Y-%m-%d")
+    for suffix in ("", "_error"):
+        src = log_dir / f"{today}_{old_name}{suffix}.log"
+        dst = log_dir / f"{today}_{new_name}{suffix}.log"
+        if not src.exists() or src == dst:
+            continue
+        try:
+            if not dst.exists():
+                src.rename(dst)
+                continue
+            # 同名任务当天已有日志时追加合并，保证最终只保留目标任务日志
+            with open(src, "rb") as rf, open(dst, "ab") as wf:
+                wf.write(rf.read())
+            src.unlink()
+        except OSError:
+            pass
 
 
 def setup_log_file(script_name: str):
     """按脚本名设置日志文件，替换默认的全局日志文件 sink。
 
+    函数幂等：EXE 在选择配置后会先按玩家名初始化一次，任务入口随后用相同
+    名称再次调用时不会重复添加 sink；名称变化时才替换旧脚本 sink。
+
     :param script_name: 脚本名称（如 "无尽刷怪"、"钓鱼"），用于日志文件名前缀
     """
-    global _default_file_sinks
-    # 移除默认的文件 sink
-    for sink_id in _default_file_sinks:
-        logger.remove(sink_id)
+    global _current_script_name, _default_file_sinks, _script_file_sinks
+    if _current_script_name == script_name and _script_file_sinks:
+        return
+
+    # 移除默认文件 sink 与上一轮脚本文件 sink；已移除的 sink 忽略
+    for sink_id in [*_default_file_sinks, *_script_file_sinks]:
+        try:
+            logger.remove(sink_id)
+        except ValueError:
+            pass
     _default_file_sinks = []
+    _script_file_sinks = []
+
+    # EXE 启动时会先按显示名/玩家名初始化日志；少数任务加载配置后会补充
+    # 方案名等动态标题。标题变化时迁移启动期日志，避免留下额外文件。
+    old_script_name = _current_script_name
+    if old_script_name and old_script_name != script_name:
+        _migrate_script_log_files(old_script_name, script_name)
 
     # 清理可能已创建的空全局日志文件
     import datetime as _dt
@@ -84,25 +129,30 @@ def setup_log_file(script_name: str):
             except OSError:
                 pass
 
-    # 按脚本名命名日志文件
-    logger.add(
-        log_dir / f"{{time:YYYY-MM-DD}}_{script_name}.log",
-        format=log_format,
-        level="INFO",
-        rotation="1 day",
-        retention="30 days",
-        encoding="utf-8",
-        enqueue=True,
+    # 按脚本名命名日志文件；任务确认后立即创建主日志/错误日志，保持用户预期的两个文件
+    _script_file_sinks.append(
+        logger.add(
+            log_dir / f"{{time:YYYY-MM-DD}}_{script_name}.log",
+            format=log_format,
+            level="INFO",
+            rotation="1 day",
+            retention="30 days",
+            encoding="utf-8",
+            enqueue=True,
+        )
     )
-    logger.add(
-        log_dir / f"{{time:YYYY-MM-DD}}_{script_name}_error.log",
-        format=log_format,
-        level="ERROR",
-        rotation="1 day",
-        retention="30 days",
-        encoding="utf-8",
-        enqueue=True,
+    _script_file_sinks.append(
+        logger.add(
+            log_dir / f"{{time:YYYY-MM-DD}}_{script_name}_error.log",
+            format=log_format,
+            level="ERROR",
+            rotation="1 day",
+            retention="30 days",
+            encoding="utf-8",
+            enqueue=True,
+        )
     )
+    _current_script_name = script_name
 
 
 # 提供便捷函数，获取带模块名的 logger（也可以直接使用全局 logger）

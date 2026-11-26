@@ -23,6 +23,58 @@ SWP_NOMOVE = 0x0002
 SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
 
+_user32 = ctypes.windll.user32
+_user32.IsWindow.argtypes = [ctypes.wintypes.HWND]
+_user32.IsWindow.restype = ctypes.wintypes.BOOL
+_user32.IsWindowVisible.argtypes = [ctypes.wintypes.HWND]
+_user32.IsWindowVisible.restype = ctypes.wintypes.BOOL
+_user32.IsIconic.argtypes = [ctypes.wintypes.HWND]
+_user32.IsIconic.restype = ctypes.wintypes.BOOL
+_user32.GetClientRect.argtypes = [ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.RECT)]
+_user32.GetClientRect.restype = ctypes.wintypes.BOOL
+_user32.GetWindowTextLengthW.argtypes = [ctypes.wintypes.HWND]
+_user32.GetWindowTextLengthW.restype = ctypes.c_int
+_user32.GetWindowTextW.argtypes = [ctypes.wintypes.HWND, ctypes.wintypes.LPWSTR, ctypes.c_int]
+_user32.GetWindowTextW.restype = ctypes.c_int
+_user32.GetClassNameW.argtypes = [ctypes.wintypes.HWND, ctypes.wintypes.LPWSTR, ctypes.c_int]
+_user32.GetClassNameW.restype = ctypes.c_int
+_user32.GetWindowThreadProcessId.argtypes = [ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.DWORD)]
+_user32.GetWindowThreadProcessId.restype = ctypes.wintypes.DWORD
+
+
+def win32_window_info(hwnd: int) -> dict:
+    """用真实 Win32 API 读取窗口状态（不经过大漠 COM）。
+
+    大漠枚举/状态接口在 KK Qt 瞬态窗口上可能滞后或误报；WGC 前的候选过滤
+    必须以操作系统当前状态为准。返回字段均为只读信息，失败时尽量保持 False/None。
+    """
+    info = {"hwnd": int(hwnd or 0), "exists": False}
+    if not hwnd or not _user32.IsWindow(hwnd):
+        return info
+
+    title_len = _user32.GetWindowTextLengthW(hwnd)
+    title_buf = ctypes.create_unicode_buffer(title_len + 1)
+    _user32.GetWindowTextW(hwnd, title_buf, title_len + 1)
+    class_buf = ctypes.create_unicode_buffer(256)
+    _user32.GetClassNameW(hwnd, class_buf, 256)
+    client_rect = ctypes.wintypes.RECT()
+    has_client_rect = bool(_user32.GetClientRect(hwnd, ctypes.byref(client_rect)))
+    pid = ctypes.wintypes.DWORD(0)
+    _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+
+    info.update(
+        {
+            "exists": True,
+            "visible": bool(_user32.IsWindowVisible(hwnd)),
+            "iconic": bool(_user32.IsIconic(hwnd)),
+            "title": title_buf.value,
+            "class": class_buf.value,
+            "client_size": (client_rect.right, client_rect.bottom) if has_client_rect else None,
+            "pid": int(pid.value),
+        }
+    )
+    return info
+
 
 def scale_client_point(dm, hwnd: int, point, base_size) -> tuple[int, int]:
     """将基准客户区坐标缩放到窗口当前客户区。"""

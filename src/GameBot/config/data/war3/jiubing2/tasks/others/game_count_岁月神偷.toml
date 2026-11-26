@@ -10,7 +10,7 @@ extends = ["war3.jiubing2.tasks.others.game_count"]
 [base.float_window]
 y = 500
 
-[this]
+[this] 
 # 多开认领目标玩家名：KK 房间聊天 token / war3 加载页玩家列表判归属。
 # 显示名/日志名由任务动态拼接。
 target_player = "岁月神偷"

@@ -12,6 +12,7 @@ import copy
 import sys
 
 from GameBot.config import config, get_task_view, resolve_bind_cfg
+from GameBot.runner.business.war3.jiubing2 import EntityRegistry
 from GameBot.runner.tasks.war3.jiubing2.others.fishing import FishingTask
 from GameBot.runner.tasks.war3.jiubing2.reputation.daily_reputation import DailyReputationTask
 from GameBot.runner.ui import run_with_float_window
@@ -22,11 +23,17 @@ from GameBot.utils.exception_handler import setup_global_exception_hook
 class IngameSpecialTask:
     """局内特殊任务 — 顺序编排：每日声望 → 步行至鱼点 → 钓鱼。"""
 
+    FISHING_ROUTE = "forest_city.fishing_spot"  # 鱼点路线引用（scenes/forest_city.toml）
+
     def __init__(self, cfg: dict, task_name: str = "war3.jiubing2.tasks.festival.ingame_special"):
         # 任务视图：沿 extends 链深合并（ingame_special → 变体）
         self.cfg = get_task_view(cfg, task_name)
         # 先透传 target_player 到子任务命名空间，再以生效配置构造子任务
         self.full_cfg = self._apply_overrides(cfg)
+        # 鱼点路线：构造时即取出（早于创建大漠客户端），配置错误/路线不可用在声望流程开始前报错终止
+        registry = EntityRegistry.from_cfg(self.full_cfg)
+        self.fishing_route = registry.route(self.FISHING_ROUTE)
+        self._fishing_route_dest = registry.display(self.fishing_route.to)
         self.daily = DailyReputationTask(self.full_cfg)
         # 复用黑石城声望的大漠客户端和业务对象，避免多占一个 dm_bridge 子进程
         self.dm = self.daily.blackstone.dm
@@ -104,12 +111,9 @@ class IngameSpecialTask:
         logger.info(f"{self.task_name}结束")
 
     def _walk_to_fishing_spot(self, stop_event):
-        """森之城内步行至钓鱼点：小地图切视角 → 点击目标点移动。"""
-        spot = self.cfg.get("fishing_spot")
-        if not spot:
-            logger.info("未配置鱼点，原地钓鱼")
-            return
-        logger.info(f"前往钓鱼点：{spot.get('desc', '')}（等待 {spot.get('time', 10)}s）")
+        """森之城内步行至钓鱼点：执行路线 forest_city.fishing_spot（小地图切视角 → 点击目标点移动）。"""
+        route = self.fishing_route
+        logger.info(f"前往钓鱼点：{self._fishing_route_dest}（路线 {route.ref}，{len(route.points)} 个点）")
         hwnd = self.war3.find_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口，无法前往鱼点")
@@ -117,13 +121,7 @@ class IngameSpecialTask:
         # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
         self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
-            self.war3.move_to_minimap_point(
-                spot.get("mini_coords"),
-                spot.get("coords"),
-                spot.get("walk_mode", 2),
-                spot.get("time", 10),
-                stop_event,
-            )
+            self.war3.walk_points(route.points, stop_event)
 
 
 def main():
