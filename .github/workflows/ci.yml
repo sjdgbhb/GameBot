@@ -46,7 +46,7 @@ jobs:
         run: uv run ruff format --check src/ tests/ scripts/ exe/ main.py
 
       - name: 运行单元测试（含覆盖率）
-        run: uv run pytest tests/unit/ --cov=GameBot --cov-report=term-missing --cov-fail-under=45 -v
+        run: uv run python -m pytest tests/unit/ --cov=GameBot --cov-report=term-missing --cov-fail-under=45 -v
 
       - name: 运行集成测试
-        run: uv run pytest tests/integration/ -v
+        run: uv run python -m pytest tests/integration/ -v
