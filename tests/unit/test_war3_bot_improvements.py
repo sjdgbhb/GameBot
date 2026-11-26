@@ -395,7 +395,9 @@ class TestKKBusinessPopupDismiss(unittest.TestCase):
                     "max_popup_area_ratio": 0.85,
                 },
             }
-        return KKBusiness(dm, kk_cfg)
+        kk = KKBusiness(dm, kk_cfg)
+        kk._candidate_reject_reason = MagicMock(return_value="")
+        return kk
 
     def test_dismiss_room_popups_room_on_top(self):
         """窗口 OCR 到"房间号"时直接返回句柄。"""

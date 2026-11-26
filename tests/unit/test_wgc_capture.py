@@ -19,6 +19,10 @@ CURSOR_UNSUPPORTED = (
     "Capture session threw an exception: Graphics capture error: "
     "Toggling cursor capture is not supported by the Graphics Capture API on this platform."
 )
+MIN_INTERVAL_UNSUPPORTED = (
+    "Capture session threw an exception: Graphics capture error: "
+    "Setting a minimum update interval is not supported by the Graphics Capture API on this platform."
+)
 
 
 @pytest.fixture
@@ -52,16 +56,19 @@ def install_fake_windows_capture(monkeypatch, start_errors):
     return instances
 
 
-def test_start_falls_back_to_default_border_and_cursor(monkeypatch, valid_window):
-    """Win10 不支持显式关闭边框/光标时，逐项降级为 None 后重试。"""
-    instances = install_fake_windows_capture(monkeypatch, [BORDER_UNSUPPORTED, CURSOR_UNSUPPORTED])
+def test_start_falls_back_to_default_capture_settings(monkeypatch, valid_window):
+    """Win10 不支持显式边框/光标/出帧间隔设置时，逐项降级为 None 后重试。"""
+    instances = install_fake_windows_capture(
+        monkeypatch,
+        [BORDER_UNSUPPORTED, CURSOR_UNSUPPORTED, MIN_INTERVAL_UNSUPPORTED],
+    )
 
     cap = WgcCapture(123, min_interval_ms=200)
     cap.start()
 
-    assert [item.kwargs["draw_border"] for item in instances] == [False, None, None]
-    assert [item.kwargs["cursor_capture"] for item in instances] == [False, False, None]
-    assert all(item.kwargs["minimum_update_interval"] == 200 for item in instances)
+    assert [item.kwargs["draw_border"] for item in instances] == [False, None, None, None]
+    assert [item.kwargs["cursor_capture"] for item in instances] == [False, False, None, None]
+    assert [item.kwargs["minimum_update_interval"] for item in instances] == [200, 200, 200, None]
     assert all(item.kwargs["window_hwnd"] == 123 for item in instances)
     assert cap.frame_count() == 1
 

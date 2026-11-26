@@ -13,8 +13,9 @@
 英雄/场景/原子任务配置），未打包任务与真实玩家变体不进包。
 
 版本溯源：组装/单任务更新时把 pyproject.toml version、git commit/branch/dirty
-和构建时间写入包根目录 build_info.json，并在 exe/dist/ 生成带版本号的 7z
-高压缩产物与 SHA256SUMS.txt；二进制产物不进 Git，正式发布用 git tag + GitHub Release 管理。
+和构建时间写入包根目录 build_info.json；同时从 CHANGELOG.md 提取当前版本小节
+生成简洁的“版本更新说明.txt”，并在 exe/dist/ 生成带版本号的 7z 高压缩产物与
+SHA256SUMS.txt；二进制产物不进 Git，正式发布用 git tag + GitHub Release 管理。
 
 用法（单步构建，自动分两步调用对应环境）：
 
@@ -269,11 +270,12 @@ PACKAGE_NAME = "九兵2脚本集合"
 # 随包分发的说明文档（源文件在 exe/ 下，组装时复制到包根目录；
 # a 前缀让必看文档在目录排序中排在最前面）
 PACKAGE_DOCS = ["README.md", "a使用前必看.docx"]
+PACKAGE_RELEASE_NOTES = "版本更新说明.txt"
 
 
 def _generated_entries(project_root: Path) -> set:
     """组装产物在包根目录下的条目名集合（清理时只删这些，其余用户文件原样保留）。"""
-    names = {"_internal", "dm", "dm_bridge", "resources", "build_info.json", *PACKAGE_DOCS}
+    names = {"_internal", "dm", "dm_bridge", "resources", "build_info.json", PACKAGE_RELEASE_NOTES, *PACKAGE_DOCS}
     for task in TASKS:
         names.add(f"{task['name']}.exe")
         if not task.get("config_src"):
@@ -341,6 +343,45 @@ def _write_build_info(project_root: Path, pkg_dir: Path) -> dict:
         f"(version={info['version']}, commit={info['git_commit'][:7]}, dirty={info['git_dirty']})"
     )
     return info
+
+
+def _extract_version_notes(changelog_text: str, version: str) -> str:
+    """从 CHANGELOG.md 提取指定版本小节的正文（不含其他版本）。"""
+    lines = changelog_text.splitlines()
+    capture = False
+    notes = []
+    for line in lines:
+        if line.startswith("## "):
+            if capture:
+                break
+            capture = line.startswith(f"## v{version}") or line.startswith(f"## {version}")
+            continue
+        if capture:
+            notes.append(line)
+    while notes and not notes[0].strip():
+        notes.pop(0)
+    while notes and not notes[-1].strip():
+        notes.pop()
+    return "\n".join(notes).strip()
+
+
+def _write_release_notes(project_root: Path, pkg_dir: Path, info: dict):
+    """生成面向用户的简洁版本更新说明（只含当前版本小节）。
+
+    CHANGELOG.md 是维护者维护的完整记录；发布包里的 txt 只提取当前版本，
+    避免把冗长历史/技术细节分发给用户。缺少当前版本小节时直接失败，
+    防止发布无说明的版本。
+    """
+    version = str(info.get("version") or "")
+    changelog_path = project_root / "CHANGELOG.md"
+    if not changelog_path.exists():
+        raise FileNotFoundError("缺少 CHANGELOG.md，无法生成版本更新说明")
+    notes = _extract_version_notes(changelog_path.read_text(encoding="utf-8"), version)
+    if not notes:
+        raise ValueError(f"CHANGELOG.md 缺少 v{version} 版本小节，无法生成版本更新说明")
+    text = f"版本更新说明\n\n当前版本：v{version}\n\n{notes}\n"
+    (pkg_dir / PACKAGE_RELEASE_NOTES).write_text(text, encoding="utf-8")
+    print(f"  写入: {PACKAGE_RELEASE_NOTES} (v{version})")
 
 
 def _artifact_stem(info: dict) -> str:
@@ -657,8 +698,9 @@ def assemble(project_root: Path, exe_dir: Path):
         else:
             print(f"  警告: 说明文档不存在 {doc_src}")
 
-    # 3.7 写入版本溯源信息并生成带版本号的 7z 产物 + SHA256 校验
+    # 3.7 写入版本溯源/更新说明并生成带版本号的 7z 产物 + SHA256 校验
     info = _write_build_info(project_root, pkg_dir)
+    _write_release_notes(project_root, pkg_dir, info)
     _create_release_archive(project_root, exe_dir, pkg_dir, info)
 
     # 3.8 输出目录结构
@@ -850,8 +892,9 @@ def update_task(project_root: Path, exe_dir: Path, task_name: str):
                 shutil.copy2(src, models_dst / model_file)
                 print(f"  更新: resources/models/{model_file}")
 
-    # 6. 更新版本溯源信息并重新生成带版本号的 7z 产物 + SHA256 校验
+    # 6. 更新版本溯源/更新说明并重新生成带版本号的 7z 产物 + SHA256 校验
     info = _write_build_info(project_root, pkg_dir)
+    _write_release_notes(project_root, pkg_dir, info)
     _create_release_archive(project_root, exe_dir, pkg_dir, info)
 
     print()

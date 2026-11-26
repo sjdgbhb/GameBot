@@ -61,12 +61,14 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   大漠仅剩输入注入；
 - 找图找色 `visual.py`（WGC 帧 numpy 模板匹配，颜色串按大漠 RRGGBB 解析）；
   OCR RapidOCR 吃 WGC 帧 ndarray；AI 推理 ONNXRuntime
-- 会话：`acquire()/release()` 引用计数（监测线程）、`for_hwnd(hwnd)` 常驻（一次性调用）；
+- 会话：`acquire()/release()` 引用计数（监测线程）、`for_hwnd(hwnd)` 常驻（war3/高频一次性调用）；
+  KK 一次性 OCR 必须 `acquire()/release()` 临时串行会话，候选扫描不得积累多个并发 WGC 会话；
+  KK 候选须做稳定性/真实 Win32 状态过滤，禁止对瞬态、半销毁、最小化窗口启动 WGC；
   监测线程出错记 monitor.error/event.error，watch/wait_for/stop 时抛出
 - 帧停滞分两级：窗口销毁/最小化/锁屏（OpenInputDesktop 不可达）抛 CaptureError；
   窗口健康但应用忙（war3 加载地图单线程不产帧）沿用最后一帧继续轮询，不误杀任务
-- Windows 10 旧版本可能不支持显式关闭捕获边框/光标；启动时仅对这类明确的
-  unsupported 错误逐项降级为系统默认行为，其他 WGC 启动失败仍直接终止任务
+- Windows 10 旧版本可能不支持显式关闭捕获边框/光标或设置最小出帧间隔；
+  启动时仅对这类明确的 unsupported 错误逐项降级为系统默认行为，其他 WGC 启动失败仍直接终止任务
 
 ## KK 平台窗口（Layered 刷新）
 
@@ -156,6 +158,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - **坑（2026-09-22）**：PyInstaller 从 Python 安装目录打包 VC 运行库，版本过旧
   （14.28）会让 onnxruntime_pybind11_state 初始化失败（"DLL 初始化例程失败"）；
   `build_all.py` 的 `_fix_vc_runtime` 在组装/更新时用 System32 较新版覆盖 `_internal/`
+- 版本与更新说明：用户可见变更须在 `CHANGELOG.md` 为当前 `pyproject.toml` version 写简洁重点小节；
+  打包只提取当前版本生成包根 `版本更新说明.txt`，缺少对应小节会让构建失败；版本号变更后同步 `uv lock`
 - `windows_capture`（WGC）是惰性导入的 Rust pyd，spec 里须 `collect_all` 收集
 - exe 入口无旧全局配置：用户覆盖与 exe 路径补丁写进任务闭包 + 常用自加载闭包缓存
   （base/kk/war3.jiubing2）；多开用用户配置 `[tasks.<组>.<任务>] target_player = "玩家名"`，
