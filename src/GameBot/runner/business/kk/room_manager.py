@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 from GameBot.config import resolve_bind_cfg
 from GameBot.runner.business.claim import self_kk_pid
 from GameBot.utils import StopTaskError, logger
+from GameBot.utils.debug_trace import trace
 
 
 class RoomManagerMixin:
@@ -148,11 +149,10 @@ class RoomManagerMixin:
             return []
 
         window_title = self.kk_cfg.get("window_title", "")
-        return [
-            w["hwnd"]
-            for w in dm.find_windows(window_class, window_title, owner_pid)
-            if self._check_room_window(dm, w["hwnd"])
-        ]
+        candidates = dm.find_windows(window_class, window_title, owner_pid)
+        summary = "; ".join(f"hwnd={w['hwnd']} rect={w.get('rect')}" for w in candidates)
+        trace(f"kk.room.candidates owner_pid={owner_pid} count={len(candidates)} {summary}")
+        return [w["hwnd"] for w in candidates if self._check_room_window(dm, w["hwnd"])]
 
     def _check_room_window(self, dm: DmClient, hwnd: int) -> bool:
         """OCR 候选窗口左上角"房间号：xxx"区域判断是否为房间窗口。
@@ -186,13 +186,19 @@ class RoomManagerMixin:
                 round(id_area[2] * scale_x),
                 round(id_area[3] * scale_y),
             ]
+            trace(
+                f"kk.room.check.before_ocr hwnd={hwnd} client=({width},{height}) "
+                f"rect=({x1},{y1},{x2},{y2}) area={scaled_area}"
+            )
             lines = self.ocr_kk_lines(hwnd, {"area_coords": scaled_area})
             text = " ".join(line.get("text", "") for line in lines)
+            trace(f"kk.room.check.after_ocr hwnd={hwnd} lines={len(lines)} text={text[:80]!r}")
             verdicts[hwnd] = id_keyword in text
             if verdicts[hwnd]:
                 logger.debug(f"识别到 KK 房间窗口: hwnd={hwnd}, size=({width}x{height})")
             return verdicts[hwnd]
         except Exception as e:
+            trace(f"kk.room.check.exception hwnd={hwnd} error={e}")
             logger.debug(f"识别 KK 房间候选窗口 {hwnd} 失败: {e}")
             return False
 

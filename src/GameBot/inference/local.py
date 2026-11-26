@@ -15,6 +15,7 @@ from PIL import Image
 
 from GameBot.config import config
 from GameBot.utils import logger
+from GameBot.utils.debug_trace import trace
 
 from . import model_loader
 
@@ -111,9 +112,14 @@ class LocalInferenceClient:
         if self._ocr is None:
             self._ocr = self._build_ocr()
         arr = np.asarray(img)
+        trace(f"infer.ocr.before_convert shape={arr.shape} dtype={arr.dtype} strides={arr.strides}")
         if arr.ndim == 3 and arr.shape[2] == 4:
             arr = np.ascontiguousarray(arr[:, :, [2, 1, 0]])  # BGRA → RGB
-        return self._ocr(arr)
+            trace(f"infer.ocr.after_convert shape={arr.shape} dtype={arr.dtype} strides={arr.strides}")
+        trace(f"infer.ocr.before_engine shape={arr.shape}")
+        result = self._ocr(arr)
+        trace(f"infer.ocr.after_engine shape={arr.shape}")
+        return result
 
     def ocr_from_array(self, img) -> str:
         """对内存图像（WGC 帧裁剪区域）OCR，返回识别文字。"""

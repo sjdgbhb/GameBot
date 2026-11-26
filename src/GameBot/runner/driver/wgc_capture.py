@@ -30,6 +30,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
+from GameBot.utils.debug_trace import trace
 from GameBot.utils.exception_handler import CaptureError
 from GameBot.utils.logger import logger
 
@@ -193,6 +194,7 @@ class WgcCapture:
         if not hwnd or not _user32.IsWindow(hwnd):
             raise CaptureError(f"无效窗口句柄: {hwnd}")
         self._hwnd = int(hwnd)
+        trace(f"wgc.init hwnd={self._hwnd} min_interval_ms={min_interval_ms}")
         self._min_interval_ms = min_interval_ms
         interval_s = (min_interval_ms or 0) / 1000.0
         self._stale_timeout = stale_timeout if stale_timeout is not None else max(2 * interval_s, 2.0)
@@ -235,10 +237,16 @@ class WgcCapture:
         )
         while True:
             try:
+                trace(
+                    f"wgc.start.create hwnd={self._hwnd} cursor={capture_kwargs['cursor_capture']} "
+                    f"border={capture_kwargs['draw_border']} interval={capture_kwargs['minimum_update_interval']}"
+                )
                 capture = WindowsCapture(**capture_kwargs)
                 capture.frame_handler = self._on_frame_arrived
                 capture.closed_handler = self._on_closed
+                trace(f"wgc.start.before_start_free_threaded hwnd={self._hwnd}")
                 self._control = capture.start_free_threaded()
+                trace(f"wgc.start.after_start_free_threaded hwnd={self._hwnd}")
                 break
             except Exception as e:
                 message = str(e)
@@ -250,6 +258,7 @@ class WgcCapture:
                 raise CaptureError(f"WGC 会话启动失败: hwnd={self._hwnd}, {e}") from e
         self._capture = capture
         self._started = True
+        trace(f"wgc.start.wait_first_frame hwnd={self._hwnd}")
         if not self._first_frame.wait(self.FIRST_FRAME_TIMEOUT):
             self.close()
             raise CaptureError(
@@ -261,6 +270,7 @@ class WgcCapture:
             raise CaptureError(f"WGC 首帧处理异常: {self._callback_error}") from self._callback_error
         interval = capture_kwargs["minimum_update_interval"]
         interval_text = f"{interval}ms" if interval is not None else "系统默认"
+        trace(f"wgc.start.ready hwnd={self._hwnd} interval={interval_text}")
         logger.info(f"WGC 截图会话已启动: hwnd={self._hwnd}, interval={interval_text}")
 
     def close(self):
@@ -268,6 +278,7 @@ class WgcCapture:
         if self._closed:
             return
         self._closed = True
+        trace(f"wgc.close.begin hwnd={self._hwnd}")
         control = self._control
         self._control = None
         if control is None:
@@ -285,16 +296,26 @@ class WgcCapture:
 
         threading.Thread(target=_stop, daemon=True, name="WgcCaptureStop").start()
         if not done.wait(self.CLOSE_TIMEOUT):
+            trace(f"wgc.close.timeout hwnd={self._hwnd}")
             logger.error(f"WGC 会话停止超时 {self.CLOSE_TIMEOUT}s: hwnd={self._hwnd}")
         else:
+            trace(f"wgc.close.done hwnd={self._hwnd}")
             logger.info(f"WGC 截图会话已关闭: hwnd={self._hwnd}")
 
     # ── 回调（windows-capture 线程） ─────────────────────
 
     def _on_frame_arrived(self, frame, capture_control):
+        frame_index = self._frame_count
         try:
+            if frame_index == 0:
+                trace(f"wgc.frame.before_copy hwnd={self._hwnd}")
             # frame_buffer 是原生映射内存的零拷贝视图，回调返回后失效，必须拷贝
             data = np.array(frame.frame_buffer, copy=True)
+            if frame_index == 0 or (frame_index + 1) % 100 == 0:
+                trace(
+                    f"wgc.frame.after_copy hwnd={self._hwnd} index={frame_index + 1} "
+                    f"shape={data.shape} nbytes={data.nbytes}"
+                )
             with self._lock:
                 self._latest = data
                 self._latest_ts = time.monotonic()
@@ -303,14 +324,17 @@ class WgcCapture:
             self._first_frame.set()
         except Exception as e:
             # 回调线程异常带回调用方线程（latest_frame 抛出），并停止收帧
+            trace(f"wgc.frame.copy_exception hwnd={self._hwnd} index={frame_index + 1} error={e}")
             self._callback_error = e
             self._first_frame.set()
             capture_control.stop()
             return
         if self._closed:
+            trace(f"wgc.frame.stop_requested hwnd={self._hwnd} index={frame_index + 1}")
             capture_control.stop()
 
     def _on_closed(self):
+        trace(f"wgc.closed_event hwnd={self._hwnd}")
         logger.warning(f"WGC 目标窗口已关闭: hwnd={self._hwnd}")
         self._closed = True
 
@@ -368,16 +392,26 @@ class WgcCapture:
 
     def grab_client(self, bbox: Tuple[int, int, int, int]) -> np.ndarray:
         """按客户区坐标 bbox=(x1,y1,x2,y2) 裁剪最新帧，返回 BGRA ndarray 副本。"""
+        trace(f"wgc.grab.before_latest hwnd={self._hwnd} bbox={bbox}")
         frame = self.latest_frame()
+        trace(f"wgc.grab.after_latest hwnd={self._hwnd} bbox={bbox} frame_shape={frame.shape}")
         (ox, oy), (cw, ch) = self._client_offset(frame)
         x1, y1, x2, y2 = (int(v) for v in bbox)
         if not (0 <= x1 < x2 <= cw and 0 <= y1 < y2 <= ch):
             raise CaptureError(f"bbox 超出客户区: bbox={bbox}, client={cw}x{ch}, hwnd={self._hwnd}")
-        return frame[oy + y1 : oy + y2, ox + x1 : ox + x2].copy()
+        trace(
+            f"wgc.grab.before_crop hwnd={self._hwnd} bbox={bbox} offset=({ox},{oy}) "
+            f"client=({cw},{ch}) frame_shape={frame.shape}"
+        )
+        img = frame[oy + y1 : oy + y2, ox + x1 : ox + x2].copy()
+        trace(f"wgc.grab.after_crop hwnd={self._hwnd} bbox={bbox} img_shape={img.shape}")
+        return img
 
     def grab_client_rgb(self, bbox: Tuple[int, int, int, int]) -> np.ndarray:
         """同 grab_client，返回 RGB 三通道 ndarray（供找图/找色/推理用）。"""
-        return self.grab_client(bbox)[:, :, [2, 1, 0]]
+        img = self.grab_client(bbox)[:, :, [2, 1, 0]]
+        trace(f"wgc.grab.after_rgb hwnd={self._hwnd} bbox={bbox} img_shape={img.shape}")
+        return img
 
     def client_size(self) -> Tuple[int, int]:
         """当前帧客户区尺寸 (w, h)。"""

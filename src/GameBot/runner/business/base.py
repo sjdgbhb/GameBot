@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from GameBot.inference import get_inference_client
 from GameBot.runner.driver.wgc_capture import WgcCapture
+from GameBot.utils.debug_trace import trace
 
 if TYPE_CHECKING:
     from GameBot.runner.driver.base import DmClientBase as DmClient
@@ -31,16 +32,24 @@ class Base(ABC):
         :param merge_lines: False 时保持每个 OCR 框独立（网格布局）
         """
         x1, y1, x2, y2 = ocr_cfg["area_coords"]
+        trace(f"biz.ocr_lines.before_capture hwnd={hwnd} area={(x1, y1, x2, y2)}")
         img = WgcCapture.for_hwnd(hwnd).grab_client_rgb((x1, y1, x2, y2))
-        return get_inference_client(load_chest=False, load_combat=False).ocr_lines_from_array(
+        trace(f"biz.ocr_lines.before_infer hwnd={hwnd} img_shape={img.shape}")
+        lines = get_inference_client(load_chest=False, load_combat=False).ocr_lines_from_array(
             img, merge_lines=merge_lines
         )
+        trace(f"biz.ocr_lines.after_infer hwnd={hwnd} lines={len(lines)}")
+        return lines
 
     def ocr_text(self, hwnd: int, ocr_cfg: dict) -> str:
         """WGC 截图 → OCR 识别，返回文本。"""
         x1, y1, x2, y2 = ocr_cfg["area_coords"]
+        trace(f"biz.ocr_text.before_capture hwnd={hwnd} area={(x1, y1, x2, y2)}")
         img = WgcCapture.for_hwnd(hwnd).grab_client_rgb((x1, y1, x2, y2))
-        return get_inference_client(load_chest=False, load_combat=False).ocr_from_array(img)
+        trace(f"biz.ocr_text.before_infer hwnd={hwnd} img_shape={img.shape}")
+        text = get_inference_client(load_chest=False, load_combat=False).ocr_from_array(img)
+        trace(f"biz.ocr_text.after_infer hwnd={hwnd} text_len={len(text)}")
+        return text
 
 
 class BasePlatform(Base):
