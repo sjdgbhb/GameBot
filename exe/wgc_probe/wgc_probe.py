@@ -290,6 +290,46 @@ def command_same(args, log: ProbeLog) -> int:
     return 0
 
 
+def resolve_multi_hwnds(args, log: ProbeLog) -> list[int]:
+    if args.hwnds:
+        hwnds = [parse_hwnd(text) for text in args.hwnds]
+        log.log(f"使用手动指定窗口: hwnds={hwnds}")
+        return hwnds
+    windows = [w for w in list_windows() if w["title"] == "KK官方对战平台"]
+    hwnds = [w["hwnd"] for w in windows]
+    log.log(f"自动识别 KK 窗口: hwnds={hwnds}")
+    if len(hwnds) < 3:
+        raise RuntimeError("可见 KK 窗口不足 3 个；请从生产 trace 的 kk.room.candidates 行手动传入 3/4 个 hwnd")
+    return hwnds
+
+
+def command_multi(args, log: ProbeLog) -> int:
+    hwnds = resolve_multi_hwnds(args, log)
+    log.log(f"=== multi 模式：同进程并发启动 {len(hwnds)} 个 WGC 会话 hwnds={hwnds} ===")
+    sessions = []
+    for index, hwnd in enumerate(hwnds, 1):
+        log.log(f"准备启动第 {index}/{len(hwnds)} 个会话: hwnd={hwnd}, 当前已活跃={len(sessions)}")
+        session = CaptureSession(hwnd, f"multi-{index}", log)
+        session.start()
+        sessions.append(session)
+        log.log(f"第 {index}/{len(hwnds)} 个会话已启动: hwnd={hwnd}, 当前活跃={len(sessions)}")
+    log.log(f"全部 {len(sessions)} 个会话均已启动（关键阶段）")
+    deadline = time.time() + args.seconds
+    next_report = time.time() + 2
+    while time.time() < deadline:
+        time.sleep(0.1)
+        if time.time() >= next_report:
+            frames = [session.frames for session in sessions]
+            log.log(f"multi 运行中 frames={frames}")
+            next_report += 2
+    for index, session in enumerate(sessions, 1):
+        log.log(f"准备关闭第 {index}/{len(sessions)} 个会话")
+        session.stop()
+    stats = [session.stats() for session in sessions]
+    log.log(f"RESULT_OK multi count={len(sessions)} stats={json.dumps(stats, ensure_ascii=False)}")
+    return 0
+
+
 def command_serial(args, log: ProbeLog) -> int:
     hwnd1, hwnd2 = resolve_hwnds(args, log)
     log.log(f"=== serial 模式：同进程串行捕获 hwnd={hwnd1}, hwnd={hwnd2} ===")
@@ -513,10 +553,14 @@ def build_parser() -> argparse.ArgumentParser:
         ("serial", "同进程串行捕获并关闭两个窗口"),
         ("ocr", "同进程双捕获并并发执行 RapidOCR 推理"),
         ("gil", "同进程双捕获并并发执行 Python CPU/GIL 压力"),
+        ("multi", "同进程并发捕获任意数量窗口"),
     ):
         p = sub.add_parser(name, help=help_text)
-        p.add_argument("hwnd1", nargs="?", help="第一个窗口 hwnd（十进制或 0x 十六进制）")
-        p.add_argument("hwnd2", nargs="?", help="第二个窗口 hwnd（十进制或 0x 十六进制）")
+        if name == "multi":
+            p.add_argument("hwnds", nargs="*", help="窗口 hwnd 列表（十进制或 0x 十六进制）")
+        else:
+            p.add_argument("hwnd1", nargs="?", help="第一个窗口 hwnd（十进制或 0x 十六进制）")
+            p.add_argument("hwnd2", nargs="?", help="第二个窗口 hwnd（十进制或 0x 十六进制）")
         p.add_argument("--seconds", type=float, default=8.0, help="捕获时长（秒）")
         if name == "serial":
             p.add_argument("--rounds", type=int, default=2, help="串行重复轮数")
@@ -556,6 +600,8 @@ def main() -> int:
             return command_ocr(args, log)
         if args.command == "gil":
             return command_gil(args, log)
+        if args.command == "multi":
+            return command_multi(args, log)
         raise RuntimeError(f"未知命令: {args.command}")
     except Exception:
         log.log("PROBE_EXCEPTION\n" + traceback.format_exc())
