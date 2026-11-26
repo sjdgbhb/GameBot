@@ -102,6 +102,9 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   `target_player`，并用 `[war3]`/`[kk]` 段写 `bind_mode="background"` 覆盖命名空间默认
   （多开必须后台绑定；任务 `[this]` 不支持 bind_mode）；可加 `[base.float_window] y`
   错开浮窗、`[hero.xxx]` 覆盖账号差异配置（hero 浅合并，子键整表覆盖须写全字段）
+- 英雄差异不得与玩家差异混写：需要切换英雄技能池时，先建 `<任务>_<英雄>.toml`
+  英雄适配配置（继承基任务与英雄池并集中写英雄差异），玩家变体命名
+  `<任务>_<英雄>_<玩家名>.toml` 且只 extends 该英雄适配配置
 - 启动：`uv run python -m GameBot.runner.tasks.war3.jiubing2.<组>.<任务> <任务>_<玩家名>`
   （如 `...endless.endless endless_玩家名`）
 - 隔离机制（注册表 + PPID 模型，`runner/driver/claim_registry.py` +
