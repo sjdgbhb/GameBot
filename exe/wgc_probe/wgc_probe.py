@@ -41,10 +41,22 @@ _user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 _user32.GetWindowTextW.restype = ctypes.c_int
 _user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
 _user32.GetWindowTextLengthW.restype = ctypes.c_int
+_user32.IsWindow.argtypes = [wintypes.HWND]
+_user32.IsWindow.restype = wintypes.BOOL
 _user32.IsWindowVisible.argtypes = [wintypes.HWND]
 _user32.IsWindowVisible.restype = wintypes.BOOL
 _user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 _user32.GetWindowRect.restype = wintypes.BOOL
+_user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+_user32.GetClientRect.restype = wintypes.BOOL
+_user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+_user32.GetClassNameW.restype = ctypes.c_int
+_user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+_user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+_user32.IsIconic.argtypes = [wintypes.HWND]
+_user32.IsIconic.restype = wintypes.BOOL
+_user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+_user32.GetWindowLongPtrW.restype = ctypes.c_longlong
 
 
 class ProbeLog:
@@ -109,6 +121,78 @@ def list_windows() -> list[dict]:
 
     _user32.EnumWindows(_enum, 0)
     return result
+
+
+def inspect_window(hwnd: int) -> dict:
+    """用原始 Win32 API 读取单个窗口状态，不做可见性/尺寸过滤。"""
+    info = {"hwnd": hwnd, "exists": bool(_user32.IsWindow(hwnd))}
+    if not info["exists"]:
+        return info
+
+    length = _user32.GetWindowTextLengthW(hwnd)
+    text_buf = ctypes.create_unicode_buffer(length + 1)
+    _user32.GetWindowTextW(hwnd, text_buf, length + 1)
+    class_buf = ctypes.create_unicode_buffer(256)
+    _user32.GetClassNameW(hwnd, class_buf, 256)
+    pid = wintypes.DWORD(0)
+    _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+
+    win_rect = wintypes.RECT()
+    has_win_rect = bool(_user32.GetWindowRect(hwnd, ctypes.byref(win_rect)))
+    client_rect = wintypes.RECT()
+    has_client_rect = bool(_user32.GetClientRect(hwnd, ctypes.byref(client_rect)))
+
+    info.update(
+        {
+            "title": text_buf.value,
+            "class": class_buf.value,
+            "pid": int(pid.value),
+            "visible": bool(_user32.IsWindowVisible(hwnd)),
+            "iconic": bool(_user32.IsIconic(hwnd)),
+            "win_rect": (win_rect.left, win_rect.top, win_rect.right, win_rect.bottom) if has_win_rect else None,
+            "client_size": (client_rect.right, client_rect.bottom) if has_client_rect else None,
+            "style": int(_user32.GetWindowLongPtrW(hwnd, -16)),
+            "exstyle": int(_user32.GetWindowLongPtrW(hwnd, -20)),
+        }
+    )
+    return info
+
+
+def command_inspectkk(args, log: ProbeLog) -> int:
+    """列出所有 KK 同源顶层窗口，包括不可见/零尺寸窗口。"""
+    target_title = "KK官方对战平台"
+    target_class = "Qt5152QWindowIcon"
+    if args.hwnds:
+        infos = [inspect_window(parse_hwnd(text)) for text in args.hwnds]
+        log.log(f"检查手动指定 hwnd: {[item['hwnd'] for item in infos]}")
+    else:
+        infos = []
+
+        @_EnumWindowsProc
+        def _enum(hwnd, lparam):
+            item = inspect_window(hwnd)
+            if item.get("title") == target_title or item.get("class") == target_class:
+                infos.append(item)
+            return True
+
+        _user32.EnumWindows(_enum, 0)
+
+    for item in infos:
+        if not item["exists"]:
+            log.log(f"hwnd={item['hwnd']} 不存在或已销毁")
+            continue
+        win_rect = item["win_rect"]
+        if win_rect:
+            win_size = f"{win_rect[2] - win_rect[0]}x{win_rect[3] - win_rect[1]}"
+        else:
+            win_size = "unknown"
+        log.log(
+            f"hwnd={item['hwnd']} pid={item['pid']} visible={item['visible']} iconic={item['iconic']} "
+            f"win={win_rect} {win_size} client={item['client_size']} class={item['class']!r} "
+            f"title={item['title']!r} style=0x{item['style']:X} exstyle=0x{item['exstyle']:X}"
+        )
+    log.log(f"RESULT_OK inspectkk count={len(infos)}")
+    return 0
 
 
 def select_two_windows(log: ProbeLog) -> tuple[int, int]:
@@ -546,6 +630,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="列出可作为捕获目标的可见窗口")
+    inspect = sub.add_parser("inspectkk", help="列出全部 KK 同源窗口（含不可见窗口）")
+    inspect.add_argument("hwnds", nargs="*", help="可选：只检查指定 hwnd 列表")
 
     for name, help_text in (
         ("same", "同进程同时捕获两个窗口"),
@@ -590,6 +676,8 @@ def main() -> int:
                 )
             log.log(f"RESULT_OK list count={len(windows)}")
             return 0
+        if args.command == "inspectkk":
+            return command_inspectkk(args, log)
         if args.command == "same":
             return command_same(args, log)
         if args.command == "separate":
