@@ -29,8 +29,12 @@ class KKBusiness(BasePlatform, RoomManagerMixin, HallManagerMixin, MultiInstance
         self.task_name = ""
 
     def ocr_kk_lines(self, hwnd: int, ocr_cfg: dict, merge_lines: bool = True) -> list:
-        """OCR KK 窗口区域，返回逐行结果（WGC 截图，无需绑定）。"""
-        return self.ocr_lines(hwnd, ocr_cfg, merge_lines=merge_lines)
+        """OCR KK 窗口区域，返回逐行结果（WGC 截图，无需绑定）。
+
+        KK OCR 多为一次性扫描/低频操作；使用临时 WGC 会话，避免枚举多个候选时
+        积累并发常驻会话（Win10 20H2 上 windows_capture 对并发/瞬态窗口敏感）。
+        """
+        return self.ocr_lines(hwnd, ocr_cfg, merge_lines=merge_lines, persistent=False)
 
 
 __all__ = ["KKBusiness"]

@@ -24,6 +24,7 @@ from GameBot.runner.business.claim import (
     player_matches,
     self_kk_pid,
 )
+from GameBot.runner.business.kk.room_manager import stable_window_candidates
 from GameBot.runner.driver.claim_registry import window_pid
 from GameBot.utils import StopTaskError, logger
 
@@ -82,7 +83,8 @@ class MultiInstanceMixin:
 
         def _candidates() -> list:
             wins = []
-            for w in dm.find_windows(window_class, window_title):
+            candidates = dm.find_windows(window_class, window_title)
+            for w in stable_window_candidates(self.kk_cfg, dm, candidates, 0):
                 hwnd = w["hwnd"]
                 # 枚举到认领存在间隙，房间窗口可能已关闭——此时跳过该窗口
                 if not dm.get_window_state(hwnd, 0):

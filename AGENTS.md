@@ -61,7 +61,9 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
   大漠仅剩输入注入；
 - 找图找色 `visual.py`（WGC 帧 numpy 模板匹配，颜色串按大漠 RRGGBB 解析）；
   OCR RapidOCR 吃 WGC 帧 ndarray；AI 推理 ONNXRuntime
-- 会话：`acquire()/release()` 引用计数（监测线程）、`for_hwnd(hwnd)` 常驻（一次性调用）；
+- 会话：`acquire()/release()` 引用计数（监测线程）、`for_hwnd(hwnd)` 常驻（war3/高频一次性调用）；
+  KK 一次性 OCR 必须 `acquire()/release()` 临时串行会话，候选扫描不得积累多个并发 WGC 会话；
+  KK 候选须做稳定性/真实 Win32 状态过滤，禁止对瞬态、半销毁、最小化窗口启动 WGC；
   监测线程出错记 monitor.error/event.error，watch/wait_for/stop 时抛出
 - 帧停滞分两级：窗口销毁/最小化/锁屏（OpenInputDesktop 不可达）抛 CaptureError；
   窗口健康但应用忙（war3 加载地图单线程不产帧）沿用最后一帧继续轮询，不误杀任务
