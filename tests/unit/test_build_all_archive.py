@@ -40,9 +40,9 @@ def test_release_archive_uses_7z_and_filters_non_release_files(tmp_path):
         {"version": "0.1.1", "git_commit": "abcdef123456", "git_dirty": False},
     )
 
-    archive_path = exe_dir / "dist" / f"{build_all.PACKAGE_NAME}-v0.1.1-abcdef1.7z"
+    archive_path = exe_dir / "dist" / "GameBot-v0.1.1-dev-abcdef1-windows-x64.7z"
     assert archive_path.exists()
-    assert not (exe_dir / "dist" / f"{build_all.PACKAGE_NAME}-v0.1.1-abcdef1.zip").exists()
+    assert not (exe_dir / "dist" / "GameBot-v0.1.1-dev-abcdef1-windows-x64.zip").exists()
 
     with py7zr.SevenZipFile(archive_path, "r") as archive:
         names = set(archive.getnames())
@@ -58,6 +58,23 @@ def test_release_archive_uses_7z_and_filters_non_release_files(tmp_path):
     digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
     checksums = (exe_dir / "dist" / "SHA256SUMS.txt").read_text(encoding="utf-8")
     assert f"{digest}  {archive_path.name}" in checksums
+
+
+def test_artifact_stem_uses_clean_name_only_for_exact_version_tag():
+    build_all = _load_build_all()
+    base = {"version": "0.1.2", "git_commit": "37b3acc531d", "git_dirty": False}
+
+    release = {**base, "git_tag": "v0.1.2"}
+    assert build_all._artifact_stem(release) == "GameBot-v0.1.2-windows-x64"
+
+    untagged = {**base, "git_tag": ""}
+    assert build_all._artifact_stem(untagged) == "GameBot-v0.1.2-dev-37b3acc-windows-x64"
+
+    mismatched_tag = {**base, "git_tag": "v0.1.1"}
+    assert build_all._artifact_stem(mismatched_tag) == "GameBot-v0.1.2-dev-37b3acc-windows-x64"
+
+    dirty_tagged = {**base, "git_tag": "v0.1.2", "git_dirty": True}
+    assert build_all._artifact_stem(dirty_tagged) == "GameBot-v0.1.2-dev-37b3acc-dirty-windows-x64"
 
 
 def test_extract_version_notes_only_current_version():

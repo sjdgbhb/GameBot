@@ -60,11 +60,11 @@ git push -u origin feat/new-hero
 
 # 4. PR 通过 CI 检查后合并到 dev
 
-# 5. 准备发版时，dev 合并到 main 并打 tag
-git checkout main
-git merge dev
+# 5. 准备发版时，创建 dev → main PR；合并后同步 main 并打 tag
+git switch main
+git pull --ff-only origin main
 git tag -a v0.2.0 -m "新增钓鱼任务、巡逻拾取任务"
-git push origin main --tags
+git push origin v0.2.0
 ```
 
 ### 流程图
@@ -121,7 +121,22 @@ git tag -l
 git show v0.2.0
 ```
 
-GitHub 的 tag 会自动生成 Release 页面，方便下载对应版本的打包文件。
+### 版本号、tag 与发布资产命名
+
+- 项目版本号写在 `pyproject.toml`，格式不带 `v`，例如 `0.2.0`
+- Git tag / GitHub Release tag 带 `v`，例如 `v0.2.0`
+- 精确版本 tag 上的干净构建产物命名为 `GameBot-v<version>-windows-x64.7z`，例如
+  `GameBot-v0.2.0-windows-x64.7z`
+- 非 tag、 dirty 或开发诊断构建保留 commit/dirty 后缀，避免不同开发产物混淆
+- GitHub Release 资产统一使用 ASCII 文件名；GitHub 会剥离资产文件名里的中文字符
+
+正式发布顺序：
+
+1. 确认 `pyproject.toml` 版本号、`uv.lock`、`CHANGELOG.md` 当前版本小节已更新
+2. 创建并合并 `dev` → `main` 的 PR
+3. 在 `main` 合并 commit 上创建并推送版本 tag
+4. 在该 tag 对应 commit 上运行 `uv run python exe/build_all.py`
+5. 创建 GitHub Release，上传 `GameBot-v<version>-windows-x64.7z` 与 `SHA256SUMS.txt`
 
 ## Pull Request 流程
 
