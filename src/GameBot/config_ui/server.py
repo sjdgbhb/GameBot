@@ -1,0 +1,277 @@
+"""配置器原型服务 — 方案管理 + 合并配置树 + 补丁编辑 API。
+
+启动：uv run python -m GameBot.config_ui.server（默认 127.0.0.1:18099）
+
+原型边界：
+- 单文件前端（static/index.html，vanilla JS），验证交互概念后迁移 Vue3；
+- schema 自动生成（注释/约束提取）不在原型范围，类型从合并值推断；
+- 不做任务启动集成，纯配置浏览/编辑演示。
+"""
+
+import sqlite3
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from GameBot.config.profiles import load_task_with_profile, task_key_of
+from GameBot.config.store import (
+    connect,
+    create_account,
+    create_profile,
+    copy_profile,
+    delete_account,
+    delete_override,
+    delete_override_by_id,
+    delete_profile,
+    list_accounts,
+    list_orphaned_overrides,
+    list_overrides_for,
+    list_profiles,
+    update_profile_hero,
+    upsert_override,
+)
+from GameBot.config.store.repo import get_profile
+from GameBot.config.system.core import config as cfg_singleton
+
+TASKS_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "tasks"
+HEROES_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "heroes"
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+# ------------------------------ 请求模型 ------------------------------
+
+class AccountIn(BaseModel):
+    nickname: str
+    float_y: int = 100
+    note: str = ""
+
+
+class ProfileIn(BaseModel):
+    name: str
+    task: str
+    account: str
+    hero: str = ""
+
+
+class CopyIn(BaseModel):
+    name: str
+
+
+class HeroIn(BaseModel):
+    hero: str = ""
+
+
+class OverrideIn(BaseModel):
+    scope: str
+    path: str
+    value: object
+
+
+class OverrideDel(BaseModel):
+    scope: str
+    path: str
+
+
+# ------------------------------ 辅助 ------------------------------
+
+def scan_tasks() -> list[dict]:
+    """扫描任务 TOML：id 为 组.文件名（如 endless.endless），label 取文件名。"""
+    tasks = []
+    if not TASKS_DIR.exists():
+        return tasks
+    for group in sorted(TASKS_DIR.iterdir()):
+        if not group.is_dir():
+            continue
+        for f in sorted(group.glob("*.toml")):
+            tasks.append({"id": f"{group.name}.{f.stem}", "label": f"{group.name}/{f.stem}"})
+    return tasks
+
+
+def scan_heroes() -> list[str]:
+    if not HEROES_DIR.exists():
+        return []
+    return sorted(f.stem for f in HEROES_DIR.glob("*.toml"))
+
+
+def full_task_name(task_key: str) -> str:
+    """endless.endless → war3.jiubing2.tasks.endless.endless"""
+    return f"war3.jiubing2.tasks.{task_key}"
+
+
+def strip_meta(node):
+    """递归剔除 _ 开头的控制键（_extends 等），供前端展示。"""
+    if isinstance(node, dict):
+        return {k: strip_meta(v) for k, v in node.items() if not k.startswith("_")}
+    if isinstance(node, list):
+        return [strip_meta(v) for v in node]
+    return node
+
+
+# ------------------------------ 应用 ------------------------------
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 启动时建库/迁移；运行期每请求新建连接——FastAPI sync 端点跑在线程池，
+    # sqlite 连接不能跨线程共享，且 connect 开销极小
+    conn = connect()
+    conn.close()
+    yield
+
+
+app = FastAPI(title="GameBot 配置器原型", lifespan=lifespan)
+
+
+def db() -> sqlite3.Connection:
+    """每请求独立连接（线程安全）；调用方负责关闭。"""
+    return connect()
+
+
+# ------------------------------ 任务/英雄 ------------------------------
+
+@app.get("/api/tasks")
+def api_tasks():
+    return {"tasks": scan_tasks()}
+
+
+# ------------------------------ 账号 ------------------------------
+
+@app.get("/api/accounts")
+def api_list_accounts():
+    return list_accounts(db())
+
+
+@app.post("/api/accounts")
+def api_create_account(body: AccountIn):
+    try:
+        create_account(db(), body.nickname, body.float_y, body.note)
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, f"账号已存在: {body.nickname}")
+    return {"ok": True}
+
+
+@app.delete("/api/accounts/{nickname}")
+def api_delete_account(nickname: str):
+    delete_account(db(), nickname)
+    return {"ok": True}
+
+
+# ------------------------------ 方案 ------------------------------
+
+@app.get("/api/profiles")
+def api_list_profiles(task: str | None = None):
+    return list_profiles(db(), task=task)
+
+
+@app.post("/api/profiles")
+def api_create_profile(body: ProfileIn):
+    return {"id": create_profile(db(), body.name, body.task, body.account, body.hero)}
+
+
+@app.post("/api/profiles/{profile_id}/copy")
+def api_copy_profile(profile_id: int, body: CopyIn):
+    try:
+        return {"id": copy_profile(db(), profile_id, body.name)}
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.put("/api/profiles/{profile_id}")
+def api_update_profile(profile_id: int, body: HeroIn):
+    update_profile_hero(db(), profile_id, body.hero)
+    return {"ok": True}
+
+
+@app.delete("/api/profiles/{profile_id}")
+def api_delete_profile(profile_id: int):
+    delete_profile(db(), profile_id)
+    return {"ok": True}
+
+
+# ------------------------------ 补丁 ------------------------------
+
+@app.put("/api/override")
+def api_put_override(body: OverrideIn):
+    upsert_override(db(), body.scope, body.path, body.value)
+    return {"ok": True}
+
+
+@app.delete("/api/override")
+def api_delete_override(body: OverrideDel):
+    delete_override(db(), body.scope, body.path)
+    return {"ok": True}
+
+
+@app.delete("/api/override/{override_id}")
+def api_delete_override_by_id(override_id: int):
+    delete_override_by_id(db(), override_id)
+    return {"ok": True}
+
+
+@app.get("/api/overrides/orphans")
+def api_orphans():
+    return list_orphaned_overrides(db())
+
+
+# ------------------------------ 合并配置树 ------------------------------
+
+@app.get("/api/tree")
+def api_tree(task: str, profile_id: int | None = None):
+    task_name = full_task_name(task)
+    profile = None
+    if profile_id is not None:
+        profile = get_profile(db(), profile_id)
+        if profile is None:
+            raise HTTPException(404, f"方案不存在: {profile_id}")
+    try:
+        result, prov = load_task_with_profile(task_name, profile, conn=db(), cfg=cfg_singleton)
+    except Exception as e:
+        raise HTTPException(400, f"加载任务配置失败: {e}")
+
+    account = profile.get("account") if profile else None
+    overrides = list_overrides_for(
+        db(),
+        task=task_key_of(task_name),
+        account=account,
+        profile_id=profile_id,
+    )
+    active = [o for o in overrides if o["status"] == "active"]
+    orphans = [o for o in overrides if o["status"] == "orphaned"]
+    # 全局失效补丁也并入提示（不属本上下文但用户需感知）
+    known_ids = {o["id"] for o in orphans}
+    for o in list_orphaned_overrides(db()):
+        if o["id"] not in known_ids:
+            orphans.append(o)
+
+    return {
+        "task": task,
+        "profile_id": profile_id,
+        "tree": strip_meta(result),
+        "prov": prov,
+        "overrides": active,
+        "orphans": orphans,
+        "heroes": scan_heroes(),
+        "hero_selected": (profile.get("hero") or "") if profile else "",
+    }
+
+
+# ------------------------------ 静态页面 ------------------------------
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+def main():
+    uvicorn.run(app, host="127.0.0.1", port=18099, log_level="info")
+
+
+if __name__ == "__main__":
+    main()

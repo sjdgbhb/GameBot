@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GameBot 配置器</title>
+<style>
+  /* ========== 全局深色主题（参考现代 IDE 配色） ========== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #1e1e1e; color: #d4d4d4;
+    font-family: "Microsoft YaHei", "微软雅黑", Consolas, monospace;
+    font-size: 13px; overflow: hidden;
+  }
+  button {
+    background: #0e639c; color: #fff; border: none; border-radius: 3px;
+    padding: 4px 10px; cursor: pointer; font-size: 12px; font-family: inherit;
+  }
+  button:hover { background: #1177bb; }
+  button:disabled { background: #3a3a3a; color: #888; cursor: not-allowed; }
+  button.ghost { background: #3c3c3c; }
+  button.ghost:hover { background: #4c4c4c; }
+  button.danger { background: #a1260d; }
+  button.danger:hover { background: #c42b1c; }
+  select, input[type=text], input[type=number], textarea {
+    background: #3c3c3c; color: #d4d4d4; border: 1px solid #555;
+    border-radius: 3px; padding: 4px 6px; font-size: 12px; font-family: inherit;
+  }
+  select:focus, input:focus, textarea:focus { outline: 1px solid #007fd4; }
+  textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; }
+
+  /* ========== 顶栏 ========== */
+  #topbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: #252526; border-bottom: 1px solid #3c3c3c;
+    padding: 8px 12px; flex-shrink: 0;
+  }
+  #topbar .group { display: flex; align-items: center; gap: 6px; }
+  #topbar label { color: #9cdcfe; white-space: nowrap; }
+  #topbar .sep { width: 1px; height: 20px; background: #3c3c3c; }
+  #heroBox { display: none; }
+
+  /* ========== 错误提示条 ========== */
+  #errbar {
+    display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+    background: #c42b1c; color: #fff; padding: 6px 20px; z-index: 999;
+    border-radius: 0 0 6px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.5);
+  }
+
+  /* ========== 失效补丁横幅 ========== */
+  #orphanBanner {
+    display: none; background: #5a4a00; border-bottom: 1px solid #8a7500;
+    padding: 6px 12px; flex-shrink: 0;
+  }
+  #orphanBanner .ob-head { color: #ffd700; cursor: pointer; user-select: none; font-weight: bold; }
+  #orphanList { margin-top: 6px; display: none; }
+  #orphanList .orphan-row {
+    display: flex; align-items: center; gap: 8px; padding: 3px 0;
+    font-family: Consolas, monospace; font-size: 12px;
+  }
+  #orphanList .o-path { color: #ffd700; }
+  #orphanList .o-val { color: #aaa; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ========== 搜索框 ========== */
+  #searchbar { padding: 6px 12px; background: #252526; border-bottom: 1px solid #333; flex-shrink: 0; }
+  #searchInput { width: 320px; }
+
+  /* ========== 主区布局 ========== */
+  #main { display: flex; flex-direction: column; height: 100vh; }
+  #treeWrap { flex: 1; overflow: auto; padding: 8px 12px 40px; }
+  #loading { padding: 30px; color: #888; text-align: center; display: none; }
+
+  /* ========== 配置树 ========== */
+  .node { margin-left: 18px; }
+  .node-row {
+    display: flex; align-items: center; gap: 6px; padding: 1px 4px;
+    border-radius: 3px; min-height: 22px; position: relative;
+  }
+  .node-row:hover { background: #2a2d2e; }
+  .twisty {
+    width: 14px; cursor: pointer; user-select: none; color: #888;
+    text-align: center; flex-shrink: 0; font-size: 10px;
+  }
+  .twisty.leaf { visibility: hidden; }
+  .key { color: #9cdcfe; }
+  .key.branch { color: #4ec9b0; font-weight: bold; cursor: pointer; }
+  .colon { color: #888; }
+  /* 叶子值按类型着色 */
+  .val-str { color: #ce9178; }
+  .val-num { color: #b5cea8; }
+  .val-bool { color: #569cd6; }
+  .val-coll { color: #c586c0; cursor: pointer; text-decoration: underline dotted; }
+  /* 来源徽标 */
+  .badge {
+    font-size: 10px; padding: 0 6px; border-radius: 8px; margin-left: 6px;
+    cursor: default; user-select: none; white-space: nowrap;
+    background: #3c3c3c; color: #999;
+  }
+  .badge.patch { background: #8a4a00; color: #ffd8a0; font-weight: bold; }
+  .badge.derived { background: #2d4a5a; color: #9cd0e8; }
+  /* 被补丁覆盖的行高亮：左侧橙色竖条 + 背景微光 */
+  .node-row.patched {
+    background: rgba(255, 150, 50, 0.07);
+    box-shadow: inset 3px 0 0 #e08a00;
+  }
+  /* 编辑按钮 hover 才显示 */
+  .edit-btn {
+    display: none; margin-left: auto; padding: 0 6px; font-size: 11px;
+    background: transparent; color: #aaa; border: 1px solid #555; border-radius: 3px;
+  }
+  .node-row:hover .edit-btn { display: inline-block; }
+  .edit-btn:hover { color: #fff; border-color: #007fd4; background: #0e639c; }
+  /* 数组/对象展开 JSON */
+  .json-expand {
+    margin: 2px 0 4px 40px; padding: 6px 10px; background: #181818;
+    border: 1px solid #333; border-radius: 3px; font-family: Consolas, monospace;
+    font-size: 12px; color: #b5cea8; white-space: pre-wrap; word-break: break-all;
+    max-width: 900px;
+  }
+
+  /* ========== 模态对话框 ========== */
+  .modal-mask {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55);
+    z-index: 100; justify-content: center; align-items: flex-start; padding-top: 80px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: #252526; border: 1px solid #454545; border-radius: 6px;
+    padding: 16px 20px; min-width: 420px; max-width: 640px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.6);
+  }
+  .modal h3 { color: #4ec9b0; margin-bottom: 12px; font-size: 14px; }
+  .modal .form-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .modal .form-row label { width: 90px; color: #9cdcfe; flex-shrink: 0; text-align: right; }
+  .modal .form-row input, .modal .form-row select { flex: 1; }
+  .modal .btn-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .modal .path-display {
+    font-family: Consolas, monospace; color: #dcdcaa; word-break: break-all;
+    background: #1a1a1a; padding: 4px 8px; border-radius: 3px; flex: 1;
+  }
+  .modal .cur-val {
+    font-family: Consolas, monospace; color: #b5cea8; word-break: break-all;
+    background: #1a1a1a; padding: 4px 8px; border-radius: 3px; flex: 1;
+    max-height: 80px; overflow: auto; white-space: pre-wrap;
+  }
+  #jsonErr { color: #f48771; display: none; margin-top: 4px; }
+
+  /* 账号管理列表 */
+  .acct-row {
+    display: flex; align-items: center; gap: 10px; padding: 4px 0;
+    border-bottom: 1px solid #333;
+  }
+  .acct-row .a-name { color: #9cdcfe; width: 140px; }
+  .acct-row .a-y { color: #b5cea8; width: 70px; }
+  .acct-row .a-note { color: #888; flex: 1; }
+
+  /* 来源链 tooltip */
+  #provTip {
+    display: none; position: fixed; z-index: 200; background: #2d2d30;
+    border: 1px solid #555; border-radius: 4px; padding: 8px 10px;
+    font-family: Consolas, monospace; font-size: 11px; pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,.5); max-width: 500px;
+  }
+  #provTip .tip-title { color: #888; margin-bottom: 4px; }
+  #provTip .tip-line { padding: 1px 0; color: #aaa; }
+  #provTip .tip-line.active-src { color: #ffd8a0; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="main">
+  <!-- 错误提示条 -->
+  <div id="errbar"></div>
+
+  <!-- 顶栏 -->
+  <div id="topbar">
+    <div class="group">
+      <label>任务:</label>
+      <select id="taskSel"></select>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <label>方案:</label>
+      <select id="profileSel"></select>
+      <button id="btnNewProfile" class="ghost">新建方案</button>
+      <button id="btnCopyProfile" class="ghost">复制方案</button>
+      <button id="btnDelProfile" class="danger">删除方案</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group" id="heroBox">
+      <label>英雄:</label>
+      <select id="heroSel"></select>
+    </div>
+    <div class="sep"></div>
+    <button id="btnAccounts" class="ghost">账号管理</button>
+  </div>
+
+  <!-- 失效补丁横幅 -->
+  <div id="orphanBanner">
+    <div class="ob-head" id="orphanHead">⚠ <span id="orphanCount"></span> 条补丁已失效（点击展开）</div>
+    <div id="orphanList"></div>
+  </div>
+
+  <!-- 搜索框 -->
+  <div id="searchbar">
+    <input type="text" id="searchInput" placeholder="过滤：键名或路径包含…（大小写不敏感）">
+  </div>
+
+  <!-- 树区域 -->
+  <div id="treeWrap">
+    <div id="loading">加载中…</div>
+    <div id="tree"></div>
+  </div>
+</div>
+
+<!-- 编辑对话框 -->
+<div class="modal-mask" id="editMask">
+  <div class="modal">
+    <h3>编辑配置值</h3>
+    <div class="form-row"><label>路径:</label><div class="path-display" id="edPath"></div></div>
+    <div class="form-row"><label>当前生效值:</label><div class="cur-val" id="edCurVal"></div></div>
+    <div class="form-row">
+      <label>作用域:</label>
+      <select id="edScope"></select>
+    </div>
+    <div class="form-row" id="edInputRow"><label>新值:</label><span id="edInputHost" style="flex:1"></span></div>
+    <div id="jsonErr">JSON 解析失败，请检查格式</div>
+    <div class="btn-row">
+      <button id="edRevert" class="danger" style="display:none">还原为继承值</button>
+      <button id="edSave">保存</button>
+      <button id="edCancel" class="ghost">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新建/复制方案对话框 -->
+<div class="modal-mask" id="profileMask">
+  <div class="modal">
+    <h3 id="pfTitle">新建方案</h3>
+    <div class="form-row"><label>名称:</label><input type="text" id="pfName"></div>
+    <div class="form-row"><label>账号:</label><select id="pfAccount"></select></div>
+    <div class="form-row"><label>英雄:</label><select id="pfHero"></select></div>
+    <div class="form-row" id="pfNoAcct" style="display:none;color:#f48771">尚无账号，请先在"账号管理"中创建账号</div>
+    <div class="btn-row">
+      <button id="pfOk">确定</button>
+      <button id="pfCancel" class="ghost">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 账号管理对话框 -->
+<div class="modal-mask" id="acctMask">
+  <div class="modal">
+    <h3>账号管理</h3>
+    <div id="acctList"></div>
+    <h3 style="margin-top:14px">新增账号</h3>
+    <div class="form-row"><label>昵称:</label><input type="text" id="acNick"></div>
+    <div class="form-row"><label>浮窗 Y:</label><input type="number" id="acY" value="100"></div>
+    <div class="form-row"><label>备注:</label><input type="text" id="acNote"></div>
+    <div class="btn-row">
+      <button id="acAdd">添加</button>
+      <button id="acClose" class="ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 来源链 tooltip -->
+<div id="provTip"></div>
+
+<script>
+"use strict";
+/* ========================================================================
+ * GameBot 配置器原型 UI —— 纯 vanilla JS，离线可用
+ * ======================================================================== */
+
+// ---------- 全局状态 ----------
+const state = {
+  tasks: [],          // 任务列表 [{id, label}]
+  accounts: [],       // 账号列表
+  profiles: [],       // 方案列表
+  task: "",           // 当前任务 id
+  profileId: null,    // 当前方案 id（null 表示不应用方案补丁）
+  tree: null,         // 合并树
+  prov: {},           // 来源链
+  overrides: [],      // 生效补丁
+  orphans: [],        // 失效补丁
+  heroes: [],         // 可选英雄
+  heroSelected: "",   // 当前生效英雄
+  expanded: new Set(),// 展开的节点路径集合（刷新后保持）
+  filter: "",         // 过滤文本
+  firstLoad: true,    // 首次加载时默认展开第一层
+};
+
+// ---------- 小工具 ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// 错误提示条：3 秒消失
+let errTimer = null;
+function showError(msg) {
+  const bar = $("errbar");
+  bar.textContent = "错误: " + msg;
+  bar.style.display = "block";
+  clearTimeout(errTimer);
+  errTimer = setTimeout(() => { bar.style.display = "none"; }, 3000);
+}
+
+// fetch 封装：统一错误处理
+async function api(method, url, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) {
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  let resp;
+  try {
+    resp = await fetch(url, opt);
+  } catch (e) {
+    showError("网络错误: " + e.message);
+    throw e;
+  }
+  if (!resp.ok) {
+    let detail = resp.status + " " + resp.statusText;
+    try { const j = await resp.json(); if (j.detail) detail = j.detail; } catch (_) {}
+    showError(detail);
+    throw new Error(detail);
+  }
+  const ct = resp.headers.get("content-type") || "";
+  return ct.includes("json") ? resp.json() : resp.text();
+}
+
+// ---------- 数据加载 ----------
+async function loadTasks() {
+  const d = await api("GET", "/api/tasks");
+  state.tasks = d.tasks || [];
+  const sel = $("taskSel");
+  sel.innerHTML = state.tasks.map(t => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
+  if (state.tasks.length && !state.task) {
+    state.task = state.tasks[0].id;
+  }
+  sel.value = state.task;
+}
+
+async function loadAccounts() {
+  state.accounts = await api("GET", "/api/accounts");
+}
+
+async function loadProfiles() {
+  state.profiles = await api("GET", "/api/profiles");
+  refreshProfileSel();
+}
+
+// 按当前任务过滤方案下拉
+function refreshProfileSel() {
+  const list = state.profiles.filter(p => p.task === state.task);
+  const sel = $("profileSel");
+  sel.innerHTML = `<option value="">（无方案 - 仅继承）</option>` +
+    list.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  // 若当前方案不在过滤结果中则清空
+  if (state.profileId && list.some(p => p.id === state.profileId)) {
+    sel.value = String(state.profileId);
+  } else {
+    state.profileId = null;
+    sel.value = "";
+  }
+  updateHeroBox();
+}
+
+function currentProfile() {
+  return state.profiles.find(p => p.id === state.profileId) || null;
+}
+
+// 拉取合并树（核心数据）
+async function loadTree() {
+  if (!state.task) { $("tree").innerHTML = "<div style='color:#888;padding:20px'>暂无任务</div>"; return; }
+  $("loading").style.display = "block";
+  $("tree").innerHTML = "";
+  try {
+    let url = "/api/tree?task=" + encodeURIComponent(state.task);
+    if (state.profileId) url += "&profile_id=" + state.profileId;
+    const d = await api("GET", url);
+    state.tree = d.tree;
+    state.prov = d.prov || {};
+    state.overrides = d.overrides || [];
+    state.orphans = d.orphans || [];
+    state.heroes = d.heroes || [];
+    state.heroSelected = d.hero_selected || "";
+    updateHeroBox();
+    renderOrphans();
+    renderTree();
+  } finally {
+    $("loading").style.display = "none";
+  }
+}
+
+// ---------- 英雄选择框 ----------
+function updateHeroBox() {
+  const box = $("heroBox");
+  const prof = currentProfile();
+  if (!prof || !state.heroes.length) { box.style.display = "none"; return; }
+  box.style.display = "flex";
+  const sel = $("heroSel");
+  sel.innerHTML = `<option value="">（不指定）</option>` +
+    state.heroes.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join("");
+  sel.value = state.heroSelected || "";
+}
+
+// ---------- 失效补丁横幅 ----------
+function renderOrphans() {
+  const banner = $("orphanBanner");
+  if (!state.orphans.length) { banner.style.display = "none"; return; }
+  banner.style.display = "block";
+  $("orphanCount").textContent = state.orphans.length;
+  $("orphanList").innerHTML = state.orphans.map(o => `
+    <div class="orphan-row">
+      <span class="o-path">${esc(o.path)}</span>
+      <span class="o-val">${esc(JSON.stringify(o.value))}</span>
+      <span style="color:#888">(${esc(o.scope)})</span>
+      <button class="danger" data-oid="${o.id}" style="padding:1px 8px">删除</button>
+    </div>`).join("");
+  // 绑定删除按钮
+  $("orphanList").querySelectorAll("button[data-oid]").forEach(btn => {
+    btn.onclick = async () => {
+      try {
+        await api("DELETE", "/api/override/" + btn.dataset.oid);
+        await loadTree();
+      } catch (_) {}
+    };
+  });
+}
+$("orphanHead").onclick = () => {
+  const l = $("orphanList");
+  l.style.display = l.style.display === "block" ? "none" : "block";
+};
+
+// ---------- 配置树渲染 ----------
+// 判断是否为叶子（基本类型或数组）
+function isLeaf(v) {
+  return v === null || typeof v !== "object" || Array.isArray(v);
+}
+
+// 叶子值的紧凑 HTML 显示
+function valHtml(v, path) {
+  if (typeof v === "string") return `<span class="val-str">"${esc(v)}"</span>`;
+  if (typeof v === "number") return `<span class="val-num">${v}</span>`;
+  if (typeof v === "boolean") return `<span class="val-bool">${v}</span>`;
+  if (v === null) return `<span class="val-bool">null</span>`;
+  if (Array.isArray(v)) return `<span class="val-coll" data-jsonpath="${esc(path)}">[${v.length} 项]</span>`;
+  return `<span class="val-coll" data-jsonpath="${esc(path)}">{${Object.keys(v).length} 键}</span>`;
+}
+
+// 来源徽标：末位来源决定样式
+function badgeHtml(path) {
+  const chain = state.prov[path];
+  if (!chain || !chain.length) return "";
+  const last = chain[chain.length - 1];
+  let cls = "", text = "";
+  if (last.startsWith("<补丁:")) {
+    cls = "patch"; text = "补丁";
+  } else if (last.startsWith("<派生:")) {
+    cls = "derived"; text = "派生";
+  } else {
+    // TOML 来源取最后一段文件名
+    text = last.split(".").pop();
+  }
+  return `<span class="badge ${cls}" data-provpath="${esc(path)}">${esc(text)}</span>`;
+}
+
+// 路径是否被补丁覆盖
+function isPatched(path) {
+  const chain = state.prov[path];
+  return chain && chain.length && chain[chain.length - 1].startsWith("<补丁:");
+}
+
+// 过滤判断：键名或完整路径包含过滤文本（大小写不敏感）
+function matchFilter(path, key) {
+  if (!state.filter) return true;
+  const f = state.filter.toLowerCase();
+  return path.toLowerCase().includes(f) || key.toLowerCase().includes(f);
+}
+
+// 递归渲染树节点；返回是否有匹配（过滤用）
+function renderNode(obj, prefix, container) {
+  const keys = Object.keys(obj).filter(k => !k.startsWith("_")).sort();
+  for (const key of keys) {
+    const path = prefix ? prefix + "." + key : key;
+    const v = obj[key];
+    if (!isLeaf(v)) {
+      // 分支节点：检查自身或后代是否匹配过滤
+      if (state.filter && !subtreeMatch(v, path, key)) continue;
+      const row = document.createElement("div");
+      row.className = "node-row";
+      const isOpen = state.filter ? true : state.expanded.has(path);
+      row.innerHTML = `<span class="twisty">${isOpen ? "▼" : "▶"}</span><span class="key branch">${esc(key)}</span>${badgeHtml(path)}`;
+      container.appendChild(row);
+      const childBox = document.createElement("div");
+      childBox.className = "node";
+      childBox.style.display = isOpen ? "block" : "none";
+      container.appendChild(childBox);
+      // 展开/收起
+      const twisty = row.querySelector(".twisty");
+      const toggle = () => {
+        const open = childBox.style.display !== "none";
+        childBox.style.display = open ? "none" : "block";
+        twisty.textContent = open ? "▶" : "▼";
+        if (open) state.expanded.delete(path); else state.expanded.add(path);
+      };
+      twisty.onclick = toggle;
+      row.querySelector(".key").onclick = toggle;
+      renderNode(v, path, childBox);
+    } else {
+      // 叶子节点：过滤
+      if (!matchFilter(path, key)) continue;
+      const row = document.createElement("div");
+      row.className = "node-row" + (isPatched(path) ? " patched" : "");
+      row.innerHTML =
+        `<span class="twisty leaf">·</span>` +
+        `<span class="key">${esc(key)}</span><span class="colon">:</span>` +
+        valHtml(v, path) + badgeHtml(path) +
+        `<button class="edit-btn" data-editpath="${esc(path)}">✎ 编辑</button>`;
+      container.appendChild(row);
+    }
+  }
+}
+
+// 后代是否存在匹配（过滤时保留祖先链）
+function subtreeMatch(obj, prefix, key) {
+  if (matchFilter(prefix, key)) return true;
+  for (const k of Object.keys(obj)) {
+    if (k.startsWith("_")) continue;
+    const p = prefix ? prefix + "." + k : k;
+    const v = obj[k];
+    if (isLeaf(v)) {
+      if (matchFilter(p, k)) return true;
+    } else if (subtreeMatch(v, p, k)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function renderTree() {
+  const host = $("tree");
+  host.innerHTML = "";
+  if (!state.tree) return;
+  // 首次加载默认展开第一层
+  if (state.firstLoad) {
+    for (const k of Object.keys(state.tree)) {
+      if (!k.startsWith("_") && typeof state.tree[k] === "object" && !Array.isArray(state.tree[k]) && state.tree[k] !== null) {
+        state.expanded.add(k);
+      }
+    }
+    state.firstLoad = false;
+  }
+  renderNode(state.tree, "", host);
+  bindTreeEvents(host);
+}
+
+// 绑定树内交互事件（编辑按钮、JSON 展开、来源 tooltip）
+function bindTreeEvents(host) {
+  // 编辑按钮
+  host.querySelectorAll("[data-editpath]").forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); openEditDialog(btn.dataset.editpath); };
+  });
+  // 数组/对象摘要点击展开 JSON
+  host.querySelectorAll("[data-jsonpath]").forEach(span => {
+    span.onclick = () => {
+      // 已展开则移除
+      const next = span.closest(".node-row").nextElementSibling;
+      if (next && next.classList.contains("json-expand")) { next.remove(); return; }
+      const v = getByPath(state.tree, span.dataset.jsonpath);
+      const pre = document.createElement("div");
+      pre.className = "json-expand";
+      pre.textContent = JSON.stringify(v, null, 2);
+      span.closest(".node-row").after(pre);
+    };
+  });
+  // 来源徽标 tooltip
+  const tip = $("provTip");
+  host.querySelectorAll("[data-provpath]").forEach(badge => {
+    badge.onmouseenter = () => {
+      const chain = state.prov[badge.dataset.provpath] || [];
+      tip.innerHTML = `<div class="tip-title">来源链（末位生效）:</div>` +
+        chain.map((s, i) => `<div class="tip-line${i === chain.length - 1 ? " active-src" : ""}">${i + 1}. ${esc(s)}</div>`).join("");
+      tip.style.display = "block";
+    };
+    badge.onmousemove = (e) => {
+      tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 320) + "px";
+      tip.style.top = (e.clientY + 12) + "px";
+    };
+    badge.onmouseleave = () => { tip.style.display = "none"; };
+  });
+}
+
+// 按 dot-path 取树中的值
+function getByPath(obj, path) {
+  let cur = obj;
+  for (const part of path.split(".")) {
+    if (cur == null) return undefined;
+    cur = cur[part];
+  }
+  return cur;
+}
+
+// ---------- 编辑对话框 ----------
+let editing = null; // {path, value}
+
+function openEditDialog(path) {
+  const v = getByPath(state.tree, path);
+  editing = { path, value: v };
+  $("edPath").textContent = path;
+  $("edCurVal").textContent = JSON.stringify(v);
+  $("jsonErr").style.display = "none";
+
+  // 作用域下拉
+  const prof = currentProfile();
+  const scopes = [];
+  if (prof) scopes.push({ val: `profile:${prof.id}`, label: "本方案" });
+  scopes.push({ val: `task:${state.task}`, label: "本任务" });
+  if (prof) scopes.push({ val: `account:${prof.account}`, label: "本账号" });
+  scopes.push({ val: "global", label: "全局" });
+  const sel = $("edScope");
+  sel.innerHTML = scopes.map((s, i) => `<option value="${esc(s.val)}"${i === 0 ? " selected" : ""}>${esc(s.label)}（${esc(s.val)}）</option>`).join("");
+
+  // 按值类型选择输入控件
+  const host = $("edInputHost");
+  host.innerHTML = "";
+  let input;
+  if (typeof v === "boolean") {
+    input = document.createElement("select");
+    input.innerHTML = `<option value="true"${v ? " selected" : ""}>true</option><option value="false"${!v ? " selected" : ""}>false</option>`;
+    input.id = "edInput";
+  } else if (typeof v === "number") {
+    input = document.createElement("input");
+    input.type = "number"; input.value = v; input.id = "edInput";
+    input.step = "any"; input.style.width = "100%";
+  } else if (typeof v === "string" || v === null || v === undefined) {
+    input = document.createElement("input");
+    input.type = "text"; input.value = v == null ? "" : v; input.id = "edInput";
+    input.style.width = "100%";
+  } else {
+    // array/object：多行 JSON
+    input = document.createElement("textarea");
+    input.rows = 8; input.id = "edInput";
+    input.value = JSON.stringify(v, null, 2);
+  }
+  host.appendChild(input);
+
+  updateRevertBtn();
+  sel.onchange = updateRevertBtn;
+  $("editMask").classList.add("show");
+  input.focus();
+}
+
+// 若当前作用域+路径已有补丁则显示"还原"按钮
+function updateRevertBtn() {
+  const scope = $("edScope").value;
+  const has = state.overrides.some(o => o.scope === scope && o.path === editing.path) ||
+              (isPatched(editing.path) && (state.prov[editing.path] || []).slice(-1)[0] === `<补丁:${scope}>`);
+  $("edRevert").style.display = has ? "inline-block" : "none";
+}
+
+// 解析编辑框输入的值
+function parseEditValue() {
+  const input = $("edInput");
+  const orig = editing.value;
+  if (typeof orig === "boolean") return { ok: true, value: input.value === "true" };
+  if (typeof orig === "number") {
+    const n = Number(input.value);
+    if (input.value.trim() === "" || isNaN(n)) return { ok: false };
+    return { ok: true, value: n };
+  }
+  if (typeof orig === "string" || orig == null) return { ok: true, value: input.value };
+  // array/object 走 JSON.parse
+  try {
+    return { ok: true, value: JSON.parse(input.value) };
+  } catch (_) {
+    return { ok: false };
+  }
+}
+
+$("edSave").onclick = async () => {
+  const r = parseEditValue();
+  if (!r.ok) { $("jsonErr").style.display = "block"; return; }
+  try {
+    await api("PUT", "/api/override", { scope: $("edScope").value, path: editing.path, value: r.value });
+    $("editMask").classList.remove("show");
+    await loadTree();
+  } catch (_) {}
+};
+
+$("edRevert").onclick = async () => {
+  try {
+    await api("DELETE", "/api/override", { scope: $("edScope").value, path: editing.path });
+    $("editMask").classList.remove("show");
+    await loadTree();
+  } catch (_) {}
+};
+
+$("edCancel").onclick = () => $("editMask").classList.remove("show");
+
+// ---------- 新建/复制方案对话框 ----------
+let profileMode = "new"; // or "copy"
+
+function openProfileDialog(mode) {
+  profileMode = mode;
+  $("pfTitle").textContent = mode === "new" ? "新建方案" : "复制方案";
+  $("pfName").value = "";
+  // 账号下拉
+  const acctSel = $("pfAccount");
+  if (state.accounts.length) {
+    acctSel.innerHTML = state.accounts.map(a => `<option value="${esc(a.nickname)}">${esc(a.nickname)}${a.note ? "（" + esc(a.note) + "）" : ""}</option>`).join("");
+    $("pfNoAcct").style.display = "none";
+  } else {
+    acctSel.innerHTML = "";
+    $("pfNoAcct").style.display = "block";
+  }
+  // 英雄下拉（可空）
+  $("pfHero").innerHTML = `<option value="">（不指定）</option>` +
+    state.heroes.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join("");
+  $("profileMask").classList.add("show");
+  $("pfName").focus();
+}
+
+$("pfOk").onclick = async () => {
+  const name = $("pfName").value.trim();
+  if (!name) { showError("请输入方案名称"); return; }
+  const account = $("pfAccount").value;
+  if (!account) { showError("请先创建账号"); return; }
+  const hero = $("pfHero").value;
+  try {
+    if (profileMode === "new") {
+      const r = await api("POST", "/api/profiles", { name, task: state.task, account, hero });
+      state.profileId = r.id;
+    } else {
+      const r = await api("POST", `/api/profiles/${state.profileId}/copy`, { name });
+      state.profileId = r.id;
+    }
+    $("profileMask").classList.remove("show");
+    await loadProfiles();
+    await loadTree();
+  } catch (_) {}
+};
+$("pfCancel").onclick = () => $("profileMask").classList.remove("show");
+
+// ---------- 账号管理 ----------
+function openAcctDialog() {
+  renderAcctList();
+  $("acctMask").classList.add("show");
+}
+function renderAcctList() {
+  const host = $("acctList");
+  if (!state.accounts.length) {
+    host.innerHTML = `<div style="color:#888;padding:6px 0">暂无账号</div>`;
+    return;
+  }
+  host.innerHTML = state.accounts.map(a => `
+    <div class="acct-row">
+      <span class="a-name">${esc(a.nickname)}</span>
+      <span class="a-y">Y=${a.float_y}</span>
+      <span class="a-note">${esc(a.note || "")}</span>
+      <button class="danger" data-delacct="${esc(a.nickname)}" style="padding:1px 8px">删除</button>
+    </div>`).join("");
+  host.querySelectorAll("[data-delacct]").forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm(`确认删除账号「${btn.dataset.delacct}」？`)) return;
+      try {
+        await api("DELETE", "/api/accounts/" + encodeURIComponent(btn.dataset.delacct));
+        await loadAccounts();
+        renderAcctList();
+      } catch (_) {}
+    };
+  });
+}
+$("acAdd").onclick = async () => {
+  const nickname = $("acNick").value.trim();
+  if (!nickname) { showError("请输入昵称"); return; }
+  try {
+    await api("POST", "/api/accounts", {
+      nickname,
+      float_y: Number($("acY").value) || 0,
+      note: $("acNote").value.trim(),
+    });
+    $("acNick").value = ""; $("acNote").value = "";
+    await loadAccounts();
+    renderAcctList();
+  } catch (_) {}
+};
+$("acClose").onclick = () => $("acctMask").classList.remove("show");
+
+// ---------- 顶栏事件 ----------
+$("taskSel").onchange = async (e) => {
+  state.task = e.target.value;
+  state.profileId = null;
+  state.expanded.clear();
+  state.firstLoad = true;
+  refreshProfileSel();
+  await loadTree();
+};
+
+$("profileSel").onchange = async (e) => {
+  state.profileId = e.target.value ? Number(e.target.value) : null;
+  await loadTree();
+};
+
+$("btnNewProfile").onclick = () => openProfileDialog("new");
+$("btnCopyProfile").onclick = () => {
+  if (!state.profileId) { showError("请先选择一个方案再复制"); return; }
+  openProfileDialog("copy");
+};
+$("btnDelProfile").onclick = async () => {
+  if (!state.profileId) { showError("请先选择要删除的方案"); return; }
+  const prof = currentProfile();
+  if (!confirm(`确认删除方案「${prof ? prof.name : state.profileId}」及其全部补丁？`)) return;
+  try {
+    await api("DELETE", "/api/profiles/" + state.profileId);
+    state.profileId = null;
+    await loadProfiles();
+    await loadTree();
+  } catch (_) {}
+};
+
+// 英雄切换即时生效
+$("heroSel").onchange = async (e) => {
+  if (!state.profileId) return;
+  try {
+    await api("PUT", "/api/profiles/" + state.profileId, { hero: e.target.value });
+    await loadTree();
+  } catch (_) {}
+};
+
+$("btnAccounts").onclick = openAcctDialog;
+
+// ---------- 过滤搜索 ----------
+let searchTimer = null;
+$("searchInput").oninput = (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.filter = e.target.value.trim();
+    renderTree();
+  }, 200);
+};
+
+// ---------- 点击遮罩关闭模态 ----------
+document.querySelectorAll(".modal-mask").forEach(mask => {
+  mask.onclick = (e) => { if (e.target === mask) mask.classList.remove("show"); };
+});
+
+// ---------- 初始化 ----------
+(async function init() {
+  try {
+    await Promise.all([loadTasks(), loadAccounts(), loadProfiles()]);
+    if (state.task) await loadTree();
+  } catch (_) {
+    // 错误已由 api() 统一提示
+  }
+})();
+</script>
+</body>
+</html>

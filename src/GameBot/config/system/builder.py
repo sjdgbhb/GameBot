@@ -49,7 +49,7 @@ class ConfigBuilderMixin:
                 exclusive_owner[exclusive_ns] = (name, set(inheritable))
                 for key, value in inheritable.items():
                     result[key] = copy.deepcopy(value)
-                    self._prov_mark(prov, key, name)
+                    self._prov_mark_tree(prov, key, value, name)
             else:
                 # 普通可继承节点：深度合并到顶层（未覆盖的字段从父配置继承）
                 for key, value in inheritable.items():
@@ -61,13 +61,13 @@ class ConfigBuilderMixin:
                             merged_hero[sub_key] = (
                                 copy.deepcopy(sub_val) if isinstance(sub_val, (dict, list)) else sub_val
                             )
-                            self._prov_mark(prov, f"hero.{sub_key}", name)
+                            self._prov_mark_tree(prov, f"hero.{sub_key}", sub_val, name)
                         result["hero"] = merged_hero
                     elif key in result and isinstance(result[key], dict) and isinstance(value, dict):
                         self._deep_merge(result[key], value, _path=key, _prov=prov, _source=name)
                     else:
                         result[key] = copy.deepcopy(value) if isinstance(value, (dict, list)) else value
-                        self._prov_mark(prov, key, name)
+                        self._prov_mark_tree(prov, key, value, name)
             # 命名空间节点：深度合并到各自路径下（不同子路径可共存，同路径后加载覆盖先加载）
             self._deep_merge(result, namespaced, _prov=prov, _source=name)
         # 收集 extends 映射，供 get_task_view 沿 extends 链合并任务视图
@@ -93,9 +93,9 @@ class ConfigBuilderMixin:
                 # 两边都是 dict，递归合并子键
                 self._deep_merge(base[key], value, path, _prov, _source)
             else:
-                # 非 dict 或新增键，直接覆盖
+                # 非 dict 或新增键，直接覆盖（dict 整树写入时递归标记叶子来源）
                 base[key] = copy.deepcopy(value) if isinstance(value, (dict, list)) else value
-                self._prov_mark(_prov, path, _source)
+                self._prov_mark_tree(_prov, path, value, _source)
 
     @staticmethod
     def _prov_mark(prov, path: str, source):
@@ -103,6 +103,23 @@ class ConfigBuilderMixin:
         if prov is None or source is None:
             return
         prov.setdefault(path, []).append(source)
+
+    @classmethod
+    def _prov_mark_tree(cls, prov, path: str, value, source):
+        """整棵子树一次性写入时，递归为所有叶子路径记录来源。
+
+        深层叶子（如 war3.jiubing2.command.task_query）随子树整体写入时
+        也需要 provenance，否则 UI 无法逐叶子标注来源。dict 递归进入；
+        list 与空 dict 视为叶子（list 不参与深合并）。
+        """
+        if prov is None or source is None:
+            return
+        if isinstance(value, dict) and value:
+            for k, v in value.items():
+                child = f"{path}.{k}" if path else k
+                cls._prov_mark_tree(prov, child, v, source)
+        else:
+            prov.setdefault(path, []).append(source)
 
     @staticmethod
     def _prov_drop(prov, key: str):

@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>GameBot 配置器</title>
+<style>
+:root{
+  --bg:#1b1d23;
+  --bg-panel:#21242c;
+  --card:#23262e;
+  --card-hover:#272b34;
+  --line:rgba(255,255,255,.07);
+  --line-soft:rgba(255,255,255,.05);
+  --text:#e4e6ec;
+  --text-2:#a7adb9;
+  --text-3:#6b7280;
+  --accent:#6e8efb;
+  --accent-soft:rgba(110,142,251,.12);
+  --accent-dim:rgba(110,142,251,.35);
+  --green:#4cc38a;
+  --radius:10px;
+  --radius-sm:7px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:13.5px;
+  display:flex;
+  height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ============ 左栏 ============ */
+.sidebar{
+  width:250px;flex:none;
+  background:var(--bg-panel);
+  border-right:1px solid var(--line-soft);
+  display:flex;flex-direction:column;
+}
+.brand{padding:16px 18px 12px;display:flex;align-items:center;gap:10px}
+.brand-mark{
+  width:26px;height:26px;border-radius:7px;flex:none;
+  background:linear-gradient(135deg,#6e8efb,#4f6ddb);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;color:#fff;
+}
+.brand-name{font-size:14px;font-weight:600;letter-spacing:.3px}
+.brand-sub{font-size:11px;color:var(--text-3);margin-top:1px}
+.nav{padding:2px 10px 10px;border-bottom:1px solid var(--line-soft)}
+.nav-item{
+  position:relative;
+  display:flex;align-items:center;gap:11px;
+  height:42px;padding:0 13px 0 15px;
+  border-radius:var(--radius-sm);
+  font-size:15px;color:var(--text-2);
+  cursor:pointer;margin-bottom:2px;
+  transition:background .12s;
+}
+.nav-item:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.nav-item.active{background:var(--accent-soft);color:var(--text);font-weight:600}
+.nav-item.active::before{
+  content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;
+  background:var(--accent);border-radius:0 3px 3px 0;
+}
+.nav-ico{width:22px;flex:none;display:flex;align-items:center;justify-content:center;line-height:1;font-size:17px;color:var(--text-3)}
+.nav-item.active .nav-ico{color:var(--accent)}
+.plan-pane{flex:1;display:flex;flex-direction:column;min-height:0}
+.search-box{margin:12px 14px 10px;position:relative}
+.search-box input{
+  width:100%;height:38px;
+  background:var(--bg);
+  border:1px solid var(--line-soft);
+  border-radius:var(--radius-sm);
+  padding:0 10px 0 35px;
+  color:var(--text);font-size:13.5px;outline:none;
+  transition:border-color .15s;
+}
+.search-box input:focus{border-color:var(--accent-dim)}
+.search-box input::placeholder{color:var(--text-3)}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-3);font-size:15px;line-height:1;pointer-events:none}
+.plan-list{flex:1;overflow-y:auto;padding:0 10px 10px}
+.group-head2{
+  display:flex;align-items:center;gap:8px;
+  min-height:30px;
+  padding:9px 8px 5px;cursor:pointer;user-select:none;
+}
+.group-arrow{width:0;height:0;margin:0 5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--text-2);transition:transform .15s;line-height:1;font-size:0}
+.plan-group.collapsed .group-arrow{transform:rotate(-90deg)}
+.group-name{font-size:14.5px;color:var(--text);font-weight:600;letter-spacing:.2px}
+.group-count{
+  font-size:12px;color:var(--text-2);
+  background:rgba(255,255,255,.07);
+  border-radius:9px;padding:0 7px;line-height:18px;
+}
+.plan-group.collapsed .group-items{display:none}
+.group-items{padding-left:14px}
+.plan-card{
+  position:relative;
+  min-height:38px;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:9px 10px 9px 12px;
+  border-radius:var(--radius-sm);
+  cursor:pointer;margin-bottom:2px;
+  transition:background .12s;
+}
+.plan-card:hover{background:rgba(255,255,255,.04)}
+.plan-card.active{background:var(--accent-soft)}
+.plan-card.active::before{
+  content:"";position:absolute;left:-6px;top:8px;bottom:8px;width:3px;
+  background:var(--accent);border-radius:0 3px 3px 0;
+}
+.plan-name{font-size:14.5px;font-weight:600;line-height:1.35;display:flex;align-items:center}
+.plan-meta{font-size:12px;color:var(--text-3);margin-top:3px;line-height:1.3}
+.plan-status{
+  position:absolute;top:10px;right:9px;
+  display:flex;align-items:center;gap:5px;
+  font-size:11.5px;color:var(--green);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 7px rgba(76,195,138,.65)}
+.sidebar-footer{padding:12px 14px;border-top:1px solid var(--line-soft)}
+.btn-new{
+  width:100%;height:38px;
+  background:transparent;
+  border:1.5px dashed rgba(255,255,255,.15);
+  border-radius:var(--radius-sm);
+  color:var(--text-2);font-size:13.5px;cursor:pointer;
+  transition:all .15s;font-family:inherit;
+}
+.btn-new:hover{border-color:var(--accent-dim);color:var(--accent);background:var(--accent-soft)}
+
+/* ============ 中栏 ============ */
+.main{flex:1;min-width:0;height:100vh;overflow:hidden}
+.page{display:none;height:100%}
+.page.active{display:flex;flex-direction:column}
+.main-inner{
+  flex:1;display:flex;flex-direction:column;min-height:0;
+  width:100%;
+  padding:20px 24px 20px;
+}
+.main-head{display:flex;align-items:center;justify-content:space-between;flex:none}
+.main-title{font-size:19px;font-weight:600;letter-spacing:.3px}
+.main-crumb{font-size:12px;color:var(--text-3);margin-top:3px}
+.head-actions{display:flex;gap:10px}
+.btn{
+  height:33px;padding:0 15px;border-radius:var(--radius-sm);
+  font-size:13px;font-family:inherit;cursor:pointer;
+  border:1px solid var(--line);
+  background:var(--card);color:var(--text-2);
+  transition:all .15s;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn:hover{background:var(--card-hover);color:var(--text)}
+.btn-primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600;padding:0 17px}
+.btn-primary:hover{background:#5f7ef0;color:#fff}
+.play-ico{font-size:10px}
+
+/* 流式卡片网格 */
+.cards-scroll{flex:1;min-height:0;overflow-y:auto;padding-top:14px}
+.cards{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:16px;
+  align-items:stretch;
+}
+.cards .group{margin-bottom:0}
+/* 宽屏：两列，卡片高度由内容决定，同行 stretch 对齐；
+   配对按内容量平衡——小卡配小卡、大卡配大卡 */
+@media (min-width:1400px){
+  .cards{
+    grid-template-columns:1fr 1fr;
+    grid-template-areas:
+      "basic adv"
+      "hero route";
+  }
+  .card-basic{grid-area:basic}
+  .card-hero{grid-area:hero}
+  .card-route{grid-area:route}
+  .card-adv{grid-area:adv}
+}
+/* 超宽屏：三列，路线通宽 */
+@media (min-width:2000px){
+  .cards{
+    grid-template-columns:1fr 1.35fr 1fr;
+    grid-template-areas:
+      "basic hero adv"
+      "route route route";
+  }
+}
+
+/* 分组卡片 */
+.group{
+  background:var(--card);
+  border-radius:var(--radius);
+  margin-bottom:14px;
+  overflow:hidden;
+}
+.group-head{padding:15px 18px 2px}
+.group-title{font-size:14px;font-weight:600}
+.group-sub{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.group-body{padding:8px 18px 14px}
+
+/* 响应式高密度网格 */
+.form-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  column-gap:24px;
+}
+.grid-cell{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  padding:9px 0 8px;
+  border-bottom:1px solid var(--line-soft);
+}
+.g-label{
+  min-width:96px;flex:none;font-size:13px;color:var(--text);
+  display:flex;align-items:center;gap:6px;white-space:nowrap;
+}
+.g-ctrl{width:150px;flex:none}
+.g-hint{flex:1 1 110px;min-width:0;font-size:11px;color:var(--text-3);line-height:1.4}
+.badge-mod{
+  font-size:10px;color:var(--accent);
+  border:1px solid var(--accent-dim);
+  border-radius:4px;padding:0 4px;line-height:14px;
+  background:var(--accent-soft);white-space:nowrap;flex:none;
+}
+
+/* 表单行 */
+.form-row{
+  display:flex;align-items:center;flex-wrap:wrap;
+  min-height:40px;
+  border-bottom:1px solid var(--line-soft);
+  gap:6px 14px;
+  padding:3px 0;
+}
+.form-row:last-child{border-bottom:none}
+.f-label{width:110px;flex:none;font-size:13px;color:var(--text);display:flex;align-items:center;gap:7px}
+.f-ctrl{width:200px;flex:none}
+.f-hint{flex:1 1 140px;font-size:11.5px;color:var(--text-3);line-height:1.5}
+
+/* 控件 */
+.select{
+  width:100%;height:32px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:var(--text);font-size:13px;
+  padding:0 28px 0 11px;
+  appearance:none;outline:none;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a7adb9' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+  transition:border-color .15s;font-family:inherit;
+}
+.select:hover{border-color:rgba(255,255,255,.18)}
+.select:focus{border-color:var(--accent-dim)}
+.stepper{
+  display:flex;align-items:stretch;height:32px;width:118px;
+  background:var(--bg);border:1px solid var(--line);
+  border-radius:var(--radius-sm);overflow:hidden;
+  transition:border-color .15s;
+}
+.stepper:focus-within{border-color:var(--accent-dim)}
+.stepper button{
+  width:28px;flex:none;border:none;background:transparent;
+  color:var(--text-2);font-size:14px;cursor:pointer;
+  transition:all .12s;font-family:inherit;
+}
+.stepper button:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.stepper input{
+  flex:1;min-width:0;border:none;background:transparent;
+  color:var(--text);font-size:13px;text-align:center;outline:none;
+  font-family:inherit;font-weight:600;
+}
+.num-input{
+  width:100px;height:32px;
+  background:var(--bg);border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:var(--text);font-size:13px;padding:0 11px;outline:none;
+  transition:border-color .15s;font-family:inherit;font-weight:600;
+}
+.num-input:focus{border-color:var(--accent-dim)}
+
+/* switch */
+.switch{position:relative;width:38px;height:21px;flex:none;cursor:pointer}
+.switch input{display:none}
+.switch .track{position:absolute;inset:0;border-radius:21px;background:rgba(255,255,255,.13);transition:background .18s}
+.switch .thumb{
+  position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;border-radius:50%;
+  background:#c9cdd6;
+  transition:transform .18s cubic-bezier(.4,0,.2,1),background .18s;
+  box-shadow:0 1px 3px rgba(0,0,0,.4);
+}
+.switch input:checked ~ .track{background:var(--accent)}
+.switch input:checked ~ .thumb{transform:translateX(17px);background:#fff}
+.switch .lbl{font-size:12px;color:var(--text-2);margin-left:10px}
+.switch-wrap{display:flex;align-items:center}
+
+/* 物品栏 */
+.inv-row{display:flex;gap:8px;padding:2px 0 0;flex-wrap:wrap}
+.slot{width:62px;flex:none;text-align:center;cursor:pointer}
+.slot-box{
+  width:62px;height:62px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;font-weight:700;
+  border:1px solid rgba(255,255,255,.09);
+  transition:all .15s;position:relative;
+}
+.slot:hover .slot-box{transform:translateY(-2px);border-color:rgba(255,255,255,.2)}
+.slot-name{font-size:11px;color:var(--text-2);margin-top:5px;line-height:1.3}
+.slot-key{position:absolute;top:4px;left:6px;font-size:9.5px;color:rgba(255,255,255,.45);font-weight:600}
+.slot.empty .slot-box{
+  background:transparent;border:1.5px dashed rgba(255,255,255,.16);
+  color:var(--text-3);font-size:10.5px;font-weight:400;line-height:1.4;
+}
+.slot.empty:hover .slot-box{border-color:var(--accent-dim);color:var(--accent)}
+.inv-note{font-size:11.5px;color:var(--text-3);padding:2px 0}
+
+/* 英雄卡内部章节：间距为主、细线为辅 */
+.hero-section{min-width:0}
+.inv-section{padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid var(--line-soft)}
+.hero-lower{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-start}
+.sw-block{flex:1 1 205px;min-width:185px}
+.skill-block{flex:2 1 350px;min-width:295px}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;margin-bottom:4px}
+.sec-title{font-size:13px;color:#b8bfca;letter-spacing:.3px;font-weight:600}
+.sec-note{font-size:11px;color:var(--text-3);line-height:1.4}
+
+/* 紧凑开关行 */
+.sw-row{
+  display:flex;align-items:center;gap:10px;
+  min-height:40px;border-bottom:1px solid var(--line-soft);
+}
+.sw-row:last-child{border-bottom:none}
+.sw-name{width:88px;flex:none;font-size:13px}
+.sw-hint{flex:1;font-size:11px;color:var(--text-3);line-height:1.35}
+
+/* 技能卡 */
+.skill-row{display:flex;gap:8px;padding:6px 0 2px;flex-wrap:wrap}
+.skill-card{
+  flex:1 1 118px;min-width:112px;max-width:170px;height:62px;border-radius:9px;
+  border:1px solid rgba(255,255,255,.08);
+  position:relative;padding:9px 11px;
+  transition:all .15s;cursor:pointer;
+}
+.skill-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.18);filter:brightness(1.15)}
+.skill-card.selected{border-color:var(--accent-dim);box-shadow:0 0 0 1px var(--accent-dim)}
+.skill-name{font-size:12.5px;font-weight:600;color:rgba(255,255,255,.92)}
+.skill-desc{font-size:10.5px;color:rgba(255,255,255,.5);margin-top:4px;line-height:1.35}
+.skill-key{
+  position:absolute;top:5px;right:8px;
+  font-size:10px;font-weight:700;color:rgba(255,255,255,.55);
+  background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.15);
+  border-radius:4px;padding:0 5px;line-height:15px;
+}
+.readonly-tag{
+  font-size:11px;color:var(--text-3);
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--line-soft);
+  padding:2px 9px;border-radius:10px;white-space:nowrap;
+}
+/* 学习顺序紧凑行 */
+.seq-row{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:6px 0 2px;
+}
+.seq-label{font-size:12px;color:var(--text-3);font-weight:600;letter-spacing:.5px;margin-right:2px}
+.seq-node{
+  font-size:11.5px;color:var(--text-2);
+  background:rgba(255,255,255,.06);
+  border:1px solid var(--line-soft);
+  padding:1px 8px;border-radius:5px;white-space:nowrap;
+}
+.seq-arrow{color:var(--text-3);font-size:11px}
+
+/* 表格 */
+.data-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.data-table th{
+  text-align:left;color:var(--text-3);font-weight:500;font-size:11.5px;
+  padding:8px 12px;border-bottom:1px solid var(--line);
+}
+.data-table td{padding:9px 12px;border-bottom:1px solid var(--line-soft);color:var(--text-2)}
+.data-table td:first-child{color:var(--text)}
+.data-table tbody tr{transition:background .12s}
+.data-table tbody tr:hover{background:rgba(255,255,255,.03)}
+.data-table tbody tr:last-child td{border-bottom:none}
+.mono{font-family:Consolas,"Courier New",monospace;font-size:12px;white-space:nowrap}
+.tag{white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--text-2)}
+.tag.item{background:var(--accent-soft);color:var(--accent)}
+.group-head-row{display:flex;align-items:flex-start;justify-content:space-between}
+.btn-sm{
+  height:26px;padding:0 11px;font-size:12px;border-radius:6px;
+  border:1px solid var(--line);background:transparent;color:var(--text-2);
+  cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap;
+}
+.btn-sm:hover{color:var(--accent);border-color:var(--accent-dim)}
+
+/* ============ 右栏 ============ */
+.inspector{
+  width:260px;flex:none;
+  background:var(--bg-panel);
+  border-left:1px solid var(--line-soft);
+  padding:20px 18px;
+  overflow-y:auto;
+  position:relative;
+}
+.inspector.hidden-panel{display:none}
+.insp-collapse{
+  position:absolute;top:14px;right:12px;
+  width:22px;height:22px;border-radius:5px;
+  border:1px solid var(--line);background:transparent;
+  color:var(--text-3);font-size:11px;cursor:pointer;
+  transition:all .15s;font-family:inherit;line-height:1;
+}
+.insp-collapse:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
+.insp-title{font-size:15px;font-weight:600;margin-bottom:10px;padding-right:28px}
+.insp-desc{font-size:12.5px;color:var(--text-2);line-height:1.7}
+.insp-divider{height:1px;background:var(--line-soft);margin:18px 0}
+.insp-sec-title{font-size:11px;color:var(--text-3);letter-spacing:1px;margin-bottom:12px;font-weight:600}
+.src-stack{display:flex;flex-direction:column;gap:8px}
+.src-card{border:1px solid var(--line-soft);border-radius:8px;padding:11px 13px;background:var(--card);position:relative}
+.src-card .src-who{font-size:12px;color:var(--text-2)}
+.src-card .src-val{font-size:15px;font-weight:600;margin-top:3px}
+.src-card.active{border-color:var(--accent-dim);background:linear-gradient(180deg,rgba(110,142,251,.08),rgba(110,142,251,.03))}
+.src-card.active .src-val{color:var(--accent)}
+.src-badge{
+  position:absolute;top:10px;right:10px;
+  font-size:10px;color:var(--accent);
+  background:var(--accent-soft);
+  border:1px solid var(--accent-dim);
+  padding:1px 7px;border-radius:10px;font-weight:600;
+}
+.src-badge.gray{color:var(--text-3);border-color:var(--line);background:rgba(255,255,255,.05)}
+.src-card.overridden .src-val{color:var(--text-3);text-decoration:line-through;font-weight:500}
+.src-card.overridden .src-who{color:var(--text-3)}
+.src-tag-override{font-size:10px;color:var(--text-3);margin-left:6px}
+.src-card.base{opacity:.55}
+.src-card.base .src-val{font-weight:500;color:var(--text-2)}
+.src-arrow{text-align:center;color:var(--text-3);font-size:10px;line-height:1;margin:-3px 0}
+.insp-foot{margin-top:20px}
+.btn-ghost{
+  width:100%;height:32px;font-size:12.5px;
+  background:transparent;border:1px solid var(--line);
+  color:var(--text-2);border-radius:var(--radius-sm);cursor:pointer;
+  transition:all .15s;font-family:inherit;
+}
+.btn-ghost:hover{color:var(--accent);border-color:var(--accent-dim);background:var(--accent-soft)}
+.insp-rail{
+  width:30px;flex:none;
+  background:var(--bg-panel);
+  border-left:1px solid var(--line-soft);
+  display:none;
+  flex-direction:column;align-items:center;
+  padding-top:14px;
+}
+.insp-rail.show{display:flex}
+.insp-expand{
+  width:22px;height:22px;border-radius:5px;
+  border:1px solid var(--line);background:transparent;
+  color:var(--text-3);font-size:11px;cursor:pointer;
+  transition:all .15s;font-family:inherit;line-height:1;
+}
+.insp-expand:hover{color:var(--accent);border-color:var(--accent-dim)}
+
+/* 说明页 */
+.guide-p{font-size:13px;color:var(--text-2);line-height:1.8;margin-bottom:10px}
+.step-list{list-style:none;margin:6px 0 12px}
+.step-list li{
+  display:flex;gap:10px;align-items:flex-start;
+  font-size:13px;color:var(--text-2);line-height:1.7;
+  margin-bottom:8px;
+}
+.step-num{
+  width:19px;height:19px;border-radius:50%;flex:none;
+  background:var(--accent-soft);color:var(--accent);
+  font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  margin-top:2px;
+}
+.tip-box{
+  border-left:3px solid var(--accent-dim);
+  background:var(--accent-soft);
+  border-radius:0 7px 7px 0;
+  padding:10px 14px;font-size:12.5px;color:var(--text-2);
+  line-height:1.7;margin:10px 0;
+}
+
+/* 非标签页的滚动容器 */
+.scroll-page{flex:1;min-height:0;overflow-y:auto;padding:20px 28px 40px;max-width:1060px;width:100%;margin:0 auto}
+
+/* 滚动条 */
+::-webkit-scrollbar{width:9px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.09);border-radius:5px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.16)}
+::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+
+<!-- ================= 左栏 ================= -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">G</div>
+    <div>
+      <div class="brand-name">GameBot 配置器</div>
+      <div class="brand-sub">九种兵器2 · 自动化</div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-item active" data-page="plan" onclick="switchPage(this)"><span class="nav-ico">▤</span>方案</div>
+    <div class="nav-item" data-page="account" onclick="switchPage(this)"><span class="nav-ico">♟</span>账号管理</div>
+    <div class="nav-item" data-page="guide" onclick="switchPage(this)"><span class="nav-ico">?</span>使用说明</div>
+    <div class="nav-item" data-page="setting" onclick="switchPage(this)"><span class="nav-ico">⚙</span>系统设置</div>
+  </nav>
+
+  <div class="plan-pane" id="planPane">
+    <div class="search-box">
+      <span class="search-icon">⌕</span>
+      <input type="text" placeholder="搜索方案…">
+    </div>
+    <div class="plan-list">
+
+      <div class="plan-group">
+        <div class="group-head2" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span class="group-arrow"></span><span class="group-name">多局无尽</span><span class="group-count">2</span>
+        </div>
+        <div class="group-items">
+          <div class="plan-card active">
+            <div class="plan-name">无尽刷分·术士</div>
+            <div class="plan-meta">善木木</div>
+            <div class="plan-status"><span class="dot"></span>运行中</div>
+          </div>
+          <div class="plan-card">
+            <div class="plan-name">无尽刷分·剑圣</div>
+            <div class="plan-meta">善木木</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-group">
+        <div class="group-head2" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span class="group-arrow"></span><span class="group-name">钓鱼挂机</span><span class="group-count">1</span>
+        </div>
+        <div class="group-items">
+          <div class="plan-card">
+            <div class="plan-name">钓鱼挂机</div>
+            <div class="plan-meta">山大王</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-group">
+        <div class="group-head2" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span class="group-arrow"></span><span class="group-name">巡逻拾荒</span><span class="group-count">1</span>
+        </div>
+        <div class="group-items">
+          <div class="plan-card">
+            <div class="plan-name">巡逻拾荒·夜</div>
+            <div class="plan-meta">山大王</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-group collapsed">
+        <div class="group-head2" onclick="this.parentElement.classList.toggle('collapsed')">
+          <span class="group-arrow"></span><span class="group-name">圣痕强化</span><span class="group-count">1</span>
+        </div>
+        <div class="group-items">
+          <div class="plan-card">
+            <div class="plan-name">圣痕升级·主力</div>
+            <div class="plan-meta">善木木</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="sidebar-footer">
+      <button class="btn-new">+ 新建方案</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ================= 中栏 ================= -->
+<main class="main">
+
+  <!-- ======== 页面：方案（标签页） ======== -->
+  <div class="page active" id="page-plan">
+    <div class="main-inner">
+      <div class="main-head">
+        <div>
+          <div class="main-title">无尽刷分·术士</div>
+          <div class="main-crumb">基于任务「多局无尽」 · 上次修改于 2026-11-25 21:14</div>
+        </div>
+        <div class="head-actions">
+          <button class="btn">复制方案</button>
+          <button class="btn btn-primary"><span class="play-ico">▶</span> 启动</button>
+        </div>
+      </div>
+
+      <div class="cards-scroll">
+       <div class="cards">
+
+      <!-- 任务配置 -->
+      <section class="group card-basic">
+          <div class="group-head">
+            <div class="group-title">任务配置</div>
+            <div class="group-sub">任务与账号</div>
+          </div>
+          <div class="group-body">
+            <div class="form-grid">
+              <div class="grid-cell">
+                <div class="g-label">游戏账号</div>
+                <div class="g-ctrl">
+                  <select class="select">
+                    <option selected>善木木</option>
+                    <option>山大王</option>
+                    <option>风之语</option>
+                  </select>
+                </div>
+                <div class="g-hint">KK 平台昵称，多开按账号隔离</div>
+              </div>
+              <div class="grid-cell">
+                <div class="g-label">英雄</div>
+                <div class="g-ctrl">
+                  <select class="select">
+                    <option selected>术士</option>
+                    <option>剑圣</option>
+                    <option>月之女祭司</option>
+                  </select>
+                </div>
+                <div class="g-hint">切换英雄自动带出技能装备</div>
+              </div>
+              <div class="grid-cell">
+                <div class="g-label">刷局机关数<span class="badge-mod">已改</span></div>
+                <div class="g-ctrl">
+                  <div class="stepper">
+                    <button>−</button>
+                    <input type="text" value="20" readonly>
+                    <button>+</button>
+                  </div>
+                </div>
+                <div class="g-hint">继承默认 8，已覆盖为 20</div>
+              </div>
+              <div class="grid-cell">
+                <div class="g-label">每局等待（秒）</div>
+                <div class="g-ctrl">
+                  <input class="num-input" type="text" value="180">
+                </div>
+                <div class="g-hint">局间等待，避免掉线检测</div>
+              </div>
+            </div>
+          </div>
+      </section>
+
+      <!-- 英雄配置（物品栏 + 战斗开关 + 技能组） -->
+      <section class="group card-hero">
+          <div class="group-head">
+            <div class="group-title">英雄配置</div>
+            <div class="group-sub">物品栏 · 战斗开关 · 技能组</div>
+          </div>
+          <div class="group-body">
+           <div class="hero-section inv-section">
+            <div class="sec-head">
+              <div class="sec-title">物品栏</div>
+              <div class="sec-note">快捷键 Q W E R T Y 已在 KK 平台配置</div>
+            </div>
+            <div class="inv-row">
+              <div class="slot">
+                <div class="slot-box" style="background:linear-gradient(135deg,#3d5a3d,#2c422c);color:#8fce8f"><span class="slot-key">Q</span>宠</div>
+                <div class="slot-name">宠物食品</div>
+              </div>
+              <div class="slot">
+                <div class="slot-box" style="background:linear-gradient(135deg,#5a4a2c,#423620);color:#e0b86a"><span class="slot-key">W</span>复</div>
+                <div class="slot-name">复活十字</div>
+              </div>
+              <div class="slot">
+                <div class="slot-box" style="background:linear-gradient(135deg,#2c4a5a,#203642);color:#6ab8e0"><span class="slot-key">E</span>魔</div>
+                <div class="slot-name">魔法药水</div>
+              </div>
+              <div class="slot">
+                <div class="slot-box" style="background:linear-gradient(135deg,#5a2c3a,#422029);color:#e06a8a"><span class="slot-key">R</span>血</div>
+                <div class="slot-name">生命药水</div>
+              </div>
+              <div class="slot">
+                <div class="slot-box" style="background:linear-gradient(135deg,#4a2c5a,#362042);color:#b06ae0"><span class="slot-key">T</span>传</div>
+                <div class="slot-name">传送权杖</div>
+              </div>
+              <div class="slot empty">
+                <div class="slot-box"><span class="slot-key">Y</span>+<br>点击添加</div>
+                <div class="slot-name" style="color:var(--text-3)">空位</div>
+              </div>
+            </div>
+           </div>
+           <div class="hero-lower">
+            <div class="hero-section sw-block">
+             <div class="sec-head"><div class="sec-title">战斗开关</div></div>
+              <div class="sw-row">
+                <div class="sw-name">自动吃碎片</div>
+                <label class="switch"><input type="checkbox" checked><span class="track"></span><span class="thumb"></span></label>
+                <div class="sw-hint">拾取碎片后自动使用</div>
+              </div>
+              <div class="sw-row">
+                <div class="sw-name">圣痕系统</div>
+                <label class="switch"><input type="checkbox"><span class="track"></span><span class="thumb"></span></label>
+                <div class="sw-hint">自动强化与洗炼</div>
+              </div>
+              <div class="sw-row">
+                <div class="sw-name">卡片附魔</div>
+                <label class="switch"><input type="checkbox" checked><span class="track"></span><span class="thumb"></span></label>
+                <div class="sw-hint">满卡时自动合成</div>
+              </div>
+             </div>
+            <div class="hero-section skill-block">
+             <div class="sec-head">
+               <div class="sec-title">技能组</div>
+               <span class="readonly-tag" title="技能组跟随英雄配置，不可在此修改">只读</span>
+             </div>
+              <div class="skill-row">
+                <div class="skill-card selected" style="background:linear-gradient(135deg,rgba(90,110,150,.28),rgba(60,75,105,.22))">
+                  <span class="skill-key">Q</span>
+                  <div class="skill-name">轨道炮</div>
+                  <div class="skill-desc">地面范围 · 目标区域施放</div>
+                </div>
+                <div class="skill-card" style="background:linear-gradient(135deg,rgba(100,90,140,.26),rgba(70,62,100,.2))">
+                  <span class="skill-key">T</span>
+                  <div class="skill-name">舰队信标</div>
+                  <div class="skill-desc">地面范围 · 目标区域施放</div>
+                </div>
+                <div class="skill-card" style="background:linear-gradient(135deg,rgba(80,130,110,.24),rgba(55,90,78,.18))">
+                  <span class="skill-key">R</span>
+                  <div class="skill-name">相位作战服</div>
+                  <div class="skill-desc">自身 · 即时施放</div>
+                </div>
+              </div>
+              <div class="seq-row">
+                <span class="seq-label">学习技能顺序</span>
+                <span class="seq-node">第1行第1列</span><span class="seq-arrow">→</span>
+                <span class="seq-node">第1行第3列</span><span class="seq-arrow">→</span>
+                <span class="seq-node">第1行第1列</span><span class="seq-arrow">→</span>
+                <span class="seq-node">第1行第1列</span>
+              </div>
+             </div>
+            </div>
+          </div>
+      </section>
+
+      <!-- 路线配置 -->
+      <section class="group card-route">
+          <div class="group-head">
+            <div class="group-head-row">
+              <div>
+                <div class="group-title">路线配置</div>
+                <div class="group-sub">巡逻路线与行为 · 共 4 个点位</div>
+              </div>
+              <button class="btn-sm">编辑路线</button>
+            </div>
+          </div>
+          <div class="group-body">
+            <table class="data-table">
+              <thead>
+                <tr><th style="width:48px">序号</th><th>坐标</th><th style="width:80px">停留(秒)</th><th style="width:80px">移动方式</th><th>动作</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td class="mono">(320, 240)</td><td>5</td><td>跑步</td><td style="color:var(--text-3)">——</td></tr>
+                <tr><td>2</td><td class="mono">(580, 240)</td><td>5</td><td>跑步</td><td><span class="tag item">使用物品 · 宠物食品</span></td></tr>
+                <tr><td>3</td><td class="mono">(580, 460)</td><td>8</td><td>跑步</td><td style="color:var(--text-3)">——</td></tr>
+                <tr><td>4</td><td class="mono">(320, 460)</td><td>3</td><td>传送</td><td><span class="tag">释放技能 · 地狱火</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+      </section>
+
+      <!-- 高级配置 -->
+      <section class="group card-adv">
+          <div class="group-head">
+            <div class="group-title">高级配置</div>
+            <div class="group-sub">非常用参数，视情况调整</div>
+          </div>
+          <div class="group-body">
+            <div class="form-row">
+              <div class="f-label">查询任务指令</div>
+              <div class="f-ctrl"><input class="num-input" type="text" value="-rw" style="width:120px"></div>
+              <div class="f-hint">游戏内查询任务进度的聊天指令，改动地图后可能需要调整</div>
+            </div>
+            <div class="form-row">
+              <div class="f-label">地图难度</div>
+              <div class="f-ctrl">
+                <select class="select"><option selected>难三 · 无尽模式</option><option>难二</option></select>
+              </div>
+              <div class="f-hint">需与房间创建时的难度一致</div>
+            </div>
+          </div>
+      </section>
+
+       </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======== 页面：账号管理 ======== -->
+  <div class="page" id="page-account">
+    <div class="scroll-page">
+      <div class="main-head">
+        <div>
+          <div class="main-title">账号管理</div>
+          <div class="main-crumb">KK 平台游戏账号，多开时每个账号独立窗口与配置</div>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-primary">+ 新增账号</button>
+        </div>
+      </div>
+
+      <section class="group">
+        <div class="group-head">
+          <div class="group-title">已登记账号</div>
+          <div class="group-sub">共 3 个账号 · 浮窗 Y 偏移用于多开时错开悬浮控制条</div>
+        </div>
+        <div class="group-body">
+          <table class="data-table">
+            <thead>
+              <tr><th>昵称</th><th style="width:110px">浮窗 Y 偏移</th><th style="width:100px">状态</th><th>备注</th><th style="width:130px">操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>善木木</td>
+                <td class="mono">0</td>
+                <td><span class="tag" style="background:rgba(76,195,138,.12);color:var(--green)">运行中</span></td>
+                <td>主力号，无尽刷分</td>
+                <td><button class="btn-sm">编辑</button> <button class="btn-sm">删除</button></td>
+              </tr>
+              <tr>
+                <td>山大王</td>
+                <td class="mono">120</td>
+                <td><span class="tag">空闲</span></td>
+                <td>小号，钓鱼与拾荒</td>
+                <td><button class="btn-sm">编辑</button> <button class="btn-sm">删除</button></td>
+              </tr>
+              <tr>
+                <td>风之语</td>
+                <td class="mono">240</td>
+                <td><span class="tag">空闲</span></td>
+                <td>备用号</td>
+                <td><button class="btn-sm">编辑</button> <button class="btn-sm">删除</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head">
+          <div class="group-title">多开说明</div>
+        </div>
+        <div class="group-body">
+          <div class="tip-box" style="margin:4px 0 8px">
+            多开场景下请确保各 KK 客户端未使用过「切换账号」功能；切换过账号须重启该客户端，否则脚本会错认窗口归属。
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ======== 页面：使用说明 ======== -->
+  <div class="page" id="page-guide">
+    <div class="scroll-page">
+      <div class="main-head">
+        <div>
+          <div class="main-title">使用说明</div>
+          <div class="main-crumb">快速上手与常见问题</div>
+        </div>
+      </div>
+
+      <section class="group">
+        <div class="group-head">
+          <div class="group-title">快速开始</div>
+          <div class="group-sub">三步跑起你的第一个方案</div>
+        </div>
+        <div class="group-body">
+          <ul class="step-list">
+            <li><span class="step-num">1</span>在「账号管理」中登记你的 KK 平台昵称，并用该账号在 KK 上创建好密码房，停留在房间内。</li>
+            <li><span class="step-num">2</span>回到「方案」页，新建或选择一个方案，确认账号、英雄与物品栏配置无误。</li>
+            <li><span class="step-num">3</span>点击右上角「▶ 启动」，浮窗出现后按 NumPad+ 开始运行，NumPad- 随时停止。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head">
+          <div class="group-title">多开注意事项</div>
+        </div>
+        <div class="group-body">
+          <p class="guide-p">同一台机器跑多个账号时，每个方案必须绑定不同的游戏账号，且各账号的浮窗 Y 偏移要错开，避免悬浮控制条重叠。</p>
+          <div class="tip-box">
+            浮窗停止键 NumPad- 是全局热键，两个脚本同时按会一起停止；需要单独停止某个实例时，请点该实例浮窗上的 ✕ 按钮。
+          </div>
+          <p class="guide-p">更多细节请参阅随包附带的《版本更新说明.txt》与项目文档。</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ======== 页面：系统设置 ======== -->
+  <div class="page" id="page-setting">
+    <div class="scroll-page">
+      <div class="main-head">
+        <div>
+          <div class="main-title">系统设置</div>
+          <div class="main-crumb">配置器全局选项</div>
+        </div>
+      </div>
+
+      <section class="group">
+        <div class="group-head">
+          <div class="group-title">配置备份</div>
+          <div class="group-sub">导出全部方案与账号配置，用于迁移或备份</div>
+        </div>
+        <div class="group-body">
+          <div class="form-row">
+            <div class="f-label">导出配置</div>
+            <div class="f-ctrl"><button class="btn btn-sm" style="height:30px">导出到文件…</button></div>
+            <div class="f-hint">打包全部方案、账号与英雄覆盖配置为单个文件</div>
+          </div>
+          <div class="form-row">
+            <div class="f-label">导入配置</div>
+            <div class="f-ctrl"><button class="btn btn-sm" style="height:30px">从文件导入…</button></div>
+            <div class="f-hint">导入前会自动备份当前配置</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head">
+          <div class="group-title">界面</div>
+        </div>
+        <div class="group-body">
+          <div class="form-row">
+            <div class="f-label">启动时检查更新</div>
+            <div class="f-ctrl">
+              <div class="switch-wrap">
+                <label class="switch"><input type="checkbox" checked><span class="track"></span><span class="thumb"></span></label>
+                <span class="lbl">已开启</span>
+              </div>
+            </div>
+            <div class="f-hint">有新版本时在标题栏提示</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+</main>
+
+<!-- ================= 右栏 ================= -->
+<aside class="inspector" id="inspector">
+  <button class="insp-collapse" onclick="toggleInspector()" title="收起面板">»</button>
+  <div class="insp-title">轨道炮</div>
+  <div class="insp-desc">术士主力输出技能，向目标区域施放轨道炮打击。冷却时间短，是巡逻路线中清怪的核心手段。</div>
+
+  <div class="insp-divider"></div>
+
+  <div class="insp-sec-title">取值来源</div>
+  <div class="src-stack">
+    <div class="src-card">
+      <div class="src-badge gray">未修改</div>
+      <div class="src-who">英雄 · 火焰头槌（hxd.toml）</div>
+      <div class="src-val" style="font-size:12.5px;font-weight:500;color:var(--text-2)">出厂配置 · 快捷键 Q</div>
+    </div>
+  </div>
+  <div class="insp-desc" style="margin-top:14px;font-size:12px;color:var(--text-3)">该技能为英雄层出厂配置，所有使用术士的方案共用，如需调整请修改英雄配置文件。</div>
+</aside>
+<div class="insp-rail" id="inspRail">
+  <button class="insp-expand" onclick="toggleInspector()" title="展开详情面板">«</button>
+</div>
+
+<script>
+function switchPage(el){
+  var page=el.getAttribute('data-page');
+  document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active')});
+  el.classList.add('active');
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});
+  document.getElementById('page-'+page).classList.add('active');
+  document.getElementById('planPane').style.display=(page==='plan')?'flex':'none';
+  var insp=document.getElementById('inspector');
+  var rail=document.getElementById('inspRail');
+  if(page==='plan'){
+    if(!insp.dataset.collapsed){insp.classList.remove('hidden-panel')}
+    if(insp.dataset.collapsed){rail.classList.add('show')}
+  }else{
+    insp.classList.add('hidden-panel');
+    rail.classList.remove('show');
+  }
+}
+function toggleInspector(){
+  var insp=document.getElementById('inspector');
+  var rail=document.getElementById('inspRail');
+  var collapsed=insp.classList.toggle('hidden-panel');
+  if(collapsed){insp.dataset.collapsed='1';rail.classList.add('show')}
+  else{delete insp.dataset.collapsed;rail.classList.remove('show')}
+}
+</script>
+</body>
+</html>

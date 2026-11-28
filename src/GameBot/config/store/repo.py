@@ -1,0 +1,165 @@
+"""用户配置库 CRUD — 账号/方案/补丁的读写封装。
+
+scope 编码约定（字符串而非多列，扩展新维度不改表结构）：
+- 'global'               全局，所有任务生效
+- 'task:<task>'          任务级，如 'task:endless.endless'
+- 'account:<nickname>'   账号级，该账号所有方案生效
+- 'profile:<id>'         方案级，最具体，优先级最高
+"""
+
+import json
+import sqlite3
+from typing import Any, Optional
+
+
+# ------------------------------ 账号 ------------------------------
+
+def create_account(conn: sqlite3.Connection, nickname: str, float_y: int = 100, note: str = "") -> None:
+    conn.execute(
+        "INSERT INTO accounts(nickname, float_y, note) VALUES (?, ?, ?)",
+        (nickname, float_y, note),
+    )
+    conn.commit()
+
+
+def list_accounts(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute("SELECT nickname, float_y, note FROM accounts ORDER BY nickname").fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_account(conn: sqlite3.Connection, nickname: str) -> None:
+    conn.execute("DELETE FROM accounts WHERE nickname = ?", (nickname,))
+    # 账号级补丁一并清理（方案靠外键级联）
+    conn.execute("DELETE FROM overrides WHERE scope = ?", (f"account:{nickname}",))
+    conn.commit()
+
+
+# ------------------------------ 方案 ------------------------------
+
+def create_profile(conn: sqlite3.Connection, name: str, task: str, account: str, hero: str = "") -> int:
+    cur = conn.execute(
+        "INSERT INTO profiles(name, task, account, hero) VALUES (?, ?, ?, ?)",
+        (name, task, account, hero),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def copy_profile(conn: sqlite3.Connection, profile_id: int, new_name: str) -> int:
+    """复制方案及其全部 profile 级补丁。"""
+    row = conn.execute("SELECT task, account, hero FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+    if row is None:
+        raise KeyError(f"方案不存在: {profile_id}")
+    new_id = create_profile(conn, new_name, row["task"], row["account"], row["hero"])
+    rows = conn.execute(
+        "SELECT path, value FROM overrides WHERE scope = ?", (f"profile:{profile_id}",)
+    ).fetchall()
+    for r in rows:
+        conn.execute(
+            "INSERT INTO overrides(scope, path, value) VALUES (?, ?, ?)",
+            (f"profile:{new_id}", r["path"], r["value"]),
+        )
+    conn.commit()
+    return new_id
+
+
+def list_profiles(conn: sqlite3.Connection, task: Optional[str] = None) -> list[dict]:
+    sql = "SELECT id, name, task, account, hero, enabled, created_at FROM profiles"
+    args: tuple = ()
+    if task:
+        sql += " WHERE task = ?"
+        args = (task,)
+    sql += " ORDER BY id"
+    return [dict(r) for r in conn.execute(sql, args).fetchall()]
+
+
+def get_profile(conn: sqlite3.Connection, profile_id: int) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT id, name, task, account, hero, enabled, created_at FROM profiles WHERE id = ?",
+        (profile_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def update_profile_hero(conn: sqlite3.Connection, profile_id: int, hero: str) -> None:
+    conn.execute("UPDATE profiles SET hero = ? WHERE id = ?", (hero, profile_id))
+    conn.commit()
+
+
+def delete_profile(conn: sqlite3.Connection, profile_id: int) -> None:
+    conn.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
+    conn.execute("DELETE FROM overrides WHERE scope = ?", (f"profile:{profile_id}",))
+    conn.commit()
+
+
+# ------------------------------ 补丁 ------------------------------
+
+def upsert_override(conn: sqlite3.Connection, scope: str, path: str, value: Any) -> None:
+    """写入补丁（同 scope+path 覆盖）；重新写入时复位为 active。"""
+    payload = json.dumps(value, ensure_ascii=False)
+    conn.execute(
+        """INSERT INTO overrides(scope, path, value, status, updated_at)
+           VALUES (?, ?, ?, 'active', datetime('now', 'localtime'))
+           ON CONFLICT(scope, path)
+           DO UPDATE SET value = excluded.value, status = 'active',
+                         updated_at = excluded.updated_at""",
+        (scope, path, payload),
+    )
+    conn.commit()
+
+
+def delete_override(conn: sqlite3.Connection, scope: str, path: str) -> None:
+    conn.execute("DELETE FROM overrides WHERE scope = ? AND path = ?", (scope, path))
+    conn.commit()
+
+
+def delete_override_by_id(conn: sqlite3.Connection, override_id: int) -> None:
+    conn.execute("DELETE FROM overrides WHERE id = ?", (override_id,))
+    conn.commit()
+
+
+def _decode(row: sqlite3.Row) -> dict:
+    d = dict(row)
+    try:
+        d["value"] = json.loads(d["value"])
+    except (json.JSONDecodeError, TypeError):
+        pass  # 损坏数据原样返回，交由校验层标记失效
+    return d
+
+
+def list_overrides_for(
+    conn: sqlite3.Connection,
+    task: Optional[str] = None,
+    account: Optional[str] = None,
+    profile_id: Optional[int] = None,
+) -> list[dict]:
+    """取与上下文相关的全部补丁（global 必含，其余按提供的维度）。"""
+    scopes = ["'global'"]
+    args: list[Any] = []
+    if task:
+        scopes.append("?")
+        args.append(f"task:{task}")
+    if account:
+        scopes.append("?")
+        args.append(f"account:{account}")
+    if profile_id is not None:
+        scopes.append("?")
+        args.append(f"profile:{profile_id}")
+    sql = f"SELECT id, scope, path, value, status, updated_at FROM overrides WHERE scope IN ({','.join(scopes)})"
+    rows = conn.execute(sql, args).fetchall()
+    return [_decode(r) for r in rows]
+
+
+def list_orphaned_overrides(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        "SELECT id, scope, path, value, status, updated_at FROM overrides WHERE status = 'orphaned'"
+    ).fetchall()
+    return [_decode(r) for r in rows]
+
+
+def mark_orphaned(conn: sqlite3.Connection, override_id: int, orphaned: bool = True) -> None:
+    conn.execute(
+        "UPDATE overrides SET status = ? WHERE id = ?",
+        ("orphaned" if orphaned else "active", override_id),
+    )
+    conn.commit()
