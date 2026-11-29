@@ -142,10 +142,21 @@ class WindDragonTask:
         target_coords 等差异项；旧格式的数值 id 仍兼容。"""
         pool = self.hero_cfg.get("skills", [])
         by_name = {s.get("desc"): s for s in pool if s.get("desc")}
+        by_name_key = {
+            (s.get("desc"), str(s.get("key", "")).lower()): s
+            for s in pool
+            if s.get("desc") and s.get("key")
+        }
         by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
         skills = []
         for s in self.cfg.get("skills", []):
-            base = by_name.get(s.get("skill")) or by_id.get(s.get("id"))
+            base = None
+            # 技能池按快捷键分组重复定义时（如构造师组合技能可落任意格子），
+            # 任务侧同时给出 skill 与 key，优先按 desc+key 精确匹配格子条目
+            if s.get("skill") and s.get("key"):
+                base = by_name_key.get((s["skill"], str(s["key"]).lower()))
+            if base is None:
+                base = by_name.get(s.get("skill")) or by_id.get(s.get("id"))
             if not base and not (s.get("key") and s.get("image") and s.get("grid")):
                 logger.warning(
                     f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过'

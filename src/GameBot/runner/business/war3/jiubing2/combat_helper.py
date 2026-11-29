@@ -106,10 +106,21 @@ class CombatHelper:
             return []
         pool = self.hero_cfg.get("skills", [])
         by_name = {s.get("desc"): s for s in pool if s.get("desc")}
+        by_name_key = {
+            (s.get("desc"), str(s.get("key", "")).lower()): s
+            for s in pool
+            if s.get("desc") and s.get("key")
+        }
         by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
         result = []
         for skill_cfg in point_skills:
-            base = by_name.get(skill_cfg.get("skill"))
+            base = None
+            # 技能池按快捷键分组重复定义时（如构造师组合技能可落任意格子），
+            # 路线点同时给出 skill 与 key，优先按 desc+key 精确匹配格子条目
+            if skill_cfg.get("skill") and skill_cfg.get("key"):
+                base = by_name_key.get((skill_cfg["skill"], str(skill_cfg["key"]).lower()))
+            if base is None:
+                base = by_name.get(skill_cfg.get("skill"))
             if base is None and skill_cfg.get("id") is not None:
                 base = by_id.get(skill_cfg["id"])  # 兼容旧数值 id 引用
             if base is not None:
