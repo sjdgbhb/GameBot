@@ -134,7 +134,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>不配置英雄技能则全程平A；配置后按五格技能战斗</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
                   </div>
                 </div>
               </div>
@@ -297,7 +297,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品栏需含远古森林外围入口传送卷轴（黑石→森之城转场）！</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -327,7 +327,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>别带辉耀等被动AOE技能，容易提前烫死怪导致任务无法完成！</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -357,7 +357,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -439,7 +439,7 @@
               </div>
 
               <!-- 技能池：固定五格 Q/W/E/R/T；组合英雄的候选随已有链自动收敛 -->
-              <div v-if="ptype !== 'fishing'" class="sub-card skill-card-block">
+              <div v-if="ptype !== 'fishing' && store.heroKey" class="sub-card skill-card-block">
                 <div class="sub-title">技能池<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>配置任务所需的技能</n-tooltip></div>
                 <div class="skill-chain-list">
                   <div v-for="key in SKILL_SLOT_KEYS" :key="key" class="chain-row">
@@ -538,7 +538,10 @@
             <div v-if="ptype === 'patrol'" class="form-row route-scheme-row">
               <div class="f-label">巡逻路线</div>
               <div class="f-ctrl route-scheme-ctrl">
-                <n-select v-model:value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium" />
+                <n-select
+                  :value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium"
+                  @update:value="v => { store.applyPatrolScheme(v); message.warning('路线已整体替换为预设副本，之后的修改互不影响') }"
+                />
               </div>
             </div>
 
@@ -788,20 +791,12 @@
 
             <!-- patrol：喂食/清理附近间隔 + 地图难度 -->
             <template v-else-if="ptype === 'patrol'">
-              <div class="form-row">
-                <div class="f-label">喂食间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>目标装备集齐（或储物箱满）后进入仅喂宠物模式，按该间隔喂食</n-tooltip></div>
-                <div class="f-ctrl">
-                  <n-input-number v-model:value="store.patrolForm.feed_only_interval" :min="0" size="medium" :show-button="false" style="width:100%">
-                    <template #suffix><span class="unit-suffix">秒</span></template>
-                  </n-input-number>
-                </div>
-              </div>
             </template>
 
             <!-- fishing：清理附近概率 + 地图难度 -->
             <template v-else-if="ptype === 'fishing'">
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.fishingForm.clear_nearby_probability" :min="0" :max="1" :step="0.1" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -917,7 +912,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.reputationForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -944,7 +939,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.personalForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -963,7 +958,7 @@
             <!-- stigmata：清理附近概率 -->
             <template v-else>
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.stigmataForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -1197,9 +1192,8 @@ function cardHas(row: number, col: number) {
 
 // ============ 路线节点卡片流 ============
 // patrol 只读预览预设节点；stigmata 暂只读预览真实节点（专用编辑器设计待与用户迭代）；endless 可编辑
-const routeReadonly = computed(() => ptype.value === 'patrol' || ptype.value === 'stigmata')
+const routeReadonly = computed(() => ptype.value === 'stigmata')
 const routeCardPoints = computed<RoutePoint[]>(() => {
-  if (ptype.value === 'patrol') return store.patrolSchemePoints
   if (ptype.value === 'stigmata') return store.stigmataRoutePoints
   return store.routePoints
 })

@@ -444,7 +444,9 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
     },
     skillKeys: defaultSkillKeys(heroPools[heroKey] ?? [], (endlessTask.view.skills ?? []).map((s: any) => s.skill)),
     // 路线基线按类型：个人成就用自己的任务分组路线，其余走无尽基线
-    routePoints: adaptPoints(type === 'personal' ? personalTask.view.points : endlessTask.view.points),
+    routePoints: type === 'personal' ? adaptPoints(personalTask.view.points)
+      : type === 'patrol' ? deepClone(routeSchemes[patrolTask.view.route_scheme] ?? [])
+      : adaptPoints(endlessTask.view.points),
   }
 }
 
@@ -758,10 +760,11 @@ export const useMockStore = defineStore('mock', {
   },
   actions: {
     // 英雄切换：写 heroKey，技能格重置为该英雄池默认链，物品栏重置为该英雄真实默认
-    setHero(key: string) {
-      this.heroKey = key
-      this.skillKeys = defaultSkillKeys(this.heroPools[key] ?? [])
-      const inv = this.heroInventories[key] ?? [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))
+    setHero(key: string | null) {
+      // null = 不配置英雄：全程平A，技能池空、物品栏空位起步
+      this.heroKey = key ?? ''
+      this.skillKeys = key ? defaultSkillKeys(this.heroPools[key] ?? []) : { Q: null, W: null, E: null, R: null, T: null }
+      const inv = (key ? this.heroInventories[key] : null) ?? [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))
       this.invSlots = inv.map(s => ({ ...s }))
     },
     // 设置某键位技能并级联清空：元素数大于基准的已选组合技能置 null（链断须重选）。
@@ -816,6 +819,11 @@ export const useMockStore = defineStore('mock', {
     toggleGroup(id: string) {
       const g = this.planGroups.find(x => x.id === id)
       if (g) g.collapsed = !g.collapsed
+    },
+    // 刷装备切换预设：当前路线整体替换为新预设副本（方案随后独立演化）
+    applyPatrolScheme(key: string) {
+      this.patrolForm.route_scheme = key
+      this.routePoints = deepClone(routeSchemes[key] ?? [])
     },
     selectPlan(id: string) {
       if (!id || id === this.activePlanId) return
