@@ -97,6 +97,6 @@ body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
 .equip-unit:focus-within { border-color: rgba(99,179,237,.55); }
 .equip-unit.equip-invalid { border-color: rgba(224,108,90,.8); }
 .equip-unit .eu-name { width: 140px; }
-.equip-unit .eu-count { width: 72px; border-left: 1px solid rgba(255,255,255,.08); }
+.equip-unit .eu-count { width: 54px; border-left: 1px solid rgba(255,255,255,.08); }
 .equip-unit .eu-del { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0 4px; border-radius: 50%; color: #8f8a7d; cursor: pointer; flex: none; }
 .equip-unit .eu-del:hover { color: #e06c5a; background: rgba(224,108,90,.12); }

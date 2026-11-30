@@ -146,7 +146,7 @@
               </div>
               <!-- 目标装备清单 -->
               <div class="equip-section">
-                <div class="sec-head"><div class="sec-title">目标装备<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品栏物品可带可不带，但部分路线需要特定物品（如破碎荒漠需要跳刀）</n-tooltip></div></div>
+                <div class="sec-head"><div class="sec-title">目标装备</div></div>
                 <div class="equip-list">
                   <div v-for="(t, i) in store.patrolTargets" :key="i" class="equip-unit" :class="{ 'equip-invalid': equipInvalid && !t.name?.trim() }">
                     <n-input v-model:value="t.name" placeholder="装备名" size="small" class="eu-name" :bordered="false" />
@@ -397,7 +397,7 @@
             <div class="hero-row">
               <!-- 物品栏（2列×3行，对齐游戏内结构） -->
               <div class="sub-card inv-card">
-                <div class="sub-title">物品栏</div>
+                <div class="sub-title">物品栏<n-tooltip v-if="ptype === 'patrol'" trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品可带可不带，但部分路线动作需要特定物品（如破碎荒漠需要跳刀），缺失时切换路线会提示</n-tooltip></div>
                 <div class="inv-grid">
                   <template v-for="s in store.invSlots" :key="s.slot">
                     <!-- 第6格（拾取）固定不可配置：不弹选择器，视觉弱化 -->
@@ -548,7 +548,7 @@
               <div class="f-ctrl route-scheme-ctrl">
                 <n-select
                   :value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium"
-                  @update:value="v => { store.applyPatrolScheme(v); message.warning('路线已整体替换为预设副本，之后的修改互不影响') }"
+                  @update:value="v => { store.applyPatrolScheme(v); message.warning('路线已整体替换为预设副本，之后的修改互不影响'); checkRouteDeps() }"
                 />
               </div>
             </div>
@@ -1216,6 +1216,31 @@ const routeCardPoints = computed<RoutePoint[]>(() => {
   if (ptype.value === 'stigmata') return store.stigmataRoutePoints
   return store.routePoints
 })
+
+// 路线依赖检测：扫描全部节点动作的物品/技能引用，
+// 物品须在物品栏已配置、技能须在五格技能池已选，缺失即提示用户补配置
+function checkRouteDeps() {
+  const missingItems = new Set<string>()
+  const missingSkills = new Set<string>()
+  for (const pt of store.routePoints) {
+    for (const act of pt.actions) {
+      if (act.type === 'item' && act.item) {
+        if (!store.invSlots.some(s => s.item === act.item)) missingItems.add(store.catalogItem(act.item)?.name ?? act.item)
+      }
+      if (act.type === 'skill' && act.skill) {
+        if (!store.learnedSkills.some(s => s.desc === act.skill)) missingSkills.add(act.skill)
+      }
+    }
+  }
+  const parts: string[] = []
+  if (missingItems.size) parts.push(`物品栏缺少：${[...missingItems].join('、')}`)
+  if (missingSkills.size) parts.push(`技能池未配置：${[...missingSkills].join('、')}`)
+  if (parts.length) {
+    message.error(`路线动作依赖未满足——${parts.join('；')}，请先在英雄配置中补齐`, { duration: 6000 })
+  } else if (store.routePoints.some(pt => pt.actions.length)) {
+    message.success('路线动作依赖检测通过')
+  }
+}
 
 // 坐标双框输入：单轴更新；两轴皆空即 null（未设置），否则 [x, y]（空轴补 0）
 function onPairInput(pt: RoutePoint, field: 'mini_coords' | 'coords', axis: 0 | 1, v: number | null) {
