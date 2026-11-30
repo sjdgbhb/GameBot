@@ -32,6 +32,7 @@ _SNAPSHOT_TASKS = {
     "patrol_loot": "war3.jiubing2.tasks.others.patrol_loot",
     "fishing": "war3.jiubing2.tasks.others.fishing",
     "upgrade_stigmata": "war3.jiubing2.tasks.others.upgrade_stigmata",
+    "paladin_wind_dragon": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon",
 }
 
 _HERO_NS = "war3.jiubing2.heroes."

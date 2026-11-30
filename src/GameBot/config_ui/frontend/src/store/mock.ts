@@ -193,6 +193,7 @@ const endlessTask = snap.tasks.endless
 const patrolTask = snap.tasks.patrol_loot
 const fishingTask = snap.tasks.fishing
 const stigmataTask = snap.tasks.upgrade_stigmata
+const windDragonTask = snap.tasks.paladin_wind_dragon
 
 // 巡逻预设：真实 route_presets（key = preset name）
 const routeSchemes: Record<string, RoutePoint[]> = {}
@@ -268,7 +269,7 @@ function snapOf(s: any): string {
     form: s.form, patrolForm: s.patrolForm, fishingForm: s.fishingForm, stigmataForm: s.stigmataForm,
     invSlots: s.invSlots, stigmataSet: s.stigmataSet, shardPages: s.shardPages,
     cardGrid: s.cardGrid, skillKeys: s.skillKeys, routePoints: s.routePoints,
-    patrolTargets: s.patrolTargets
+    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills
   })
 }
 
@@ -307,6 +308,12 @@ export const useMockStore = defineStore('mock', {
         name: '圣痕强化',
         collapsed: true,
         plans: [{ id: 'p5', name: '圣痕升级·主力', account: '善木木', hero: '萨满' }]
+      },
+      {
+        id: 'g5',
+        name: '圣骑士风龙',
+        collapsed: true,
+        plans: [{ id: 'p6', name: '圣骑士风龙', account: '善木木', hero: '圣骑士' }]
       }
     ] as PlanGroup[],
 
@@ -381,6 +388,30 @@ export const useMockStore = defineStore('mock', {
       difficulty: snap.game.default_difficulty
     },
 
+    // 圣骑士风龙表单：对齐 paladin_wind_dragon 真实结构
+    // （响应式轮询任务——无顺序动作序列，技能列表即动作集+优先级）
+    windDragonForm: {
+      account: '善木木',
+      open_boss: windDragonTask.view.open_boss,
+      max_times: windDragonTask.view.max_times,
+      pet_feed_interval: windDragonTask.view.pet_feed_interval,
+      cast_target_coords: (windDragonTask.view.cast_target_coords ?? [0, 0]).join(','),
+      poll_interval: windDragonTask.view.poll_interval,
+      ready_delay: windDragonTask.view.ready_delay,
+      cast_settle: windDragonTask.view.cast_settle,
+      cast_confirm_time: windDragonTask.view.cast_confirm_time,
+      reselect_idle_time: windDragonTask.view.reselect_idle_time,
+      f1_min_interval: windDragonTask.view.f1_min_interval,
+      boss_open_timeout: windDragonTask.view.boss_open_timeout,
+      boss_reopen_timeout: windDragonTask.view.boss_reopen_timeout,
+      boss_alive_timeout: windDragonTask.view.boss_alive_timeout,
+      boss_alive_interval: windDragonTask.view.boss_alive_interval,
+      icon_sim: windDragonTask.view.icon_sim,
+      difficulty: snap.game.default_difficulty
+    },
+    // 技能优先级列表：顺序 = 轮询优先级（第一个就绪的先放）
+    wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })) as { skill: string }[],
+
     itemCatalog,
     heroInventories,
     heroPools,
@@ -420,12 +451,13 @@ export const useMockStore = defineStore('mock', {
       return snapOf(this) !== this.savedSnapshot
     },
     // 当前选中任务的类型
-    activePlanType(): 'endless' | 'fishing' | 'patrol' | 'stigmata' {
+    activePlanType(): 'endless' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' {
       for (const g of this.planGroups) {
         if (g.plans.some(p => p.id === this.activePlanId)) {
           if (g.id === 'g2') return 'fishing'
           if (g.id === 'g3') return 'patrol'
           if (g.id === 'g4') return 'stigmata'
+          if (g.id === 'g5') return 'wind_dragon'
           return 'endless'
         }
       }
@@ -532,6 +564,26 @@ export const useMockStore = defineStore('mock', {
     },
     clearRoutePoints() {
       this.routePoints.splice(0, this.routePoints.length)
+    },
+    // ============ 风龙技能优先级列表（顺序 = 轮询优先级） ============
+    wdSetSkill(index: number, skill: string | null) {
+      if (this.wdSkills[index] && skill) this.wdSkills[index].skill = skill
+    },
+    wdAddSkill() {
+      // 默认补池内第一个不在列表中的技能，没有则复制末行占位
+      const pool = this.heroPools[this.heroKey] ?? []
+      const used = new Set(this.wdSkills.map(s => s.skill))
+      const next = pool.find(s => !used.has(s.desc))
+      this.wdSkills.push({ skill: next?.desc ?? pool[0]?.desc ?? '' })
+    },
+    wdRemoveSkill(index: number) {
+      this.wdSkills.splice(index, 1)
+    },
+    wdMoveSkill(index: number, dir: -1 | 1) {
+      const j = index + dir
+      if (j < 0 || j >= this.wdSkills.length) return
+      const [row] = this.wdSkills.splice(index, 1)
+      this.wdSkills.splice(j, 0, row)
     },
     insertRoutePoint(pos: number) {
       const n = this.routePoints.length + 1

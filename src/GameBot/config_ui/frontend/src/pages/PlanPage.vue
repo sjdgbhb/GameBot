@@ -152,6 +152,38 @@
               </div>
             </template>
 
+            <!-- wind_dragon（圣骑士风龙）：响应式轮询任务，技能列表在动作配置卡编辑 -->
+            <template v-else-if="ptype === 'wind_dragon'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.windDragonForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意动作配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">打BOSS轮数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>一轮 = 走位开BOSS + 打到BOSS死，0 不限</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.windDragonForm.max_times" :min="0" size="medium" :show-button="false" style="width:100%" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">喂食检测间隔</div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.windDragonForm.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
+                      <template #suffix><span class="unit-suffix">秒</span></template>
+                    </n-input-number>
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata（圣痕强化）：真实字段 combat_mode -->
             <template v-else>
               <div class="form-grid">
@@ -433,6 +465,62 @@
               </div>
             </template>
 
+            <!-- wind_dragon：轮询/施法时序 + BOSS 流程参数 + 地图难度 -->
+            <template v-else-if="ptype === 'wind_dragon'">
+              <div class="form-row">
+                <div class="f-label">轮询间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无技能就绪时的轮询间隔，控制"冷却完毕→施放"的感知延迟</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.windDragonForm.poll_interval" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">就绪延迟<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>图标检测就绪后等待该时长二次确认再施放，防抖减少提前施放吞键</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.windDragonForm.ready_delay" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">施放确认<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按键后需观察到图标变灰才算生效；超时判吞键重按。必须大于技能最大变灰延迟（实测约2s）</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.windDragonForm.cast_confirm_time" :min="0" :step="0.5" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">重选英雄间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>连续无技能就绪超过该秒数按一次F1，防选中丢失卡死</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.windDragonForm.reselect_idle_time" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">BOSS开启超时</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.windDragonForm.boss_open_timeout" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">图标相似度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>技能图标找图相似度（0~1），冷却时图标变灰与就绪态不匹配</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.windDragonForm.icon_sim" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">地图难度</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.windDragonForm.difficulty" :options="store.difficultyOptions" size="medium" />
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata：清理附近概率 + 地图难度 -->
             <template v-else>
               <div class="form-row">
@@ -478,8 +566,38 @@
               </div>
             </div>
 
+            <!-- wind_dragon：技能优先级列表（响应式轮询，无节点序列）+ 瞄准点 -->
+            <template v-if="ptype === 'wind_dragon'">
+              <div class="form-row">
+                <div class="f-label">瞄准点<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>指向性技能的施放目标坐标（客户区），格式 x,y；风龙战斗位置固定统一瞄准</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input v-model:value="store.windDragonForm.cast_target_coords" placeholder="595,921" size="medium" />
+                </div>
+              </div>
+              <div class="wd-list">
+                <div v-for="(row, i) in store.wdSkills" :key="i" class="wd-row">
+                  <span class="wd-badge">{{ i + 1 }}</span>
+                  <n-select
+                    size="small" filterable
+                    :value="row.skill" :options="wdSkillOptions"
+                    @update:value="v => store.wdSetSkill(i, v)"
+                  />
+                  <span class="wd-ops">
+                    <span class="wd-op" :class="{ disabled: i === 0 }" title="上移（优先级提高）" @click="store.wdMoveSkill(i, -1)">↑</span>
+                    <span class="wd-op" :class="{ disabled: i === store.wdSkills.length - 1 }" title="下移（优先级降低）" @click="store.wdMoveSkill(i, 1)">↓</span>
+                    <span class="wd-op wd-op-del" title="删除" @click="store.wdRemoveSkill(i)">×</span>
+                  </span>
+                </div>
+                <n-button size="small" dashed class="wd-add" @click="store.wdAddSkill">
+                  <template #icon><n-icon><AddIcon /></n-icon></template>
+                  添加技能
+                </n-button>
+                <div class="wd-note">顺序即轮询优先级：排最前的就绪技能先放；就绪检测/吞键重按参数在其他配置</div>
+              </div>
+            </template>
+
             <!-- 节点卡片流：一个节点一张卡，按容器宽度自动列数；patrol 只读；可拖拽排序 -->
-            <div class="pt-grid">
+            <div v-if="ptype !== 'wind_dragon'" class="pt-grid">
               <div
                 v-for="(pt, pi) in routeCardPoints" :key="pt.index"
                 class="pt-card"
@@ -659,6 +777,13 @@ function keyRank(k: string) {
   return i === -1 ? 99 : i
 }
 
+// 风龙技能列表下拉：当前英雄池全部条目（键位序 + 拼音序），label 带键位徽标前缀
+const wdSkillOptions = computed(() =>
+  [...(store.heroPools[store.heroKey] ?? [])]
+    .sort((a, b) => keyRank(a.key) - keyRank(b.key) || zhCollator.compare(a.desc, b.desc))
+    .map(s => ({ label: `${s.key} · ${s.desc}`, value: s.desc }))
+)
+
 // ============ 技能格选择 ============
 // 固定五格 Q/W/E/R/T：行首徽章永远显示键位字母，行永不禁用。
 // 组合英雄（构造师/元素法师）的 W/E/R/T 跨格约束：已选 n 个组合技能时，
@@ -725,7 +850,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {
