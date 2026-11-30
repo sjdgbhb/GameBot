@@ -207,15 +207,49 @@ for (const preset of patrolTask.view.route_presets ?? []) {
   routeSchemeOptions.push({ label: SCENE_LABEL[preset.name] ?? preset.name, value: preset.name })
 }
 
-// 英雄默认技能链：切英雄时给每格选该键第一个池条目（元素英雄取元素数最少的基础技）
+// 格子键位 → 对应元素（最后激活的元素决定落格）
+const SLOT_ELEMENT: Record<string, string> = { W: '火', E: '水', R: '土', T: '气' }
+
+// 英雄默认技能链：切英雄时初始化五格选择。
+// 非元素英雄：每格取池内第一条；元素组合英雄（构造师等）必须构造**合法无跳跃元素链**——
+// W/E/R/T 顺序递进，每格元素集合 = 已有链 + 恰好本格元素（四格独立单元素是非法配置：
+// 元素激活是累积过程，不可能同时持有四个单元素技能），链断了即止（后续格留空）
 function defaultSkillKeys(pool: Skill[]): SkillKeys {
   const out: SkillKeys = { Q: null, W: null, E: null, R: null, T: null }
-  for (const k of ['Q', 'W', 'E', 'R', 'T'] as const) {
-    const entries = pool.filter(s => s.key === k)
-    if (!entries.length) continue
-    // 元素技能优先选单元素基础技（元素数最少），非元素池取第一条
-    entries.sort((a, b) => skillElements(a).length - skillElements(b).length || a.id - b.id)
-    out[k] = entries[0].desc
+  const qEntries = pool.filter(s => s.key === 'Q')
+  if (qEntries.length) out.Q = qEntries.sort((a, b) => a.id - b.id)[0].desc
+
+  const isCombo = pool.some(s => s.elements?.length)
+  if (!isCombo) {
+    for (const k of ['W', 'E', 'R', 'T'] as const) {
+      const entries = pool.filter(s => s.key === k)
+      if (entries.length) out[k] = entries.sort((a, b) => a.id - b.id)[0].desc
+    }
+    return out
+  }
+
+  // 组合英雄：按 W→E→R→T 递进构链
+  const chain: string[] = []
+  let chainFirst = ''
+  for (const k of ['W', 'E', 'R', 'T'] as const) {
+    const slotEl = SLOT_ELEMENT[k]
+    const n = chain.length
+    const candidates = pool.filter(s => {
+      if (s.key !== k) return false
+      const elems = skillElements(s)
+      if (elems.length !== n + 1) return false
+      for (const el of chain) if (!elems.includes(el)) return false
+      const added = elems.filter(el => !chain.includes(el))
+      if (!(added.length === 1 && added[0] === slotEl)) return false
+      // 终级技能种类由第一个激活的元素决定，必须承接链首
+      if (elems.length === 4 && chainFirst && elems[0] !== chainFirst) return false
+      return true
+    })
+    if (!candidates.length) break
+    candidates.sort((a, b) => a.id - b.id)
+    out[k] = candidates[0].desc
+    if (!chainFirst) chainFirst = slotEl
+    chain.push(slotEl)
   }
   return out
 }
