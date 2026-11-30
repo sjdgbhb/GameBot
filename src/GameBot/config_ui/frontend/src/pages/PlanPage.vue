@@ -86,6 +86,12 @@
                     <span v-if="levelError" class="field-error">起始层不能大于结束层</span>
                   </div>
                 </div>
+                <div class="grid-cell">
+                  <div class="g-label">读档代码</div>
+                  <div class="g-ctrl">
+                    <n-input v-model:value="store.form.load_save" placeholder="如 -load3" size="medium" clearable />
+                  </div>
+                </div>
               </div>
             </template>
 
@@ -358,6 +364,23 @@
                   <n-input-number v-model:value="store.form.refresh_timer" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">局间间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每局结束退出游戏后，到下一局开始前的等待时间</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.form.loop_interval_time" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">前后台模式</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.form.bind_mode" :options="[
+                    { label: '前台', value: 'foreground' },
+                    { label: '后台', value: 'background' }
+                  ]" size="medium" />
                 </div>
               </div>
               <div class="form-row">

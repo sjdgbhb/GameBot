@@ -122,6 +122,11 @@ def build_snapshot() -> Dict[str, Any]:
             "hero_key": hero_key,
             "hero_name": cfg["hero"].get("name", ""),
             "view": view,
+            # 绑定模式（前后台）：war3/kk 两段链上合并终值
+            "bind_mode": {
+                "war3": cfg.get("war3", {}).get("bind_mode", "foreground"),
+                "kk": cfg.get("kk", {}).get("bind_mode", "foreground"),
+            },
             # 英雄段合并结果（任务/英雄链覆盖后的最终值：物品栏/圣痕/卡牌/神碎）
             "hero": _export_hero(cfg),
         }

@@ -1774,6 +1774,10 @@
     "games": 8,
     "wait_time": 180
    },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "background"
+   },
    "hero": {
     "name": "异界之人",
     "floor_key": "O",
@@ -2321,6 +2325,10 @@
      }
     ]
    },
+   "bind_mode": {
+    "war3": "foreground",
+    "kk": "foreground"
+   },
    "hero": {
     "name": "异界之人",
     "floor_key": "O",
@@ -2763,6 +2771,10 @@
      }
     ]
    },
+   "bind_mode": {
+    "war3": "foreground",
+    "kk": "foreground"
+   },
    "hero": {
     "name": "",
     "floor_key": "",
@@ -2817,6 +2829,10 @@
      "hook_check_interval": 0.005,
      "hook_timeout": 8
     }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "background"
    },
    "hero": {
     "name": "",
@@ -2900,6 +2916,10 @@
      "middle": "中位",
      "lower": "下位"
     }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
    },
    "hero": {
     "name": "",

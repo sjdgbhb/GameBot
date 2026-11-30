@@ -339,7 +339,10 @@ export const useMockStore = defineStore('mock', {
       drink_floor: endlessTask.view.drink_floor,
       pet_feed_interval: endlessTask.view.pet_feed_interval,
       refresh_timer: endlessTask.view.refresh_timer,
-      difficulty: snap.game.default_difficulty
+      difficulty: snap.game.default_difficulty,
+      load_save: endlessTask.hero.load_save ?? '',
+      bind_mode: endlessTask.bind_mode.war3,
+      loop_interval_time: endlessTask.view.loop_interval_time
     },
 
     // 巡逻拾荒表单：对齐 patrol_loot 真实结构（rounds 在 this.patrol 子表）
