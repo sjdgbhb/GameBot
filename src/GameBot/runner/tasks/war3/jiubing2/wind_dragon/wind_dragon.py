@@ -205,8 +205,9 @@ class WindDragonTask:
         return index != -1
 
     def _target_coords(self, skill: dict):
-        """指向性技能目标坐标："center" 或缺省取客户区中心。"""
-        coords = skill.get("target_coords")
+        """指向性技能目标坐标：技能级 target_coords（动作差异项，一般不需要）→
+        任务级 cast_target_coords（本任务施放瞄准点）→ "center"/缺省取客户区中心。"""
+        coords = skill.get("target_coords") or self.cfg.get("cast_target_coords")
         if coords == "center" or not coords:
             return self.client_center
         return coords

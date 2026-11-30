@@ -132,12 +132,20 @@
      "id": 0,
      "desc": "战争号角/兽神之力",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "self"
     },
     {
      "id": 1,
      "desc": "狂怒击",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "enemy",
      "position": "target"
     },
@@ -151,6 +159,10 @@
      "id": 3,
      "desc": "狂暴杀戮",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "self"
     }
    ],
@@ -221,12 +233,20 @@
      "id": 0,
      "desc": "法术重构",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "self"
     },
     {
      "id": 1,
      "desc": "火焰冲击（火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "enemy",
      "position": "target",
      "level": 1,
@@ -238,6 +258,10 @@
      "id": 2,
      "desc": "阿科玛强酸吐息（水火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -251,6 +275,10 @@
      "id": 3,
      "desc": "灼热岩盾（土火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "self",
      "level": 2,
      "elements": [
@@ -263,6 +291,10 @@
      "id": 4,
      "desc": "灼热之风（气火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -276,6 +308,10 @@
      "id": 5,
      "desc": "复苏之光（水土火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 3,
@@ -290,6 +326,10 @@
      "id": 6,
      "desc": "精神风暴（水气火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "self",
      "level": 3,
      "elements": [
@@ -303,6 +343,10 @@
      "id": 7,
      "desc": "流星陨落（土气火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 3,
@@ -317,6 +361,10 @@
      "id": 8,
      "desc": "寒天之钉（水土气火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "enemy",
      "position": "target",
      "level": 4,
@@ -333,6 +381,10 @@
      "id": 9,
      "desc": "奇点裂隙（土水气火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 4,
@@ -349,6 +401,10 @@
      "id": 10,
      "desc": "雷云风暴（气水土火）",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 4,
@@ -365,6 +421,10 @@
      "id": 11,
      "desc": "寒冰爆破（水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "enemy",
      "position": "target",
      "level": 1,
@@ -376,6 +436,10 @@
      "id": 12,
      "desc": "阿科玛强酸吐息（火水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -389,6 +453,10 @@
      "id": 13,
      "desc": "土龙波动（土水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -402,6 +470,10 @@
      "id": 14,
      "desc": "寒冰之环（气水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -415,6 +487,10 @@
      "id": 15,
      "desc": "复苏之光（火土水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 3,
@@ -429,6 +505,10 @@
      "id": 16,
      "desc": "精神风暴（火气水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "self",
      "level": 3,
      "elements": [
@@ -442,6 +522,10 @@
      "id": 17,
      "desc": "魔力火墙（土气水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 3,
@@ -456,6 +540,10 @@
      "id": 18,
      "desc": "奇点裂隙（土火气水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 4,
@@ -472,6 +560,10 @@
      "id": 19,
      "desc": "雷云风暴（气火土水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 4,
@@ -488,6 +580,10 @@
      "id": 20,
      "desc": "燃烧之怒（火土气水）",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "self",
      "level": 4,
      "elements": [
@@ -639,6 +735,10 @@
      "id": 31,
      "desc": "飓风扫荡（气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 1,
@@ -650,6 +750,10 @@
      "id": 32,
      "desc": "灼热之风（火气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -663,6 +767,10 @@
      "id": 33,
      "desc": "寒冰之环（水气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 2,
@@ -676,6 +784,10 @@
      "id": 34,
      "desc": "奥古斯振波（土气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "self",
      "level": 2,
      "elements": [
@@ -688,6 +800,10 @@
      "id": 35,
      "desc": "精神风暴（火水气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "self",
      "level": 3,
      "elements": [
@@ -701,6 +817,10 @@
      "id": 36,
      "desc": "流星陨落（火土气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 3,
@@ -715,6 +835,10 @@
      "id": 37,
      "desc": "魔力火墙（水土气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 3,
@@ -729,6 +853,10 @@
      "id": 38,
      "desc": "寒天之钉（水火土气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "enemy",
      "position": "target",
      "level": 4,
@@ -745,6 +873,10 @@
      "id": 39,
      "desc": "奇点裂隙（土火水气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "level": 4,
@@ -761,6 +893,10 @@
      "id": 40,
      "desc": "燃烧之怒（火水土气）",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "self",
      "level": 4,
      "elements": [
@@ -822,6 +958,10 @@
      "id": 0,
      "desc": "轨道炮",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "ground",
      "position": "target_area"
     },
@@ -829,6 +969,10 @@
      "id": 1,
      "desc": "等离子模块",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "passive",
      "learn_pos": [
       1,
@@ -839,6 +983,10 @@
      "id": 2,
      "desc": "磁轨模块",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "passive",
      "learn_pos": [
       1,
@@ -849,6 +997,10 @@
      "id": 3,
      "desc": "电浆模块",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "passive",
      "learn_pos": [
       1,
@@ -859,6 +1011,10 @@
      "id": 4,
      "desc": "测距透镜",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "passive",
      "learn_pos": [
       1,
@@ -869,6 +1025,10 @@
      "id": 5,
      "desc": "幽灵面罩",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "passive",
      "learn_pos": [
       1,
@@ -879,6 +1039,10 @@
      "id": 6,
      "desc": "脑控装置",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "passive",
      "learn_pos": [
       1,
@@ -919,6 +1083,10 @@
      "id": 10,
      "desc": "舰队信标",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area",
      "learn_pos": [
@@ -1069,12 +1237,20 @@
      "id": 0,
      "desc": "岩石形态",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "self"
     },
     {
      "id": 1,
      "desc": "雷霆之怒",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "self",
      "image": "mk_skill_q_thunder.bmp"
     },
@@ -1082,6 +1258,10 @@
      "id": 2,
      "desc": "毁灭狂暴",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "self",
      "image": "mk_skill_t_rampage.bmp"
     }
@@ -1131,6 +1311,10 @@
      "id": 0,
      "desc": "回旋利刃",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area"
     },
@@ -1138,6 +1322,10 @@
      "id": 1,
      "desc": "跳跃",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "self"
     }
    ],
@@ -1170,6 +1358,10 @@
      "id": 0,
      "desc": "降临",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "self",
      "image": "paladin_skill_q_advent.bmp"
     },
@@ -1177,6 +1369,10 @@
      "id": 1,
      "desc": "光明礼赞",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ground",
      "position": "target_area",
      "image": "paladin_skill_w_hymn.bmp"
@@ -1185,6 +1381,10 @@
      "id": 2,
      "desc": "圣光闪耀",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "ally",
      "position": "target"
     },
@@ -1192,6 +1392,10 @@
      "id": 3,
      "desc": "祝福之锤",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "self"
     },
     {
@@ -1211,6 +1415,10 @@
      "id": 6,
      "desc": "神圣复仇",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "self",
      "image": "paladin_skill_t_vengeance.bmp"
     },
@@ -1218,6 +1426,10 @@
      "id": 7,
      "desc": "生命甲胄",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ally",
      "position": "target"
     },
@@ -1225,6 +1437,10 @@
      "id": 8,
      "desc": "天堂拳",
      "key": "T",
+     "grid": [
+      3,
+      4
+     ],
      "target_type": "ground",
      "position": "target_area"
     }
@@ -1263,6 +1479,10 @@
      "id": 0,
      "desc": "嗜血",
      "key": "Q",
+     "grid": [
+      2,
+      3
+     ],
      "target_type": "self",
      "image": "shaman_skill_q_bloodlust.bmp"
     },
@@ -1270,6 +1490,10 @@
      "id": 1,
      "desc": "岗哨图腾",
      "key": "W",
+     "grid": [
+      3,
+      1
+     ],
      "target_type": "target_area",
      "image": "shaman_skill_w_sentry.bmp"
     },
@@ -1277,6 +1501,10 @@
      "id": 4,
      "desc": "闪电护盾",
      "key": "E",
+     "grid": [
+      3,
+      3
+     ],
      "target_type": "self",
      "image": "shaman_skill_e_lightning_shield.bmp"
     }
@@ -1845,6 +2073,10 @@
       "id": 0,
       "desc": "轨道炮",
       "key": "Q",
+      "grid": [
+       2,
+       3
+      ],
       "target_type": "ground",
       "position": "target_area"
      },
@@ -1852,6 +2084,10 @@
       "id": 1,
       "desc": "等离子模块",
       "key": "W",
+      "grid": [
+       3,
+       1
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -1862,6 +2098,10 @@
       "id": 2,
       "desc": "磁轨模块",
       "key": "W",
+      "grid": [
+       3,
+       1
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -1872,6 +2112,10 @@
       "id": 3,
       "desc": "电浆模块",
       "key": "W",
+      "grid": [
+       3,
+       1
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -1882,6 +2126,10 @@
       "id": 4,
       "desc": "测距透镜",
       "key": "E",
+      "grid": [
+       3,
+       3
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -1892,6 +2140,10 @@
       "id": 5,
       "desc": "幽灵面罩",
       "key": "E",
+      "grid": [
+       3,
+       3
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -1902,6 +2154,10 @@
       "id": 6,
       "desc": "脑控装置",
       "key": "E",
+      "grid": [
+       3,
+       3
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -1942,6 +2198,10 @@
       "id": 10,
       "desc": "舰队信标",
       "key": "T",
+      "grid": [
+       3,
+       4
+      ],
       "target_type": "ground",
       "position": "target_area",
       "learn_pos": [
@@ -2483,6 +2743,10 @@
       "id": 0,
       "desc": "轨道炮",
       "key": "Q",
+      "grid": [
+       2,
+       3
+      ],
       "target_type": "ground",
       "position": "target_area"
      },
@@ -2490,6 +2754,10 @@
       "id": 1,
       "desc": "等离子模块",
       "key": "W",
+      "grid": [
+       3,
+       1
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -2500,6 +2768,10 @@
       "id": 2,
       "desc": "磁轨模块",
       "key": "W",
+      "grid": [
+       3,
+       1
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -2510,6 +2782,10 @@
       "id": 3,
       "desc": "电浆模块",
       "key": "W",
+      "grid": [
+       3,
+       1
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -2520,6 +2796,10 @@
       "id": 4,
       "desc": "测距透镜",
       "key": "E",
+      "grid": [
+       3,
+       3
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -2530,6 +2810,10 @@
       "id": 5,
       "desc": "幽灵面罩",
       "key": "E",
+      "grid": [
+       3,
+       3
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -2540,6 +2824,10 @@
       "id": 6,
       "desc": "脑控装置",
       "key": "E",
+      "grid": [
+       3,
+       3
+      ],
       "target_type": "passive",
       "learn_pos": [
        1,
@@ -2580,6 +2868,10 @@
       "id": 10,
       "desc": "舰队信标",
       "key": "T",
+      "grid": [
+       3,
+       4
+      ],
       "target_type": "ground",
       "position": "target_area",
       "learn_pos": [

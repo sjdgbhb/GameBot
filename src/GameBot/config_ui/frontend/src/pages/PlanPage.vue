@@ -452,10 +452,10 @@
           </n-card>
         </div>
 
-          <!-- 路线配置（fishing 无路线，整张卡不渲染） -->
+          <!-- 动作配置（fishing 无动作序列，整张卡不渲染） -->
           <n-card v-if="ptype !== 'fishing'" class="gb-card card-route" :bordered="true">
             <template #header>
-              <div class="gb-card-title">路线配置</div>
+              <div class="gb-card-title">动作配置</div>
             </template>
             <template v-if="ptype === 'endless'" #header-extra>
               <n-popconfirm @positive-click="store.clearRoutePoints()">
@@ -464,7 +464,7 @@
                     <template #trigger>
                       <n-button size="small" class="hd-btn hd-danger">全部删除</n-button>
                     </template>
-                    删除当前路线配置的所有节点
+                    删除当前动作配置的所有节点
                   </n-tooltip>
                 </template>
                 清空全部路线点？清空后从零设计自己的路线。

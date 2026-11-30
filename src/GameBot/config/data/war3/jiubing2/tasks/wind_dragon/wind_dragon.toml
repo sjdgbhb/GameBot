@@ -42,15 +42,16 @@ icon_delta_color = "101010" # 找图色差
 # 区域比图片小时 FindPic 永远无法匹配。默认 40x30 = 80x60 区域。
 icon_search_half = [40, 30]
 
-# 技能列表：按顺序轮询检测，就绪即放
-#   skill         — 技能名，引用英雄技能池（paladin.toml [hero] skills 的 desc）；
-#                   key/image/targeted 由技能池自动带出（targeted = target_type != "self"）
-#   grid          — 技能面板格子 [行, 列]（1-based，由 skill_panel 公式换算坐标）
-#   target_coords — 指向性技能的目标坐标："center"=客户区中心（缺省），或 [x, y]
+# 指向性技能施放瞄准点（客户区坐标）：本任务风龙战斗位置固定，统一瞄准点；
+# 缺省/"center" 取客户区中心
+cast_target_coords = [595, 921]
 
+# 技能列表：按顺序轮询检测，就绪即放
+#   skill — 技能名，引用英雄技能池（heroes mk.toml [hero] skills 的 desc）；
+#           key/image/targeted/grid 由技能池自动带出（grid 为键位固定面板位置）
 skills = [
-  {skill = "雷霆之怒", grid = [2, 3]},  # Q，自身
-  {skill = "毁灭狂暴", grid = [3, 4]},  # T，自身
+  {skill = "雷霆之怒"},  # Q，自身
+  {skill = "毁灭狂暴"},  # T，自身
 ]
 
 # 后台绑定：覆盖命名空间级默认值（war3.toml/kk.toml 默认 foreground）
