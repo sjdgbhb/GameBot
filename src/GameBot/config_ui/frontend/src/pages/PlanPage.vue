@@ -54,7 +54,7 @@
           <!-- 任务配置 -->
           <n-card class="gb-card card-basic" :bordered="true">
             <template #header>
-              <div class="gb-card-title">基础配置</div>
+              <div class="gb-card-title">常用配置</div>
             </template>
             <!-- endless（多局无尽 / 圣痕兜底） -->
             <template v-if="ptype === 'endless'">
@@ -66,7 +66,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄</div>
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
@@ -78,15 +78,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">重置为15层CD</div>
-                  <div class="g-ctrl">
-                    <n-input-number v-model:value="store.form.wait_time" :min="0" size="medium" :show-button="false" style="width:100%">
-                      <template #suffix><span class="unit-suffix">秒</span></template>
-                    </n-input-number>
-                  </div>
-                </div>
-                <div class="grid-cell">
-                  <div class="g-label">层数</div>
+                  <div class="g-label">层数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>重置类型按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）</n-tooltip></div>
                   <div class="g-ctrl level-range">
                     <n-input-number v-model:value="store.form.min_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
@@ -107,7 +99,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄</div>
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
@@ -164,7 +156,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄</div>
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
@@ -322,12 +314,20 @@
             <template #header>
               <div class="gb-card-title adv-title" @click="advOpen = !advOpen">
                 <ChevronToggle :open="advOpen" />
-                <span>高级配置</span>
+                <span>其他配置</span>
               </div>
             </template>
             <div v-show="advOpen" class="adv-body">
             <!-- endless -->
             <template v-if="ptype === 'endless'">
+              <div class="form-row">
+                <div class="f-label">重置CD</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.form.wait_time" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
               <div class="form-row">
                 <div class="f-label">使用水晶层</div>
                 <div class="f-ctrl">
@@ -607,7 +607,7 @@
 <script setup lang="ts">
 import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, useMessage } from 'naive-ui'
 import ChevronToggle from '../components/ChevronToggle.vue'
-import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon } from '@vicons/ionicons5'
+import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon } from '@vicons/ionicons5'
 import { computed, ref, watch } from 'vue'
 import { useMockStore, parseSkillElements, type RoutePoint, type RouteAction, type Skill } from '../store/mock'
 
