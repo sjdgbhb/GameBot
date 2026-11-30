@@ -95,6 +95,41 @@
               </div>
             </template>
 
+            <!-- endless_single（局内无尽）：玩家手动开局读档学技能，脚本只管局内刷怪循环 -->
+            <template v-else-if="ptype === 'endless_single'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.endlessSingleForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">层数</div>
+                  <div class="g-ctrl level-range">
+                    <n-input-number v-model:value="store.endlessSingleForm.min_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
+                    <span class="level-dash">-</span>
+                    <n-input-number v-model:value="store.endlessSingleForm.max_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
+                    <span v-if="levelErrorSingle" class="field-error">起始层不能大于结束层</span>
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">等待下一层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>当层无尽打完后至下一层开始的刷新时间</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.endlessSingleForm.refresh_timer" :min="0" size="medium" :show-button="false" style="width:100%">
+                      <template #suffix><span class="unit-suffix">秒</span></template>
+                    </n-input-number>
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- patrol（巡逻拾荒 / 刷装备） -->
             <template v-else-if="ptype === 'patrol'">
               <div class="form-grid">
@@ -293,7 +328,7 @@
               </div>
 
               <!-- 圣痕：纵向行单选，再点取消；无选中 = 不启用 -->
-              <div class="sub-card stig-card">
+              <div v-if="ptype !== 'endless_single'" class="sub-card stig-card">
                 <div class="sub-title">圣痕</div>
                 <div class="stig-rows">
                   <div
@@ -305,7 +340,7 @@
               </div>
 
               <!-- 神碎：3 页并排，每页 4 个长条位置；条右端迷你吸收开关（全矩阵单选） -->
-              <div class="sub-card shard-card">
+              <div v-if="ptype !== 'endless_single'" class="sub-card shard-card">
                 <div class="sub-title">神碎<span class="sub-hint">已选 {{ store.shardPages.use_index.length }}/4</span></div>
                 <div class="shard-matrix">
                   <div v-for="page in 3" :key="page" class="shard-page">
@@ -330,7 +365,7 @@
               </div>
 
               <!-- 卡牌：5行×7列矩阵（多选） -->
-              <div class="sub-card card-card">
+              <div v-if="ptype !== 'endless_single'" class="sub-card card-card">
                 <div class="sub-title">卡牌<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>装备对应位置的卡牌</n-tooltip><span class="sub-hint">已选 {{ store.cardGrid.use_index.length }}/8</span></div>
                 <div class="card-matrix">
                   <template v-for="r in 5" :key="r">
@@ -600,6 +635,63 @@
               </div>
             </template>
 
+            <!-- endless_single：局内刷怪循环参数（无重置CD/局数——玩家手动开局） -->
+            <template v-else-if="ptype === 'endless_single'">
+              <div class="form-row">
+                <div class="f-label">使用水晶层</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.endlessSingleForm.use_shard_floor" :min="1" size="medium" :show-button="false" style="width:100%">
+                    <template #prefix><span class="unit-suffix">≥</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">血瓶使用层</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.endlessSingleForm.drink_floor" :min="1" size="medium" :show-button="false" style="width:100%">
+                    <template #prefix><span class="unit-suffix">≥</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">喂宠物间隔</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.endlessSingleForm.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">BOSS死亡提示<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>BOSS死亡后屏幕提示文字（OCR检测），据此计时下一层</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input v-model:value="store.endlessSingleForm.boss_death_text" size="medium" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">死亡检测超时<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>等待BOSS死亡提示的超时时间，超时用当前时间兜底</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.endlessSingleForm.boss_death_timeout" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">前后台模式</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.endlessSingleForm.bind_mode" :options="[
+                    { label: '前台', value: 'foreground' },
+                    { label: '后台', value: 'background' }
+                  ]" size="medium" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">地图难度</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.endlessSingleForm.difficulty" :options="store.difficultyOptions" size="medium" />
+                </div>
+              </div>
+            </template>
+
             <!-- patrol：喂食/清理附近间隔 + 地图难度 -->
             <template v-else-if="ptype === 'patrol'">
               <div class="form-row">
@@ -761,11 +853,16 @@ store.initSnapshot()
 // 当前任务类型：决定整页卡片按哪种字段集渲染
 const ptype = computed(() => store.activePlanType)
 // 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
-const ROUTE_TYPES = new Set(['endless', 'patrol', 'stigmata'])
+const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata'])
 const routeCardTitle = computed(() => ROUTE_TYPES.has(ptype.value) ? '路线配置' : '动作配置')
 // 表单校验：起始层不得大于结束层
 const levelError = computed(() =>
   store.form.min_level != null && store.form.max_level != null && store.form.min_level > store.form.max_level
+)
+// 局内无尽同款层数校验
+const levelErrorSingle = computed(() =>
+  store.endlessSingleForm.min_level != null && store.endlessSingleForm.max_level != null
+  && store.endlessSingleForm.min_level > store.endlessSingleForm.max_level
 )
 // 物品表按拼音排序（物品栏格子选择器用）
 const sortedCatalog = computed(() => [...store.itemCatalog].sort((a, b) => zhCollator.compare(a.name, b.name)))
@@ -851,7 +948,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {

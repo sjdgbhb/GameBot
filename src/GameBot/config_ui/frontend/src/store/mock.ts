@@ -194,6 +194,7 @@ const patrolTask = snap.tasks.patrol_loot
 const fishingTask = snap.tasks.fishing
 const stigmataTask = snap.tasks.upgrade_stigmata
 const windDragonTask = snap.tasks.paladin_wind_dragon
+const endlessSingleTask = snap.tasks.endless_single
 
 // 巡逻预设：真实 route_presets（key = preset name）
 const routeSchemes: Record<string, RoutePoint[]> = {}
@@ -269,7 +270,7 @@ function snapOf(s: any): string {
     form: s.form, patrolForm: s.patrolForm, fishingForm: s.fishingForm, stigmataForm: s.stigmataForm,
     invSlots: s.invSlots, stigmataSet: s.stigmataSet, shardPages: s.shardPages,
     cardGrid: s.cardGrid, skillKeys: s.skillKeys, routePoints: s.routePoints,
-    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills
+    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm
   })
 }
 
@@ -290,6 +291,12 @@ export const useMockStore = defineStore('mock', {
           { id: 'p2', name: '无尽刷分', account: '善木木', hero: '月骑' },
           { id: 'p2b', name: '无尽刷分', account: '风之语', hero: '炎魔' }
         ]
+      },
+      {
+        id: 'g6',
+        name: '局内无尽',
+        collapsed: false,
+        plans: [{ id: 'p7', name: '局内无尽刷分', account: '善木木', hero: heroNames[endlessHeroKey] }]
       },
       {
         id: 'g2',
@@ -388,6 +395,24 @@ export const useMockStore = defineStore('mock', {
       difficulty: snap.game.default_difficulty
     },
 
+    // 局内无尽表单：对齐 endless_single 真实结构。
+    // 与多局的差异语义：无局数/读档/重置CD（玩家手动开局读档，脚本只管局内刷怪循环），
+    // 特有 BOSS 死亡 OCR 检测参数；路线点与多局共享（TOML 层面本就同源）
+    endlessSingleForm: {
+      account: '善木木',
+      min_level: endlessSingleTask.view.min_level,
+      max_level: endlessSingleTask.view.max_level,
+      refresh_timer: endlessSingleTask.view.refresh_timer,
+      use_shard_floor: endlessSingleTask.view.use_shard_floor,
+      drink_floor: endlessSingleTask.view.drink_floor,
+      pet_feed_interval: endlessSingleTask.view.pet_feed_interval,
+      loop_interval_time: endlessSingleTask.view.loop_interval_time,
+      boss_death_text: endlessSingleTask.view.boss_death_text,
+      boss_death_timeout: endlessSingleTask.view.boss_death_timeout,
+      bind_mode: endlessSingleTask.bind_mode?.war3 ?? 'foreground',
+      difficulty: snap.game.default_difficulty
+    },
+
     // 圣骑士风龙表单：对齐 paladin_wind_dragon 真实结构
     // （响应式轮询任务——无顺序动作序列，技能列表即动作集+优先级）
     windDragonForm: {
@@ -451,13 +476,14 @@ export const useMockStore = defineStore('mock', {
       return snapOf(this) !== this.savedSnapshot
     },
     // 当前选中任务的类型
-    activePlanType(): 'endless' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' {
+    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' {
       for (const g of this.planGroups) {
         if (g.plans.some(p => p.id === this.activePlanId)) {
           if (g.id === 'g2') return 'fishing'
           if (g.id === 'g3') return 'patrol'
           if (g.id === 'g4') return 'stigmata'
           if (g.id === 'g5') return 'wind_dragon'
+          if (g.id === 'g6') return 'endless_single'
           return 'endless'
         }
       }
