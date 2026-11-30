@@ -119,14 +119,6 @@
                     <span v-if="levelErrorSingle" class="field-error">起始层不能大于结束层</span>
                   </div>
                 </div>
-                <div class="grid-cell">
-                  <div class="g-label">等待下一层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>当层无尽打完后至下一层开始的刷新时间</n-tooltip></div>
-                  <div class="g-ctrl">
-                    <n-input-number v-model:value="store.endlessSingleForm.refresh_timer" :min="0" size="medium" :show-button="false" style="width:100%">
-                      <template #suffix><span class="unit-suffix">秒</span></template>
-                    </n-input-number>
-                  </div>
-                </div>
               </div>
             </template>
 
@@ -571,14 +563,6 @@
             <!-- endless -->
             <template v-if="ptype === 'endless'">
               <div class="form-row">
-                <div class="f-label">重置CD</div>
-                <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.wait_time" :min="0" size="medium" :show-button="false" style="width:100%">
-                    <template #suffix><span class="unit-suffix">秒</span></template>
-                  </n-input-number>
-                </div>
-              </div>
-              <div class="form-row">
                 <div class="f-label">使用水晶层</div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.form.use_shard_floor" :min="1" size="medium" :show-button="false" style="width:100%">
@@ -598,22 +582,6 @@
                 <div class="f-label">喂宠物间隔</div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.form.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
-                    <template #suffix><span class="unit-suffix">秒</span></template>
-                  </n-input-number>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">等待下一层</div>
-                <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.refresh_timer" :min="0" size="medium" :show-button="false" style="width:100%">
-                    <template #suffix><span class="unit-suffix">秒</span></template>
-                  </n-input-number>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">每局间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每局结束退出游戏后，到下一局开始前的等待时间</n-tooltip></div>
-                <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.loop_interval_time" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -1189,8 +1157,10 @@ const actionTypeOptions = [
 // 动作技能下拉：只列出链上已学习技能（Q + 最多 4 个元素技能），仍按键位分组。
 // 全池 41 条是"能学什么"，动作只能用"实际带了什么"
 const skillNameOptions = computed(() => {
+  // 被动技能不提供选择：动作是主动施放语义，被动不可施放
   const groups = new Map<string, Skill[]>()
   for (const s of store.learnedSkills) {
+    if (s.target_type === 'passive') continue
     if (!groups.has(s.key)) groups.set(s.key, [])
     groups.get(s.key)!.push(s)
   }

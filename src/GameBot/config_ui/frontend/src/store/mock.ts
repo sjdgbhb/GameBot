@@ -269,17 +269,144 @@ function snapOf(s: any): string {
   return JSON.stringify({
     form: s.form, patrolForm: s.patrolForm, fishingForm: s.fishingForm, stigmataForm: s.stigmataForm,
     invSlots: s.invSlots, stigmataSet: s.stigmataSet, shardPages: s.shardPages,
+    heroKey: s.heroKey,
     cardGrid: s.cardGrid, skillKeys: s.skillKeys, routePoints: s.routePoints,
     patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm
   })
 }
 
+// ============ 方案隔离：per-plan 独立草稿 ============
+// 可编辑状态全部方案级私有：切换方案时当前草稿stash、目标草稿恢复；
+// 未保存修改不丢（独立草稿），dirty 按方案各自追踪
+
+// 方案类型 → 基线英雄（新建/首访方案的初始英雄）
+const TYPE_HERO: Record<string, string> = {
+  endless: endlessHeroKey, endless_single: endlessHeroKey,
+  patrol: 'paladin', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin'
+}
+
+function planTypeOfGroup(groups: any[], planId: string): string {
+  for (const g of groups) {
+    if (g.plans.some((p: any) => p.id === planId)) {
+      if (g.id === 'g2') return 'fishing'
+      if (g.id === 'g3') return 'patrol'
+      if (g.id === 'g4') return 'stigmata'
+      if (g.id === 'g5') return 'wind_dragon'
+      if (g.id === 'g6') return 'endless_single'
+      return 'endless'
+    }
+  }
+  return 'endless'
+}
+
+function deepClone<T>(v: T): T { return JSON.parse(JSON.stringify(v)) }
+
+// 方案可编辑状态键（捕获/恢复/基线共用清单）
+const DRAFT_KEYS = [
+  'heroKey', 'form', 'endlessSingleForm', 'patrolForm', 'fishingForm', 'stigmataForm', 'windDragonForm',
+  'invSlots', 'stigmataSet', 'shardPages', 'cardGrid', 'skillKeys', 'routePoints', 'patrolTargets', 'wdSkills'
+] as const
+
+function captureDraft(s: any): Record<string, any> {
+  const d: Record<string, any> = {}
+  for (const k of DRAFT_KEYS) d[k] = deepClone(s[k])
+  return d
+}
+function applyDraft(s: any, d: Record<string, any>) {
+  for (const k of DRAFT_KEYS) if (k in d) s[k] = deepClone(d[k])
+}
+
+// 基线草稿工厂：系统初始方案的干净副本——每次调用产出全新对象，
+// 用户方案从它独立演化（拷贝而非引用，互不影响）
+function buildBaselineDraft(heroKey: string): Record<string, any> {
+  return {
+    heroKey,
+    form: {
+      account: '善木木',
+      games: endlessTask.view.games,
+      wait_time: endlessTask.view.wait_time,
+      min_level: endlessTask.view.min_level,
+      max_level: endlessTask.view.max_level,
+      use_shard_floor: endlessTask.view.use_shard_floor,
+      drink_floor: endlessTask.view.drink_floor,
+      pet_feed_interval: endlessTask.view.pet_feed_interval,
+      refresh_timer: endlessTask.view.refresh_timer,
+      difficulty: endlessTask.view.difficulty,
+      load_save: endlessTask.hero.load_save ?? '',
+      bind_mode: endlessTask.bind_mode.war3,
+      loop_interval_time: endlessTask.view.loop_interval_time
+    },
+    endlessSingleForm: {
+      account: '善木木',
+      min_level: endlessSingleTask.view.min_level,
+      max_level: endlessSingleTask.view.max_level,
+      refresh_timer: endlessSingleTask.view.refresh_timer,
+      use_shard_floor: endlessSingleTask.view.use_shard_floor,
+      drink_floor: endlessSingleTask.view.drink_floor,
+      pet_feed_interval: endlessSingleTask.view.pet_feed_interval,
+      loop_interval_time: endlessSingleTask.view.loop_interval_time,
+      bind_mode: endlessSingleTask.bind_mode?.war3 ?? 'foreground',
+    },
+    patrolForm: {
+      account: '山大王',
+      rounds: patrolTask.view.patrol?.rounds ?? 0,
+      route_scheme: patrolTask.view.route_scheme,
+      feed_only_interval: patrolTask.view.feed_only_interval,
+      clear_nearby_interval: patrolTask.view.clear_nearby_interval,
+    },
+    fishingForm: {
+      account: '山大王',
+      max_times: fishingTask.view.max_times,
+      fishing_interval_time: fishingTask.view.fishing_interval_time,
+      clear_nearby_probability: fishingTask.view.clear_nearby_probability,
+    },
+    stigmataForm: {
+      account: '善木木',
+      combat_mode: stigmataTask.view.combat_mode,
+      clear_nearby_probability: stigmataTask.view.clear_nearby_probability,
+    },
+    windDragonForm: {
+      account: '善木木',
+      open_boss: windDragonTask.view.open_boss,
+      max_times: windDragonTask.view.max_times,
+      pet_feed_interval: windDragonTask.view.pet_feed_interval,
+      cast_target_coords: (windDragonTask.view.cast_target_coords ?? [0, 0]).join(','),
+      poll_interval: windDragonTask.view.poll_interval,
+      ready_delay: windDragonTask.view.ready_delay,
+      cast_settle: windDragonTask.view.cast_settle,
+      cast_confirm_time: windDragonTask.view.cast_confirm_time,
+      reselect_idle_time: windDragonTask.view.reselect_idle_time,
+      f1_min_interval: windDragonTask.view.f1_min_interval,
+      boss_open_timeout: windDragonTask.view.boss_open_timeout,
+      boss_reopen_timeout: windDragonTask.view.boss_reopen_timeout,
+      boss_alive_timeout: windDragonTask.view.boss_alive_timeout,
+      boss_alive_interval: windDragonTask.view.boss_alive_interval,
+      icon_sim: windDragonTask.view.icon_sim,
+    },
+    wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })),
+    patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })),
+    invSlots: (heroInventories[heroKey] ?? []).map(s => ({ ...s })),
+    stigmataSet: endlessTask.hero.stigmata?.is_open ? endlessTask.hero.stigmata.use_index : null,
+    shardPages: {
+      use_index: (endlessTask.hero.shard?.use_index ?? []).map((p: number[]) => [...p]),
+      absorb_index: deepClone(endlessTask.hero.shard?.absorb_index ?? null)
+    },
+    cardGrid: {
+      use_index: (endlessTask.hero.card?.use_index ?? []).map((p: number[]) => [...p])
+    },
+    skillKeys: defaultSkillKeys(heroPools[heroKey] ?? [], (endlessTask.view.skills ?? []).map((s: any) => s.skill)),
+    routePoints: adaptPoints(endlessTask.view.points),
+  }
+}
+
 // ============ Store ============
 export const useMockStore = defineStore('mock', {
   state: () => ({
-    // 保存点快照（JSON）：dirty = 当前状态序列化后与快照不一致。
-    // 语义化对比——改出去再改回来等于没改过，不显示未保存
-    savedSnapshot: '',
+    // 方案隔离存储：
+    // planDrafts — 非活动方案的草稿stash（含未保存修改，切换不丢）；
+    // planSnapshots — 各方案保存点快照（dirty = 当前草稿与保存点不一致，按方案独立追踪）
+    planDrafts: {} as Record<string, Record<string, any>>,
+    planSnapshots: {} as Record<string, string>,
     activePlanId: 'p1',
     planGroups: [
       {
@@ -465,8 +592,9 @@ export const useMockStore = defineStore('mock', {
   }),
   getters: {
     dirty(): boolean {
-      if (!this.savedSnapshot) return false
-      return snapOf(this) !== this.savedSnapshot
+      const base = this.planSnapshots[this.activePlanId]
+      if (!base) return false
+      return snapOf(this) !== base
     },
     // 当前选中任务的类型
     activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' {
@@ -566,14 +694,35 @@ export const useMockStore = defineStore('mock', {
       if (g) g.collapsed = !g.collapsed
     },
     selectPlan(id: string) {
+      if (!id || id === this.activePlanId) return
+      // 当前草稿连未保存修改一起stash——每方案独立草稿，切换不丢
+      // （activePlanId 为空 = 来源方案已删除，其草稿随方案销毁不再stash）
+      if (this.activePlanId) this.planDrafts[this.activePlanId] = captureDraft(this)
+      const stashed = this.planDrafts[id]
+      if (stashed) {
+        applyDraft(this, stashed)
+      } else {
+        // 首访方案：从系统基线深拷贝初始化（拷贝而非引用，各方案独立演化）
+        const type = planTypeOfGroup(this.planGroups, id)
+        applyDraft(this, buildBaselineDraft(TYPE_HERO[type] ?? endlessHeroKey))
+      }
       this.activePlanId = id
-      this.savedSnapshot = snapOf(this)
+      this._ensureSnapshot()
+    },
+    // 首访/初始化时建立保存点基线：未动过的方案是干净的
+    _ensureSnapshot() {
+      if (!this.planSnapshots[this.activePlanId]) {
+        this.planSnapshots[this.activePlanId] = snapOf(this)
+      }
     },
     saveAll() {
-      this.savedSnapshot = snapOf(this)
+      // 保存当前方案草稿：未来落地为补丁写盘；原型阶段更新保存点
+      this.planSnapshots[this.activePlanId] = snapOf(this)
+      // stash 同步——避免切走后切回读到保存前的旧草稿
+      this.planDrafts[this.activePlanId] = captureDraft(this)
     },
     initSnapshot() {
-      if (!this.savedSnapshot) this.savedSnapshot = snapOf(this)
+      this._ensureSnapshot()
     },
     _renumberRoutePoints() {
       this.routePoints.forEach((p, i) => { p.index = i + 1 })
@@ -654,9 +803,14 @@ export const useMockStore = defineStore('mock', {
         const idx = g.plans.findIndex(p => p.id === id)
         if (idx === -1) continue
         g.plans.splice(idx, 1)
+        delete this.planDrafts[id]
+        delete this.planSnapshots[id]
         if (this.activePlanId === id) {
           const next = g.plans[idx] ?? g.plans[idx - 1] ?? this.planGroups.flatMap(x => x.plans)[0]
-          this.activePlanId = next?.id ?? ''
+          const nid = next?.id ?? ''
+          // 被删方案的草稿随它销毁，直接跳：手动恢复目标草稿
+          this.activePlanId = ''
+          if (nid) this.selectPlan(nid)
         }
         return
       }
@@ -667,7 +821,7 @@ export const useMockStore = defineStore('mock', {
       const id = 'p' + Math.random().toString(36).slice(2, 8)
       g.plans.push({ id, ...plan })
       g.collapsed = false
-      this.activePlanId = id
+      this.selectPlan(id)
     }
   }
 })
