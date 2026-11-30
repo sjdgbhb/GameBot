@@ -68,7 +68,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄</div>
                   <div class="g-ctrl">
-                    <n-select :value="store.form.hero" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -80,7 +80,7 @@
                 <div class="grid-cell">
                   <div class="g-label">重置为15层CD</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.form.waitTime" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <n-input-number v-model:value="store.form.wait_time" :min="0" size="medium" :show-button="false" style="width:100%">
                       <template #suffix><span class="unit-suffix">秒</span></template>
                     </n-input-number>
                   </div>
@@ -88,9 +88,9 @@
                 <div class="grid-cell">
                   <div class="g-label">层数</div>
                   <div class="g-ctrl level-range">
-                    <n-input-number v-model:value="store.form.minLevel" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
+                    <n-input-number v-model:value="store.form.min_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
-                    <n-input-number v-model:value="store.form.maxLevel" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
+                    <n-input-number v-model:value="store.form.max_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span v-if="levelError" class="field-error">起始层不能大于结束层</span>
                   </div>
                 </div>
@@ -109,13 +109,13 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄</div>
                   <div class="g-ctrl">
-                    <n-select v-model:value="store.patrolForm.hero" :options="store.heroOptions" size="medium" />
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">巡逻圈数</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.patrolForm.patrol_rounds" :min="0" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number v-model:value="store.patrolForm.rounds" :min="0" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
               </div>
@@ -137,7 +137,7 @@
             </template>
 
             <!-- fishing（钓鱼挂机） -->
-            <template v-else>
+            <template v-else-if="ptype === 'fishing'">
               <div class="form-grid">
                 <div class="grid-cell">
                   <div class="g-label">玩家名</div>
@@ -149,6 +149,33 @@
                   <div class="g-label">抛竿次数</div>
                   <div class="g-ctrl">
                     <n-input-number v-model:value="store.fishingForm.max_times" :min="1" size="medium" :show-button="false" style="width:100%" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- stigmata（圣痕强化）：真实字段 combat_mode -->
+            <template v-else>
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.stigmataForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄</div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">战斗模式</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.stigmataForm.combat_mode" :options="[
+                      { label: '全程平A', value: 'auto_attack' },
+                      { label: '自动施法', value: 'cast_skills' }
+                    ]" size="medium" />
                   </div>
                 </div>
               </div>
@@ -304,7 +331,7 @@
               <div class="form-row">
                 <div class="f-label">使用水晶层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.useShardFloor" :min="1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number v-model:value="store.form.use_shard_floor" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
                   </n-input-number>
                 </div>
@@ -312,7 +339,7 @@
               <div class="form-row">
                 <div class="f-label">血瓶使用层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.drinkFloor" :min="1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number v-model:value="store.form.drink_floor" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
                   </n-input-number>
                 </div>
@@ -320,7 +347,7 @@
               <div class="form-row">
                 <div class="f-label">喂宠物间隔</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.petFeedInterval" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number v-model:value="store.form.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -328,7 +355,7 @@
               <div class="form-row">
                 <div class="f-label">等待下一层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.refreshTimer" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number v-model:value="store.form.refresh_timer" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -368,7 +395,7 @@
             </template>
 
             <!-- fishing：清理附近概率 + 地图难度 -->
-            <template v-else>
+            <template v-else-if="ptype === 'fishing'">
               <div class="form-row">
                 <div class="f-label">清理附近概率</div>
                 <div class="f-ctrl">
@@ -379,6 +406,22 @@
                 <div class="f-label">地图难度</div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.fishingForm.difficulty" :options="store.difficultyOptions" size="medium" />
+                </div>
+              </div>
+            </template>
+
+            <!-- stigmata：清理附近概率 + 地图难度 -->
+            <template v-else>
+              <div class="form-row">
+                <div class="f-label">清理附近概率</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.stigmataForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">地图难度</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.stigmataForm.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
               </div>
             </template>
@@ -449,26 +492,26 @@
                     <span class="pt-flabel">小地图</span>
                     <n-input-number
                       size="small" :show-button="false" placeholder="x" :disabled="routeReadonly"
-                      :value="pt.mini?.[0] ?? null"
-                      @update:value="v => onPairInput(pt, 'mini', 0, v)"
+                      :value="pt.mini_coords?.[0] ?? null"
+                      @update:value="v => onPairInput(pt, 'mini_coords', 0, v)"
                     />
                     <n-input-number
                       size="small" :show-button="false" placeholder="y" :disabled="routeReadonly"
-                      :value="pt.mini?.[1] ?? null"
-                      @update:value="v => onPairInput(pt, 'mini', 1, v)"
+                      :value="pt.mini_coords?.[1] ?? null"
+                      @update:value="v => onPairInput(pt, 'mini_coords', 1, v)"
                     />
                   </div>
                   <div class="pt-field">
                     <span class="pt-flabel">窗口</span>
                     <n-input-number
                       size="small" :show-button="false" placeholder="x" :disabled="routeReadonly"
-                      :value="pt.coord?.[0] ?? null"
-                      @update:value="v => onPairInput(pt, 'coord', 0, v)"
+                      :value="pt.coords?.[0] ?? null"
+                      @update:value="v => onPairInput(pt, 'coords', 0, v)"
                     />
                     <n-input-number
                       size="small" :show-button="false" placeholder="y" :disabled="routeReadonly"
-                      :value="pt.coord?.[1] ?? null"
-                      @update:value="v => onPairInput(pt, 'coord', 1, v)"
+                      :value="pt.coords?.[1] ?? null"
+                      @update:value="v => onPairInput(pt, 'coords', 1, v)"
                     />
                   </div>
                 </div>
@@ -487,8 +530,8 @@
                   <div class="pt-field pt-field-grow">
                     <span class="pt-flabel">移动方式</span>
                     <n-select
-                      size="small" :value="pt.walkMode" :options="store.walkModeOptions" :disabled="routeReadonly"
-                      @update:value="v => store.updateRoutePoint(pt.index, { walkMode: v })"
+                      size="small" :value="pt.walk_mode" :options="store.walkModeOptions" :disabled="routeReadonly"
+                      @update:value="v => store.updateRoutePoint(pt.index, { walk_mode: v })"
                     />
                   </div>
                 </div>
@@ -498,7 +541,7 @@
                     <span
                       class="pt-chip"
                       :class="{ 'chip-item': act.type === 'item', 'chip-msg': act.type === 'msg' }"
-                      :title="act.target ? `目标坐标 ${act.target[0]}, ${act.target[1]}` : ''"
+                      :title="actionTitle(act)"
                     >
                       {{ actionLabel(act) }}
                       <span v-if="!routeReadonly" class="pt-chip-x" @click="store.removePointAction(pt.index, ai)">×</span>
@@ -580,7 +623,7 @@ store.initSnapshot()
 const ptype = computed(() => store.activePlanType)
 // 表单校验：起始层不得大于结束层
 const levelError = computed(() =>
-  store.form.minLevel != null && store.form.maxLevel != null && store.form.minLevel > store.form.maxLevel
+  store.form.min_level != null && store.form.max_level != null && store.form.min_level > store.form.max_level
 )
 // 物品表按拼音排序（物品栏格子选择器用）
 const sortedCatalog = computed(() => [...store.itemCatalog].sort((a, b) => zhCollator.compare(a.name, b.name)))
@@ -657,7 +700,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {
@@ -718,14 +761,16 @@ function cardHas(row: number, col: number) {
 }
 
 // ============ 路线节点卡片流 ============
-// patrol 只读预览预设节点；endless 可编辑
-const routeReadonly = computed(() => ptype.value === 'patrol')
-const routeCardPoints = computed<RoutePoint[]>(() =>
-  routeReadonly.value ? store.patrolSchemePoints : store.routePoints
-)
+// patrol 只读预览预设节点；stigmata 暂只读预览真实节点（专用编辑器设计待与用户迭代）；endless 可编辑
+const routeReadonly = computed(() => ptype.value === 'patrol' || ptype.value === 'stigmata')
+const routeCardPoints = computed<RoutePoint[]>(() => {
+  if (ptype.value === 'patrol') return store.patrolSchemePoints
+  if (ptype.value === 'stigmata') return store.stigmataRoutePoints
+  return store.routePoints
+})
 
 // 坐标双框输入：单轴更新；两轴皆空即 null（未设置），否则 [x, y]（空轴补 0）
-function onPairInput(pt: RoutePoint, field: 'mini' | 'coord', axis: 0 | 1, v: number | null) {
+function onPairInput(pt: RoutePoint, field: 'mini_coords' | 'coords', axis: 0 | 1, v: number | null) {
   if (routeReadonly.value) return
   const cur: (number | null)[] = pt[field] ? [pt[field]![0], pt[field]![1]] : [null, null]
   cur[axis] = v
@@ -911,9 +956,17 @@ function endDrag(commit: boolean) {
   document.body.classList.remove('route-dragging')
 }
 
-// 动作 chip 文案：只显示名称，类型靠分色区分
+// 动作 chip 文案：只显示名称，类型靠分色区分。
+// 对齐真实动作结构：skill=desc / item=物品名（key 经查表转换）/ msg=content
 function actionLabel(act: RouteAction): string {
-  return act.text
+  if (act.type === 'skill') return act.skill ?? ''
+  if (act.type === 'item') return store.itemCatalog.find(i => i.key === act.item)?.name ?? act.item ?? ''
+  return act.content ?? ''
+}
+// 动作 chip 悬浮提示：目标坐标（技能 target_coords / 物品 coords）
+function actionTitle(act: RouteAction): string {
+  const c = act.type === 'skill' ? act.target_coords : act.type === 'item' ? act.coords : null
+  return c ? `目标坐标 ${c[0]}, ${c[1]}` : ''
 }
 
 // 加动作 popover：类型决定动态字段；一次只开一个（记录节点编号）
@@ -944,9 +997,9 @@ const skillNameOptions = computed(() => {
       children: skills.map(s => ({ label: s.desc, value: s.desc }))
     }))
 })
-// 物品选项：物品表名称（拼音排序）
+// 物品选项：value = item key（UI 内部标识，真实配置为 item_id/物品名），label = 名称（拼音排序）
 const itemNameOptions = computed(() =>
-  sortedCatalog.value.map(it => ({ label: it.name, value: it.name }))
+  sortedCatalog.value.map(it => ({ label: it.name, value: it.key }))
 )
 // 类型切换时清空已选名称，避免技能名残留到物品字段
 watch(actionType, () => { actionName.value = null })
@@ -957,7 +1010,7 @@ const actionNeedTarget = computed(() => {
     return store.skills.find(s => s.desc === actionName.value)?.needTarget ?? false
   }
   if (actionType.value === 'item') {
-    return store.itemCatalog.find(i => i.name === actionName.value)?.needTarget ?? false
+    return store.itemCatalog.find(i => i.key === actionName.value)?.needTarget ?? false
   }
   return false
 })
@@ -983,14 +1036,31 @@ function onActionPopToggle(index: number, v: boolean) {
     actionPopFor.value = null
   }
 }
+// 确认加动作：产出真实 TOML 动作结构——
+// skill: {type, skill, key?, target_coords?}；item: {type, item, coords?}；msg: {type, content}
 function confirmAddAction(index: number) {
   if (!actionValid.value || actionName.value == null) return
   const hasTarget = actionTargetX.value != null || actionTargetY.value != null
-  store.addPointAction(index, {
-    type: actionType.value,
-    text: String(actionName.value).trim(),
-    ...(hasTarget ? { target: [actionTargetX.value ?? 0, actionTargetY.value ?? 0] as [number, number] } : {})
-  })
+  const target: [number, number] = [actionTargetX.value ?? 0, actionTargetY.value ?? 0]
+  let action: RouteAction
+  if (actionType.value === 'skill') {
+    const entry = store.learnedSkills.find(s => s.desc === actionName.value)
+    action = {
+      type: 'skill',
+      skill: String(actionName.value),
+      ...(entry ? { key: entry.key } : {}),
+      ...(hasTarget ? { target_coords: target } : {})
+    }
+  } else if (actionType.value === 'item') {
+    action = {
+      type: 'item',
+      item: String(actionName.value),
+      ...(hasTarget ? { coords: target } : {})
+    }
+  } else {
+    action = { type: 'msg', content: String(actionName.value).trim() }
+  }
+  store.addPointAction(index, action)
   resetActionForm()
   actionPopFor.value = null
 }

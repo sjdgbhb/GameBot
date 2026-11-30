@@ -90,7 +90,7 @@ function create() {
   store.addPlan(form.template, {
     name: form.name.trim(),
     account: form.account!,
-    hero: form.hero ?? undefined
+    hero: form.hero ? (store.heroNames[form.hero] ?? form.hero) : undefined
   })
   close()
 }
