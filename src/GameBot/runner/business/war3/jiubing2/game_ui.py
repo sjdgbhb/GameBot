@@ -51,8 +51,8 @@ class GameUI:
         """按池技能名解析学习点击位置（纯计算，无 IO）。
 
         机制：5/10/20/30 级各一轮学习机会，轮次依次对应 W/E/R/T 键位，
-        每轮在该键位互斥变体中选一个；候选面板按行优先填充，
-        点击位置 = 选中变体池条目的 learn_pos 换算的行列。
+        每轮在该键位互斥变体中选一个（各键位变体数量不定）；
+        点击位置 = 选中变体池条目的 learn_pos（候选面板格子坐标 [行, 列]）。
 
         前置约束：前置键位未学则后续无法学习——W/E/R/T 顺序扫描，
         某个键位无配置选择即停止，被丢弃的选择记 warning。
@@ -62,8 +62,6 @@ class GameUI:
         :return: [{index_x, index_y, name}, ...] 按 W/E/R/T 轮次顺序的点击位置序列
         """
         pool = self.hero_cfg.get("skills", [])
-        panel = self.cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {})
-        cols = panel.get("cols", 4)
         by_desc = {s.get("desc"): s for s in pool}
         positions = []
         matched = set()
@@ -77,8 +75,8 @@ class GameUI:
             if choice is None:
                 # 前置未学，后续轮次无法学习——跳轮配置无效，到此为止
                 break
-            pos = by_desc[choice]["learn_pos"]
-            positions.append({"index_x": (pos - 1) // cols + 1, "index_y": (pos - 1) % cols + 1, "name": choice})
+            row, col = by_desc[choice]["learn_pos"]
+            positions.append({"index_x": row, "index_y": col, "name": choice})
             matched.add(choice)
         dropped = [n for n in skill_names if n not in matched]
         if dropped:

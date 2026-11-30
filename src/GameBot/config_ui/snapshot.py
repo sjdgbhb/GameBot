@@ -76,7 +76,6 @@ def _export_hero(cfg: dict) -> Dict[str, Any]:
         "load_save": h.get("load_save", ""),
         "inventory": h.get("inventory") or [],
         "skills": h.get("skills") or [],
-        "learn_skills": h.get("learn_skills") or [],
         "stigmata": h.get("stigmata") or {},
         "card": h.get("card") or {},
         "shard": h.get("shard") or {},
