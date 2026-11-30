@@ -245,3 +245,6 @@ coords = [1482,439]
 time = 8
 entrance_to_start_time = 30
 walk_mode = 0
+
+[war3]
+bind_mode = "background"

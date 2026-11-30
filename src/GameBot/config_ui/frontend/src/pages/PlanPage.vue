@@ -394,7 +394,7 @@
                 <span>{{ routeCardTitle }}</span>
               </div>
             </template>
-            <template v-if="ptype === 'endless'" #header-extra>
+            <template v-if="ptype === 'endless' || ptype === 'endless_single'" #header-extra>
               <n-popconfirm @positive-click="store.clearRoutePoints()">
                 <template #trigger>
                   <n-tooltip trigger="hover">
@@ -628,7 +628,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">地图难度</div>
+                <div class="f-label">地图难度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>多局任务专有：脚本在 war3 大厅选完人后选择；局内/单局任务由玩家手动选择</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.form.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
@@ -662,32 +662,12 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">BOSS死亡提示<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>BOSS死亡后屏幕提示文字（OCR检测），据此计时下一层</n-tooltip></div>
-                <div class="f-ctrl">
-                  <n-input v-model:value="store.endlessSingleForm.boss_death_text" size="medium" />
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">死亡检测超时<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>等待BOSS死亡提示的超时时间，超时用当前时间兜底</n-tooltip></div>
-                <div class="f-ctrl">
-                  <n-input-number v-model:value="store.endlessSingleForm.boss_death_timeout" :min="0" size="medium" :show-button="false" style="width:100%">
-                    <template #suffix><span class="unit-suffix">秒</span></template>
-                  </n-input-number>
-                </div>
-              </div>
-              <div class="form-row">
                 <div class="f-label">前后台模式</div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.endlessSingleForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">地图难度</div>
-                <div class="f-ctrl">
-                  <n-select v-model:value="store.endlessSingleForm.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
               </div>
             </template>
@@ -710,12 +690,6 @@
                   </n-input-number>
                 </div>
               </div>
-              <div class="form-row">
-                <div class="f-label">地图难度</div>
-                <div class="f-ctrl">
-                  <n-select v-model:value="store.patrolForm.difficulty" :options="store.difficultyOptions" size="medium" />
-                </div>
-              </div>
             </template>
 
             <!-- fishing：清理附近概率 + 地图难度 -->
@@ -724,12 +698,6 @@
                 <div class="f-label">清理附近概率</div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.fishingForm.clear_nearby_probability" :min="0" :max="1" :step="0.1" size="medium" :show-button="false" style="width:100%" />
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">地图难度</div>
-                <div class="f-ctrl">
-                  <n-select v-model:value="store.fishingForm.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
               </div>
             </template>
@@ -782,12 +750,6 @@
                   <n-input-number v-model:value="store.windDragonForm.icon_sim" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
-              <div class="form-row">
-                <div class="f-label">地图难度</div>
-                <div class="f-ctrl">
-                  <n-select v-model:value="store.windDragonForm.difficulty" :options="store.difficultyOptions" size="medium" />
-                </div>
-              </div>
             </template>
 
             <!-- stigmata：清理附近概率 + 地图难度 -->
@@ -796,12 +758,6 @@
                 <div class="f-label">清理附近概率</div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.stigmataForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">地图难度</div>
-                <div class="f-ctrl">
-                  <n-select v-model:value="store.stigmataForm.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
               </div>
             </template>

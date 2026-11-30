@@ -146,7 +146,8 @@ class GameUI:
         :return: True=已点击目标难度, False=未选择
         """
         diff_cfg = self.cfg.get("war3", {}).get("jiubing2", {}).get("difficulty", {})
-        target = (task_cfg or {}).get("difficulty") or self.game_cfg.get("default_difficulty")
+        # 难度是多局任务专有参数（任务配置必写），不再存在 jiubing2 全局默认
+        target = (task_cfg or {}).get("difficulty")
 
         if not target or not diff_cfg:
             if only_if_visible:

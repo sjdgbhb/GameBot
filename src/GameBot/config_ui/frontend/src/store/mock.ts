@@ -358,7 +358,7 @@ export const useMockStore = defineStore('mock', {
       drink_floor: endlessTask.view.drink_floor,
       pet_feed_interval: endlessTask.view.pet_feed_interval,
       refresh_timer: endlessTask.view.refresh_timer,
-      difficulty: snap.game.default_difficulty,
+      difficulty: endlessTask.view.difficulty,
       load_save: endlessTask.hero.load_save ?? '',
       bind_mode: endlessTask.bind_mode.war3,
       loop_interval_time: endlessTask.view.loop_interval_time
@@ -371,7 +371,6 @@ export const useMockStore = defineStore('mock', {
       route_scheme: patrolTask.view.route_scheme,
       feed_only_interval: patrolTask.view.feed_only_interval,
       clear_nearby_interval: patrolTask.view.clear_nearby_interval,
-      difficulty: snap.game.default_difficulty
     },
     // 目标装备清单：真实 desired_items
     patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })) as { name: string; count: number }[],
@@ -384,7 +383,6 @@ export const useMockStore = defineStore('mock', {
       max_times: fishingTask.view.max_times,
       fishing_interval_time: fishingTask.view.fishing_interval_time,
       clear_nearby_probability: fishingTask.view.clear_nearby_probability,
-      difficulty: snap.game.default_difficulty
     },
 
     // 圣痕强化表单：对齐 upgrade_stigmata 真实结构
@@ -392,7 +390,6 @@ export const useMockStore = defineStore('mock', {
       account: '善木木',
       combat_mode: stigmataTask.view.combat_mode,
       clear_nearby_probability: stigmataTask.view.clear_nearby_probability,
-      difficulty: snap.game.default_difficulty
     },
 
     // 局内无尽表单：对齐 endless_single 真实结构。
@@ -407,10 +404,7 @@ export const useMockStore = defineStore('mock', {
       drink_floor: endlessSingleTask.view.drink_floor,
       pet_feed_interval: endlessSingleTask.view.pet_feed_interval,
       loop_interval_time: endlessSingleTask.view.loop_interval_time,
-      boss_death_text: endlessSingleTask.view.boss_death_text,
-      boss_death_timeout: endlessSingleTask.view.boss_death_timeout,
       bind_mode: endlessSingleTask.bind_mode?.war3 ?? 'foreground',
-      difficulty: snap.game.default_difficulty
     },
 
     // 圣骑士风龙表单：对齐 paladin_wind_dragon 真实结构
@@ -432,7 +426,6 @@ export const useMockStore = defineStore('mock', {
       boss_alive_timeout: windDragonTask.view.boss_alive_timeout,
       boss_alive_interval: windDragonTask.view.boss_alive_interval,
       icon_sim: windDragonTask.view.icon_sim,
-      difficulty: snap.game.default_difficulty
     },
     // 技能优先级列表：顺序 = 轮询优先级（第一个就绪的先放）
     wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })) as { skill: string }[],

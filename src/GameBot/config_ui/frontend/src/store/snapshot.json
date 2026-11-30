@@ -1366,7 +1366,6 @@
   }
  ],
  "game": {
-  "default_difficulty": "普通",
   "difficulty_keywords": [
    "普通",
    "困难",
@@ -1808,6 +1807,7 @@
      }
     ],
     "games": 8,
+    "difficulty": "普通",
     "wait_time": 180
    },
    "bind_mode": {
@@ -2449,7 +2449,7 @@
     ]
    },
    "bind_mode": {
-    "war3": "foreground",
+    "war3": "background",
     "kk": "foreground"
    },
    "hero": {
@@ -3163,10 +3163,10 @@
     ],
     "skills": [
      {
-      "skill": "降临"
+      "skill": "光明礼赞"
      },
      {
-      "skill": "光明礼赞"
+      "skill": "降临"
      },
      {
       "skill": "神圣复仇"

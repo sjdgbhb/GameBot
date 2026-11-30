@@ -14,6 +14,7 @@ extends = [
 [this]
 name = "多局无尽"
 games = 8
+difficulty = "普通"  # 开局难度（多局任务专有——脚本在 war3 大厅选择；局内/单局任务由玩家手动选择，无此参数）
 wait_time = 180  # 重置 cd 等待时间（秒）
 
 # 前台或后台模式

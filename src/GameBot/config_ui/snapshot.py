@@ -100,7 +100,6 @@ def build_snapshot() -> Dict[str, Any]:
                 for it in jb["items"]
             ]
             game = {
-                "default_difficulty": jb["game"].get("default_difficulty", "普通"),
                 "difficulty_keywords": jb["difficulty"].get("keywords", []),
             }
 

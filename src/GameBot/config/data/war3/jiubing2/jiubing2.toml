@@ -58,7 +58,6 @@ init_game_time = 15  # 游戏初始化时间（秒）
 teleport_time = 5  # 传送时间
 load_save_time = 8  # 读取存档的时间
 combat_timeout = 120  # 等待脱离战斗的最大秒数，超时强制继续
-default_difficulty = "普通"  # 默认难度名称（任务配置中可用 difficulty 覆盖），其他选项：困难、噩梦、地狱、诸神的黄昏、折磨一、折磨二、折磨三、折磨四、折磨五
 
 # 难度选择界面配置（OCR 识别难度选项并点击）
 [this.difficulty]
