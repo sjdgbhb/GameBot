@@ -284,7 +284,7 @@
                   <div v-for="key in SKILL_SLOT_KEYS" :key="key" class="chain-row">
                     <span class="key-badge">{{ key }}</span>
                     <n-select
-                      class="chain-select" size="medium" filterable clearable
+                      class="chain-select" size="medium" filterable clearable v-toggle-close
                       :value="store.skillKeys[key]" :options="slotOptions(key)" placeholder="不使用"
                       @update:value="store.setSkillKey(key, $event)"
                     />
@@ -331,7 +331,7 @@
 
               <!-- 卡牌：5行×7列矩阵（多选） -->
               <div class="sub-card card-card">
-                <div class="sub-title">卡牌<span class="sub-hint">已选 {{ store.cardGrid.use_index.length }}/8</span></div>
+                <div class="sub-title">卡牌<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>装备对应位置的卡牌</n-tooltip><span class="sub-hint">已选 {{ store.cardGrid.use_index.length }}/8</span></div>
                 <div class="card-matrix">
                   <template v-for="r in 5" :key="r">
                     <div
@@ -345,6 +345,183 @@
 
             </div>
             </template>
+          </n-card>
+
+
+        </div>
+
+          <!-- 路线/动作配置：有路线的任务叫路线配置，无路线叫动作配置；
+               fishing 无动作序列、wind_dragon 动作无需开放给用户配置，整卡不渲染 -->
+          <n-card v-if="ptype !== 'fishing' && ptype !== 'wind_dragon'" class="gb-card card-route" :bordered="true" :content-style="routeOpen ? '' : 'padding: 0'">
+            <template #header>
+              <div class="gb-card-title adv-title" @click="routeOpen = !routeOpen">
+                <ChevronToggle :open="routeOpen" />
+                <span>{{ routeCardTitle }}</span>
+              </div>
+            </template>
+            <template v-if="ptype === 'endless'" #header-extra>
+              <n-popconfirm @positive-click="store.clearRoutePoints()">
+                <template #trigger>
+                  <n-tooltip trigger="hover">
+                    <template #trigger>
+                      <n-button size="small" class="hd-btn hd-danger">全部删除</n-button>
+                    </template>
+                    删除当前动作配置的所有节点
+                  </n-tooltip>
+                </template>
+                清空全部路线点？清空后从零设计自己的路线。
+              </n-popconfirm>
+            </template>
+            <div v-show="routeOpen">
+            <!-- patrol：预设下拉行（节点卡片流为只读预览） -->
+            <div v-if="ptype === 'patrol'" class="form-row route-scheme-row">
+              <div class="f-label">巡逻路线</div>
+              <div class="f-ctrl route-scheme-ctrl">
+                <n-select v-model:value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium" />
+              </div>
+            </div>
+
+            <!-- 节点卡片流：一个节点一张卡，按容器宽度自动列数；patrol 只读；可拖拽排序 -->
+            <div class="pt-grid">
+              <div
+                v-for="(pt, pi) in routeCardPoints" :key="pt.index"
+                class="pt-card"
+                :class="{ readonly: routeReadonly, 'drop-before': dragOverPos === pi && !dropAfter, 'drop-after': dragOverPos === pi && dropAfter, dragging: dragFromPos === pi }"
+                :data-pos="pi"
+                @mousedown="onCardMouseDown(pi, pt, $event)"
+              >
+                <!-- 删除：卡片右上角对角悬浮圆形小按钮（CSS 绘制 ×），仅 hover 卡片弹性浮现 -->
+                <span v-if="!routeReadonly" class="pt-del" title="删除节点" @click.stop="store.removeRoutePoint(pt.index)"></span>
+                <!-- 左/右缘中点插入按钮，仅 hover 浮现 -->
+                <span v-if="!routeReadonly" class="pt-insert pt-insert-l" title="在此前插入节点" @click.stop="store.insertRoutePoint(pi)"></span>
+                <span v-if="!routeReadonly" class="pt-insert pt-insert-r" title="在此后插入节点" @click.stop="store.insertRoutePoint(pi + 1)"></span>
+                <!-- 头部行：序号徽章 + 节点名 -->
+                <div class="pt-head">
+                  <span class="pt-badge">{{ pt.index }}</span>
+                  <n-input
+                    size="small" class="pt-desc" placeholder="节点名" clearable
+                    :value="pt.desc" :disabled="routeReadonly"
+                    @update:value="v => store.updateRoutePoint(pt.index, { desc: v ?? '' })"
+                  />
+                </div>
+                <!-- 场景行 -->
+                <div class="pt-row">
+                  <n-select
+                    size="small" :value="pt.scene" :options="store.sceneOptions" :disabled="routeReadonly"
+                    clearable placeholder="场景（可选）"
+                    @update:value="v => store.updateRoutePoint(pt.index, { scene: v })"
+                  />
+                </div>
+                <!-- 坐标行：小标题 + 并排 x/y 双数字框，空即未设置 -->
+                <div class="pt-row pt-coords">
+                  <div class="pt-field">
+                    <span class="pt-flabel">小地图</span>
+                    <n-input-number
+                      size="small" :show-button="false" placeholder="x" :disabled="routeReadonly"
+                      :value="pt.mini_coords?.[0] ?? null"
+                      @update:value="v => onPairInput(pt, 'mini_coords', 0, v)"
+                    />
+                    <n-input-number
+                      size="small" :show-button="false" placeholder="y" :disabled="routeReadonly"
+                      :value="pt.mini_coords?.[1] ?? null"
+                      @update:value="v => onPairInput(pt, 'mini_coords', 1, v)"
+                    />
+                  </div>
+                  <div class="pt-field">
+                    <span class="pt-flabel">窗口</span>
+                    <n-input-number
+                      size="small" :show-button="false" placeholder="x" :disabled="routeReadonly"
+                      :value="pt.coords?.[0] ?? null"
+                      @update:value="v => onPairInput(pt, 'coords', 0, v)"
+                    />
+                    <n-input-number
+                      size="small" :show-button="false" placeholder="y" :disabled="routeReadonly"
+                      :value="pt.coords?.[1] ?? null"
+                      @update:value="v => onPairInput(pt, 'coords', 1, v)"
+                    />
+                  </div>
+                </div>
+                <!-- 参数行：停留秒数 + 移动方式 -->
+                <div class="pt-row pt-params">
+                  <div class="pt-field pt-field-time">
+                    <span class="pt-flabel">停留</span>
+                    <n-input-number
+                      size="small" :min="0" :show-button="false" style="width:100%"
+                      :value="pt.time" :disabled="routeReadonly"
+                      @update:value="v => store.updateRoutePoint(pt.index, { time: v ?? 0 })"
+                    >
+                      <template #suffix><span class="unit-suffix">秒</span></template>
+                    </n-input-number>
+                  </div>
+                  <div class="pt-field pt-field-grow">
+                    <span class="pt-flabel">移动方式</span>
+                    <n-select
+                      size="small" :value="pt.walk_mode" :options="store.walkModeOptions" :disabled="routeReadonly"
+                      @update:value="v => store.updateRoutePoint(pt.index, { walk_mode: v })"
+                    />
+                  </div>
+                </div>
+                <!-- 动作区：chips 用 → 串联执行顺序 -->
+                <div class="pt-actions">
+                  <template v-for="(act, ai) in pt.actions" :key="ai">
+                    <span
+                      class="pt-chip"
+                      :class="{ 'chip-item': act.type === 'item', 'chip-msg': act.type === 'msg' }"
+                      :title="actionTitle(act)"
+                    >
+                      {{ actionLabel(act) }}
+                      <span v-if="!routeReadonly" class="pt-chip-x" @click="store.removePointAction(pt.index, ai)">×</span>
+                    </span>
+                    <span v-if="ai < pt.actions.length - 1" class="pt-arrow">→</span>
+                  </template>
+                  <span v-if="!pt.actions.length" class="pt-noaction">无动作</span>
+                  <n-popover
+                    v-if="!routeReadonly"
+                    trigger="click" placement="top-start"
+                    :show="actionPopFor === pt.index"
+                    @update:show="v => onActionPopToggle(pt.index, v)"
+                  >
+                    <template #trigger>
+                      <span class="pt-add-action">+ 加动作</span>
+                    </template>
+                    <div class="pe-pop">
+                      <n-select size="small" v-model:value="actionType" :options="actionTypeOptions" placeholder="类型" />
+                      <!-- 技能：英雄技能池下拉（拼音排序） -->
+                      <n-select
+                        v-if="actionType === 'skill'"
+                        size="small" v-model:value="actionName" :options="skillNameOptions"
+                        placeholder="选择技能" clearable filterable v-toggle-close
+                      />
+                      <!-- 物品：物品表下拉（拼音排序） -->
+                      <n-select
+                        v-else-if="actionType === 'item'"
+                        size="small" v-model:value="actionName" :options="itemNameOptions"
+                        placeholder="选择物品" clearable filterable v-toggle-close
+                      />
+                      <!-- 消息：文本输入 -->
+                      <n-input
+                        v-else-if="actionType === 'msg'"
+                        size="small" v-model:value="actionName" clearable
+                        placeholder="输入聊天消息，如 -rw、-rpg5 等"
+                      />
+                      <!-- 目标坐标双框：仅当选中的技能/物品需要落点时显示（必填） -->
+                      <div v-if="(actionType === 'skill' || actionType === 'item') && actionNeedTarget" class="pe-target">
+                        <span class="pt-flabel">目标<span class="req-star">*</span></span>
+                        <n-input-number size="small" :show-button="false" placeholder="x" v-model:value="actionTargetX" />
+                        <n-input-number size="small" :show-button="false" placeholder="y" v-model:value="actionTargetY" />
+                      </div>
+                      <n-button size="small" type="primary" :disabled="!actionValid" @click="confirmAddAction(pt.index)">确定</n-button>
+                    </div>
+                  </n-popover>
+                </div>
+              </div>
+              <!-- 末尾常驻虚线添加卡片（patrol 只读不显示） -->
+              <div v-if="!routeReadonly" class="pt-add-card" @click="store.addRoutePoint()">
+                <span class="pt-add-plus">+</span>
+                <span class="pt-add-text">添加节点</span>
+              </div>
+            </div>
+            </div>
           </n-card>
 
           <!-- 高级配置 -->
@@ -538,181 +715,6 @@
             </template>
             </div>
           </n-card>
-        </div>
-
-          <!-- 路线/动作配置：有路线的任务叫路线配置，无路线叫动作配置；
-               fishing 无动作序列、wind_dragon 动作无需开放给用户配置，整卡不渲染 -->
-          <n-card v-if="ptype !== 'fishing' && ptype !== 'wind_dragon'" class="gb-card card-route" :bordered="true" :content-style="routeOpen ? '' : 'padding: 0'">
-            <template #header>
-              <div class="gb-card-title adv-title" @click="routeOpen = !routeOpen">
-                <ChevronToggle :open="routeOpen" />
-                <span>{{ routeCardTitle }}</span>
-              </div>
-            </template>
-            <template v-if="ptype === 'endless'" #header-extra>
-              <n-popconfirm @positive-click="store.clearRoutePoints()">
-                <template #trigger>
-                  <n-tooltip trigger="hover">
-                    <template #trigger>
-                      <n-button size="small" class="hd-btn hd-danger">全部删除</n-button>
-                    </template>
-                    删除当前动作配置的所有节点
-                  </n-tooltip>
-                </template>
-                清空全部路线点？清空后从零设计自己的路线。
-              </n-popconfirm>
-            </template>
-            <div v-show="routeOpen">
-            <!-- patrol：预设下拉行（节点卡片流为只读预览） -->
-            <div v-if="ptype === 'patrol'" class="form-row route-scheme-row">
-              <div class="f-label">巡逻路线</div>
-              <div class="f-ctrl route-scheme-ctrl">
-                <n-select v-model:value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium" />
-              </div>
-            </div>
-
-            <!-- 节点卡片流：一个节点一张卡，按容器宽度自动列数；patrol 只读；可拖拽排序 -->
-            <div class="pt-grid">
-              <div
-                v-for="(pt, pi) in routeCardPoints" :key="pt.index"
-                class="pt-card"
-                :class="{ readonly: routeReadonly, 'drop-before': dragOverPos === pi && !dropAfter, 'drop-after': dragOverPos === pi && dropAfter, dragging: dragFromPos === pi }"
-                :data-pos="pi"
-                @mousedown="onCardMouseDown(pi, pt, $event)"
-              >
-                <!-- 删除：卡片右上角对角悬浮圆形小按钮（CSS 绘制 ×），仅 hover 卡片弹性浮现 -->
-                <span v-if="!routeReadonly" class="pt-del" title="删除节点" @click.stop="store.removeRoutePoint(pt.index)"></span>
-                <!-- 左/右缘中点插入按钮，仅 hover 浮现 -->
-                <span v-if="!routeReadonly" class="pt-insert pt-insert-l" title="在此前插入节点" @click.stop="store.insertRoutePoint(pi)"></span>
-                <span v-if="!routeReadonly" class="pt-insert pt-insert-r" title="在此后插入节点" @click.stop="store.insertRoutePoint(pi + 1)"></span>
-                <!-- 头部行：序号徽章 + 节点名 -->
-                <div class="pt-head">
-                  <span class="pt-badge">{{ pt.index }}</span>
-                  <n-input
-                    size="small" class="pt-desc" placeholder="节点名" clearable
-                    :value="pt.desc" :disabled="routeReadonly"
-                    @update:value="v => store.updateRoutePoint(pt.index, { desc: v ?? '' })"
-                  />
-                </div>
-                <!-- 场景行 -->
-                <div class="pt-row">
-                  <n-select
-                    size="small" :value="pt.scene" :options="store.sceneOptions" :disabled="routeReadonly"
-                    clearable placeholder="场景（可选）"
-                    @update:value="v => store.updateRoutePoint(pt.index, { scene: v })"
-                  />
-                </div>
-                <!-- 坐标行：小标题 + 并排 x/y 双数字框，空即未设置 -->
-                <div class="pt-row pt-coords">
-                  <div class="pt-field">
-                    <span class="pt-flabel">小地图</span>
-                    <n-input-number
-                      size="small" :show-button="false" placeholder="x" :disabled="routeReadonly"
-                      :value="pt.mini_coords?.[0] ?? null"
-                      @update:value="v => onPairInput(pt, 'mini_coords', 0, v)"
-                    />
-                    <n-input-number
-                      size="small" :show-button="false" placeholder="y" :disabled="routeReadonly"
-                      :value="pt.mini_coords?.[1] ?? null"
-                      @update:value="v => onPairInput(pt, 'mini_coords', 1, v)"
-                    />
-                  </div>
-                  <div class="pt-field">
-                    <span class="pt-flabel">窗口</span>
-                    <n-input-number
-                      size="small" :show-button="false" placeholder="x" :disabled="routeReadonly"
-                      :value="pt.coords?.[0] ?? null"
-                      @update:value="v => onPairInput(pt, 'coords', 0, v)"
-                    />
-                    <n-input-number
-                      size="small" :show-button="false" placeholder="y" :disabled="routeReadonly"
-                      :value="pt.coords?.[1] ?? null"
-                      @update:value="v => onPairInput(pt, 'coords', 1, v)"
-                    />
-                  </div>
-                </div>
-                <!-- 参数行：停留秒数 + 移动方式 -->
-                <div class="pt-row pt-params">
-                  <div class="pt-field pt-field-time">
-                    <span class="pt-flabel">停留</span>
-                    <n-input-number
-                      size="small" :min="0" :show-button="false" style="width:100%"
-                      :value="pt.time" :disabled="routeReadonly"
-                      @update:value="v => store.updateRoutePoint(pt.index, { time: v ?? 0 })"
-                    >
-                      <template #suffix><span class="unit-suffix">秒</span></template>
-                    </n-input-number>
-                  </div>
-                  <div class="pt-field pt-field-grow">
-                    <span class="pt-flabel">移动方式</span>
-                    <n-select
-                      size="small" :value="pt.walk_mode" :options="store.walkModeOptions" :disabled="routeReadonly"
-                      @update:value="v => store.updateRoutePoint(pt.index, { walk_mode: v })"
-                    />
-                  </div>
-                </div>
-                <!-- 动作区：chips 用 → 串联执行顺序 -->
-                <div class="pt-actions">
-                  <template v-for="(act, ai) in pt.actions" :key="ai">
-                    <span
-                      class="pt-chip"
-                      :class="{ 'chip-item': act.type === 'item', 'chip-msg': act.type === 'msg' }"
-                      :title="actionTitle(act)"
-                    >
-                      {{ actionLabel(act) }}
-                      <span v-if="!routeReadonly" class="pt-chip-x" @click="store.removePointAction(pt.index, ai)">×</span>
-                    </span>
-                    <span v-if="ai < pt.actions.length - 1" class="pt-arrow">→</span>
-                  </template>
-                  <span v-if="!pt.actions.length" class="pt-noaction">无动作</span>
-                  <n-popover
-                    v-if="!routeReadonly"
-                    trigger="click" placement="top-start"
-                    :show="actionPopFor === pt.index"
-                    @update:show="v => onActionPopToggle(pt.index, v)"
-                  >
-                    <template #trigger>
-                      <span class="pt-add-action">+ 加动作</span>
-                    </template>
-                    <div class="pe-pop">
-                      <n-select size="small" v-model:value="actionType" :options="actionTypeOptions" placeholder="类型" />
-                      <!-- 技能：英雄技能池下拉（拼音排序） -->
-                      <n-select
-                        v-if="actionType === 'skill'"
-                        size="small" v-model:value="actionName" :options="skillNameOptions"
-                        placeholder="选择技能" clearable filterable
-                      />
-                      <!-- 物品：物品表下拉（拼音排序） -->
-                      <n-select
-                        v-else-if="actionType === 'item'"
-                        size="small" v-model:value="actionName" :options="itemNameOptions"
-                        placeholder="选择物品" clearable filterable
-                      />
-                      <!-- 消息：文本输入 -->
-                      <n-input
-                        v-else-if="actionType === 'msg'"
-                        size="small" v-model:value="actionName" clearable
-                        placeholder="输入聊天消息，如 -rw、-rpg5 等"
-                      />
-                      <!-- 目标坐标双框：仅当选中的技能/物品需要落点时显示（必填） -->
-                      <div v-if="(actionType === 'skill' || actionType === 'item') && actionNeedTarget" class="pe-target">
-                        <span class="pt-flabel">目标<span class="req-star">*</span></span>
-                        <n-input-number size="small" :show-button="false" placeholder="x" v-model:value="actionTargetX" />
-                        <n-input-number size="small" :show-button="false" placeholder="y" v-model:value="actionTargetY" />
-                      </div>
-                      <n-button size="small" type="primary" :disabled="!actionValid" @click="confirmAddAction(pt.index)">确定</n-button>
-                    </div>
-                  </n-popover>
-                </div>
-              </div>
-              <!-- 末尾常驻虚线添加卡片（patrol 只读不显示） -->
-              <div v-if="!routeReadonly" class="pt-add-card" @click="store.addRoutePoint()">
-                <span class="pt-add-plus">+</span>
-                <span class="pt-add-text">添加节点</span>
-              </div>
-            </div>
-            </div>
-          </n-card>
 
         </div>
       </div>
@@ -732,6 +734,26 @@ const store = useMockStore()
 
 // 中文拼音排序器（物品/技能列表统一按拼音排序）
 const zhCollator = new Intl.Collator('zh-Hans-CN')
+
+// v-toggle-close：filterable 下拉的收回修复——naive-ui 可搜索下拉展开后，
+// 再次点击输入框只保持焦点不收起菜单。处理：mousedown 捕获阶段记录焦点是否在
+// 本组件输入框内（焦点在 ≈ 菜单已展开），click 时若原本已展开则 blur 收回。
+const vToggleClose = {
+  mounted(el: HTMLElement) {
+    let wasOpen = false
+    el.addEventListener('mousedown', () => {
+      const ae = document.activeElement
+      wasOpen = !!(ae && el.contains(ae) && ae.tagName === 'INPUT')
+    }, true)
+    el.addEventListener('click', () => {
+      if (wasOpen) {
+        const input = el.querySelector('input')
+        if (input) input.blur()
+        wasOpen = false
+      }
+    })
+  }
+}
 
 // 建立 dirty 基线快照（幂等）：dirty 由快照对比得出，改回原样即视为未修改
 store.initSnapshot()
@@ -1210,12 +1232,13 @@ function confirmAddAction(index: number) {
 /* 卡片网格：基础/高级各半宽铺满第一行，英雄/路线各自整行；卡片高度由内容决定 */
 /* 左右两列独立布局：左列=基础/高级/英雄纵向堆叠（自然高度），右列=路线通长。
    不用 grid 跨行——跨行会把路线高度分摊拉高左列卡片 */
-.cards { display: flex; gap: 16px; align-items: flex-start; }
-.col-left {
-  flex: 5 1 0; min-width: 0;
-  display: flex; flex-direction: column; gap: 16px;
-}
-.card-route { flex: 7 1 0; min-width: 0; }
+.cards { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+/* col-left 解除容器语义：常用/英雄/其他三卡直接参与 .cards 横向自适应环绕 */
+.col-left { display: contents; }
+.card-basic { flex: 1 1 360px; min-width: 0; }
+.card-hero { flex: 0 1 auto; min-width: 0; }  /* 宽度自适应内容——五张小卡横向排开需要多宽就多宽 */
+.card-adv { flex: 1 1 100%; min-width: 0; }  /* 位于页面最末独占整行，展开后参数网格吃全宽 */
+.card-route { flex: 1 1 100%; min-width: 0; }  /* 独占整行，不与常用/英雄/其他同行 */
 /* 高级配置：可折叠标题 + 展开后双列网格利用横向空间 */
 .adv-title { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; width: 100%; }
 .adv-arrow { font-size: 12px; color: #8a8478; transition: transform .18s; margin-left: 8px; }
@@ -1223,11 +1246,7 @@ function confirmAddAction(index: number) {
 .adv-title:hover .adv-arrow { color: #c8a45c; }
 .adv-body { display: grid; grid-template-columns: repeat(auto-fill, 310px); column-gap: 28px; justify-content: start; }
 
-/* 1400px 以下收窄为单列 */
-@media (max-width: 1399px) {
-  .cards { flex-direction: column; }
-  .col-left, .card-route { width: 100%; flex: none; }
-}
+/* 窄屏由 flex-wrap 自然折行为单列，无需媒体查询 */
 
 /* n-card 保持纵向结构；宽度由上面的具体卡片类控制 */
 .gb-card { display: flex; flex-direction: column; }
@@ -1298,13 +1317,13 @@ function confirmAddAction(index: number) {
   display: flex; align-items: center; gap: 8px;
   margin-bottom: 10px;
 }
-.inv-card { flex: 0 0 auto; }
+.inv-card { flex: 0 0 auto; }  /* 宽度随内容——内部矩阵/网格均为紧凑固定格，拉伸只会留空 */
 /* 技能池弹性占满上排剩余宽度（下拉本身限宽 320px，见 .chain-select） */
-.skill-card-block { flex: 0 0 auto; }
+.skill-card-block { flex: 0 0 auto; }  /* 宽度随内容——内部矩阵/网格均为紧凑固定格，拉伸只会留空 */
 /* 下排三件一排：圣痕较窄比例，神碎/卡牌弹性拉伸铺满 */
-.stig-card { flex: 0 0 auto; }
-.shard-card { flex: 0 0 auto; }
-.card-card { flex: 0 0 auto; }
+.stig-card { flex: 0 0 auto; }  /* 宽度随内容——内部矩阵/网格均为紧凑固定格，拉伸只会留空 */
+.shard-card { flex: 0 0 auto; }  /* 宽度随内容——内部矩阵/网格均为紧凑固定格，拉伸只会留空 */
+.card-card { flex: 0 0 auto; }  /* 宽度随内容——内部矩阵/网格均为紧凑固定格，拉伸只会留空 */
 /* patrol 目标装备小标题（沿用原节标题样式） */
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 20px; margin-bottom: 8px; }
 .sec-title { font-size: 13px; color: #b8bfca; letter-spacing: .3px; font-weight: 600; }
@@ -1360,7 +1379,7 @@ function confirmAddAction(index: number) {
 .picker-clear:hover { color: #e06a6a; }
 
 /* 圣痕：纵向行单选，选中行金色描边/微金底；固定约 280px 的紧凑行宽 */
-.stig-rows { display: flex; flex-direction: column; gap: 12px; width: 280px; max-width: 100%; }
+.stig-rows { display: flex; flex-direction: column; gap: 20px; width: 280px; max-width: 100%; }
 .stig-row {
   height: 34px; border-radius: 6px; padding: 0 12px;
   border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
@@ -1379,7 +1398,7 @@ function confirmAddAction(index: number) {
 .shard-matrix { display: flex; gap: 18px; width: max-content; max-width: 100%; }
 .shard-page { flex: 0 0 auto; }
 .shard-page-label { font-size: 12px; color: #7a7468; text-align: center; margin-bottom: 6px; white-space: nowrap; }
-.shard-col { display: flex; flex-direction: column; gap: 7px; }
+.shard-col { display: flex; flex-direction: column; gap: 14px; }
 .shard-bar {
   height: 32px; border-radius: 5px; padding: 0 8px 0 12px;
   border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
@@ -1412,9 +1431,9 @@ function confirmAddAction(index: number) {
 .mini-switch.on .mini-knob { left: 9.5px; }
 
 /* 卡牌：5行×7列矩阵 */
-.card-matrix { display: grid; grid-template-columns: repeat(7, 32px); gap: 6px; width: max-content; }
+.card-matrix { display: grid; grid-template-columns: repeat(7, 40px); gap: 9px; width: max-content; }
 .card-cell {
-  width: 32px; height: 32px; border-radius: 5px;
+  width: 40px; height: 30px; border-radius: 5px;
   border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
   cursor: pointer; transition: all .12s;
 }
