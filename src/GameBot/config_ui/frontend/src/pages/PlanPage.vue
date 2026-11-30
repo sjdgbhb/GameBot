@@ -7,6 +7,12 @@
           <div class="main-crumb">任务类型「{{ typeLabel }}」 · 上次修改于 2026-11-25 21:14</div>
         </div>
         <div class="head-actions">
+          <n-tooltip trigger="hover" :width="320">
+            <template #trigger>
+              <span class="usage-info"><n-icon :size="18"><HintIcon /></n-icon><span class="usage-info-text">使用说明</span></span>
+            </template>
+            <span class="usage-text">{{ usageText }}</span>
+          </n-tooltip>
           <div class="save-wrap">
             <n-button
               :type="store.dirty ? 'primary' : 'default'"
@@ -54,7 +60,7 @@
           <!-- 任务配置 -->
           <n-card class="gb-card card-basic" :bordered="true">
             <template #header>
-              <div class="gb-card-title">常用配置<n-tooltip trigger="hover" :width="320"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">{{ usageText }}</span></n-tooltip></div>
+              <div class="gb-card-title">常用配置</div>
             </template>
             <!-- endless（多局无尽 / 圣痕兜底） -->
             <template v-if="ptype === 'endless'">
@@ -140,18 +146,20 @@
               </div>
               <!-- 目标装备清单 -->
               <div class="equip-section">
-                <div class="sec-head"><div class="sec-title">目标装备</div></div>
-                <div v-for="(t, i) in store.patrolTargets" :key="i" class="equip-row">
-                  <n-input v-model:value="t.name" placeholder="装备名" size="medium" class="equip-name" clearable />
-                  <n-input-number v-model:value="t.count" :min="1" size="medium" :show-button="false" class="equip-count" />
-                  <n-button size="small" tertiary class="equip-del" @click="store.removePatrolTarget(i)">
-                    <template #icon><n-icon :size="12"><CloseIcon /></n-icon></template>
+                <div class="sec-head"><div class="sec-title">目标装备<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品栏物品可带可不带，但部分路线需要特定物品（如破碎荒漠需要跳刀）</n-tooltip></div></div>
+                <div class="equip-list">
+                  <div v-for="(t, i) in store.patrolTargets" :key="i" class="equip-unit" :class="{ 'equip-invalid': equipInvalid && !t.name?.trim() }">
+                    <n-input v-model:value="t.name" placeholder="装备名" size="small" class="eu-name" :bordered="false" />
+                    <n-input-number v-model:value="t.count" :min="1" size="small" :show-button="false" class="eu-count" :bordered="false">
+                      <template #suffix><span class="unit-suffix">件</span></template>
+                    </n-input-number>
+                    <span class="eu-del" title="移除" @click="store.removePatrolTarget(i)"><n-icon :size="11"><CloseIcon /></n-icon></span>
+                  </div>
+                  <n-button size="small" tertiary dashed class="equip-add" @click="store.addPatrolTarget">
+                    <template #icon><n-icon :size="12"><AddIcon /></n-icon></template>
+                    添加装备
                   </n-button>
                 </div>
-                <n-button size="small" tertiary dashed class="equip-add" @click="store.addPatrolTarget">
-                  <template #icon><n-icon :size="12"><AddIcon /></n-icon></template>
-                  添加装备
-                </n-button>
               </div>
             </template>
 
@@ -701,7 +709,7 @@
           </n-card>
 
           <!-- 高级配置 -->
-          <n-card class="gb-card card-adv" :bordered="true" :content-style="advOpen ? '' : 'padding: 0'">
+          <n-card v-if="ADV_VISIBLE.has(ptype)" class="gb-card card-adv" :bordered="true" :content-style="advOpen ? '' : 'padding: 0'">
             <template #header>
               <div class="gb-card-title adv-title" @click="advOpen = !advOpen">
                 <ChevronToggle :open="advOpen" />
@@ -1015,6 +1023,8 @@ const ptype = computed(() => store.activePlanType)
 const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata', 'personal'])
 // 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
 const HERO_FREE_TYPES = new Set(['game_count', 'timed_quit'])
+// 其他配置可见类型：无任何开放字段的类型整卡不显示（刷装备当前无其他配置项）
+const ADV_VISIBLE = new Set(['endless', 'endless_single', 'fishing', 'stigmata', 'wind_dragon', 'game_count', 'timed_quit', 'reputation', 'personal'])
 const heroFreeNote = computed(() => ({
   fishing: '钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。',
   game_count: '刷局数不依赖英雄与技能配置，开局挂机到时长即可。',
@@ -1149,9 +1159,18 @@ const ownerColor = computed(() => {
 const advOpen = ref(false)
 // 路线/动作配置卡默认折叠（节点多占位大，用户按需展开）
 const routeOpen = ref(false)
+// 目标装备校验态：保存时触发的空名标记（驱动红框）
+const equipInvalid = ref(false)
 const message = useMessage()
 // 手动保存：成功后顶部弹出提示
 function onSave() {
+  // 表单校验：目标装备行必须填装备名（空名行阻止保存）
+  if (ptype.value === 'patrol' && store.patrolTargets.some(x => !x.name?.trim())) {
+    equipInvalid.value = true
+    message.error('目标装备存在未填写装备名的行，请补全或删除后再保存')
+    return
+  }
+  equipInvalid.value = false
   store.saveAll()
   message.success('配置已保存')
 }

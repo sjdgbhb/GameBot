@@ -289,7 +289,7 @@ function snapOf(s: any): string {
 // 方案类型 → 基线英雄（新建/首访方案的初始英雄）
 const TYPE_HERO: Record<string, string> = {
   endless: endlessHeroKey, endless_single: endlessHeroKey,
-  patrol: 'paladin', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
+  patrol: '', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
   game_count: endlessHeroKey, timed_quit: endlessHeroKey,
   ingame_special: endlessHeroKey, reputation: endlessHeroKey, personal: endlessHeroKey
 }
@@ -433,7 +433,7 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
     },
     wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })),
     patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })),
-    invSlots: (heroInventories[heroKey] ?? []).map(s => ({ ...s })),
+    invSlots: ((heroKey && heroInventories[heroKey]) ? heroInventories[heroKey] : [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))).map(s => ({ ...s })),
     stigmataSet: endlessTask.hero.stigmata?.is_open ? endlessTask.hero.stigmata.use_index : null,
     shardPages: {
       use_index: (endlessTask.hero.shard?.use_index ?? []).map((p: number[]) => [...p]),
@@ -535,7 +535,8 @@ export const useMockStore = defineStore('mock', {
     // 选项
     accountOptions: ['善木木', '山大王', '风之语'].map(v => ({ label: v, value: v })),
     // 英雄选项：value = 英雄 key（稳定标识），label = 中文名；全部真实英雄（含空池 stub）
-    heroOptions: Object.entries(heroNames).map(([key, name]) => ({ label: name, value: key })),
+    heroOptions: Object.entries(heroNames).map(([key, name]) => ({ label: name, value: key }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'zh-Hans-CN')),
     difficultyOptions: ['普通', '困难', '噩梦', '地狱', '诸神的黄昏', '折磨一', '折磨二', '折磨三', '折磨四', '折磨五'].map(v => ({ label: v, value: v })),
     sceneOptions: (snap.scenes as any[]).map(s => ({ label: s.name, value: s.key })),
     walkModeOptions: [
