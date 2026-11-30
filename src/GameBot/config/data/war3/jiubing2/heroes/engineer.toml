@@ -37,31 +37,31 @@ inventory = [
 #   desc 括号内与 elements 均按激活顺序书写；引用时需同时指定 skill（desc）与 key（格子）
 skills = [
   # ---- Q 技能（基础，不参与元素组合） ----
-  {id = 0, desc = '法术重构', key = "Q", grid = [2, 3], target_type = "self"},
+  {id = 0, desc = '法术重构', key = "Q", target_type = "self"},
   # ---- W 格：基础元素技能（火，固定该格） ----
-  {id = 1, desc = '火焰冲击（火）', key = "W", grid = [3, 1], target_type = "enemy", position = 'target', level = 1, elements = ["火"]},
+  {id = 1, desc = '火焰冲击（火）', key = "W", target_type = "enemy", position = 'target', level = 1, elements = ["火"]},
   # ---- W 格：组合元素技能（含火，且火最后激活时落入此格） ----
-  {id = 2, desc = '阿科玛强酸吐息（水火）', key = "W", grid = [3, 1], target_type = "ground", position = 'target_area', level = 2, elements = ["水", "火"], fixed_key = true},
-  {id = 3, desc = '灼热岩盾（土火）', key = "W", grid = [3, 1], target_type = "self", level = 2, elements = ["土", "火"], fixed_key = true},
-  {id = 4, desc = '灼热之风（气火）', key = "W", grid = [3, 1], target_type = "ground", position = 'target_area', level = 2, elements = ["气", "火"], fixed_key = true},
-  {id = 5, desc = '复苏之光（水土火）', key = "W", grid = [3, 1], target_type = "ground", position = 'target_area', level = 3, elements = ["水", "土", "火"], fixed_key = true},  # 火提升魔攻，水恢复魔法，土提升治疗
-  {id = 6, desc = '精神风暴（水气火）', key = "W", grid = [3, 1], target_type = "self", level = 3, elements = ["水", "气", "火"], fixed_key = true},  # 火提升伤害，水提升魔攻下限
-  {id = 7, desc = '流星陨落（土气火）', key = "W", grid = [3, 1], target_type = "ground", position = 'target_area', level = 3, elements = ["土", "气", "火"], fixed_key = true},
-  {id = 8, desc = '寒天之钉（水土气火）', key = "W", grid = [3, 1], target_type = "enemy", position = 'target', level = 4, elements = ["水", "土", "气", "火"], first_element = "水", fixed_key = true},  # 火提升伤害，气控制
-  {id = 9, desc = '奇点裂隙（土水气火）', key = "W", grid = [3, 1], target_type = "ground", position = 'target_area', level = 4, elements = ["土", "水", "气", "火"], first_element = "土", fixed_key = true},  # 火提升伤害，水冰冻
-  {id = 10, desc = '雷云风暴（气水土火）', key = "W", grid = [3, 1], target_type = "ground", position = 'target_area', level = 4, elements = ["气", "水", "土", "火"], first_element = "气", fixed_key = true},  # 火提升伤害，水提升范围
+  {id = 2, desc = '阿科玛强酸吐息（水火）', key = "W", target_type = "ground", position = 'target_area', level = 2, elements = ["水", "火"], fixed_key = true},
+  {id = 3, desc = '灼热岩盾（土火）', key = "W", target_type = "self", level = 2, elements = ["土", "火"], fixed_key = true},
+  {id = 4, desc = '灼热之风（气火）', key = "W", target_type = "ground", position = 'target_area', level = 2, elements = ["气", "火"], fixed_key = true},
+  {id = 5, desc = '复苏之光（水土火）', key = "W", target_type = "ground", position = 'target_area', level = 3, elements = ["水", "土", "火"], fixed_key = true},  # 火提升魔攻，水恢复魔法，土提升治疗
+  {id = 6, desc = '精神风暴（水气火）', key = "W", target_type = "self", level = 3, elements = ["水", "气", "火"], fixed_key = true},  # 火提升伤害，水提升魔攻下限
+  {id = 7, desc = '流星陨落（土气火）', key = "W", target_type = "ground", position = 'target_area', level = 3, elements = ["土", "气", "火"], fixed_key = true},
+  {id = 8, desc = '寒天之钉（水土气火）', key = "W", target_type = "enemy", position = 'target', level = 4, elements = ["水", "土", "气", "火"], first_element = "水", fixed_key = true},  # 火提升伤害，气控制
+  {id = 9, desc = '奇点裂隙（土水气火）', key = "W", target_type = "ground", position = 'target_area', level = 4, elements = ["土", "水", "气", "火"], first_element = "土", fixed_key = true},  # 火提升伤害，水冰冻
+  {id = 10, desc = '雷云风暴（气水土火）', key = "W", target_type = "ground", position = 'target_area', level = 4, elements = ["气", "水", "土", "火"], first_element = "气", fixed_key = true},  # 火提升伤害，水提升范围
   # ---- E 格：基础元素技能（水，固定该格） ----
-  {id = 11, desc = '寒冰爆破（水）', key = "E", grid = [3, 3], target_type = "enemy", position = 'target', level = 1, elements = ["水"]},
+  {id = 11, desc = '寒冰爆破（水）', key = "E", target_type = "enemy", position = 'target', level = 1, elements = ["水"]},
   # ---- E 格：组合元素技能（含水，且水最后激活时落入此格） ----
-  {id = 12, desc = '阿科玛强酸吐息（火水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 2, elements = ["火", "水"], fixed_key = true},
-  {id = 13, desc = '土龙波动（土水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 2, elements = ["土", "水"], fixed_key = true},
-  {id = 14, desc = '寒冰之环（气水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 2, elements = ["气", "水"], fixed_key = true},
-  {id = 15, desc = '复苏之光（火土水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 3, elements = ["火", "土", "水"], fixed_key = true},  # 火提升魔攻，水恢复魔法，土提升治疗
-  {id = 16, desc = '精神风暴（火气水）', key = "E", grid = [3, 3], target_type = "self", level = 3, elements = ["火", "气", "水"], fixed_key = true},  # 火提升伤害，水提升魔攻下限
-  {id = 17, desc = '魔力火墙（土气水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 3, elements = ["土", "气", "水"], fixed_key = true},  # 水降冷却，土增加范围，气增加时间
-  {id = 18, desc = '奇点裂隙（土火气水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 4, elements = ["土", "火", "气", "水"], first_element = "土", fixed_key = true},  # 火提升伤害，水冰冻
-  {id = 19, desc = '雷云风暴（气火土水）', key = "E", grid = [3, 3], target_type = "ground", position = 'target_area', level = 4, elements = ["气", "火", "土", "水"], first_element = "气", fixed_key = true},  # 火提升伤害，水提升范围
-  {id = 20, desc = '燃烧之怒（火土气水）', key = "E", grid = [3, 3], target_type = "self", level = 4, elements = ["火", "土", "气", "水"], first_element = "火", fixed_key = true},  # 水提升召唤物魔法回复，土提升召唤物坦克
+  {id = 12, desc = '阿科玛强酸吐息（火水）', key = "E", target_type = "ground", position = 'target_area', level = 2, elements = ["火", "水"], fixed_key = true},
+  {id = 13, desc = '土龙波动（土水）', key = "E", target_type = "ground", position = 'target_area', level = 2, elements = ["土", "水"], fixed_key = true},
+  {id = 14, desc = '寒冰之环（气水）', key = "E", target_type = "ground", position = 'target_area', level = 2, elements = ["气", "水"], fixed_key = true},
+  {id = 15, desc = '复苏之光（火土水）', key = "E", target_type = "ground", position = 'target_area', level = 3, elements = ["火", "土", "水"], fixed_key = true},  # 火提升魔攻，水恢复魔法，土提升治疗
+  {id = 16, desc = '精神风暴（火气水）', key = "E", target_type = "self", level = 3, elements = ["火", "气", "水"], fixed_key = true},  # 火提升伤害，水提升魔攻下限
+  {id = 17, desc = '魔力火墙（土气水）', key = "E", target_type = "ground", position = 'target_area', level = 3, elements = ["土", "气", "水"], fixed_key = true},  # 水降冷却，土增加范围，气增加时间
+  {id = 18, desc = '奇点裂隙（土火气水）', key = "E", target_type = "ground", position = 'target_area', level = 4, elements = ["土", "火", "气", "水"], first_element = "土", fixed_key = true},  # 火提升伤害，水冰冻
+  {id = 19, desc = '雷云风暴（气火土水）', key = "E", target_type = "ground", position = 'target_area', level = 4, elements = ["气", "火", "土", "水"], first_element = "气", fixed_key = true},  # 火提升伤害，水提升范围
+  {id = 20, desc = '燃烧之怒（火土气水）', key = "E", target_type = "self", level = 4, elements = ["火", "土", "气", "水"], first_element = "火", fixed_key = true},  # 水提升召唤物魔法回复，土提升召唤物坦克
   # ---- R 格：基础元素技能（土，固定该格） ----
   {id = 21, desc = '岩石投掷（土）', key = "R", target_type = "self", level = 1, elements = ["土"]},
   # ---- R 格：组合元素技能（含土，且土最后激活时落入此格） ----
@@ -75,15 +75,15 @@ skills = [
   {id = 29, desc = '雷云风暴（气火水土）', key = "R", target_type = "ground", position = 'target_area', level = 4, elements = ["气", "火", "水", "土"], first_element = "气", fixed_key = true},  # 火提升伤害，水提升范围
   {id = 30, desc = '燃烧之怒（火水气土）', key = "R", target_type = "self", level = 4, elements = ["火", "水", "气", "土"], first_element = "火", fixed_key = true},  # 水提升召唤物魔法回复，土提升召唤物坦克
   # ---- T 格：基础元素技能（气，固定该格） ----
-  {id = 31, desc = '飓风扫荡（气）', key = "T", grid = [3, 4], target_type = "ground", position = 'target_area', level = 1, elements = ["气"]},
+  {id = 31, desc = '飓风扫荡（气）', key = "T", target_type = "ground", position = 'target_area', level = 1, elements = ["气"]},
   # ---- T 格：组合元素技能（含气，且气最后激活时落入此格） ----
-  {id = 32, desc = '灼热之风（火气）', key = "T", grid = [3, 4], target_type = "ground", position = 'target_area', level = 2, elements = ["火", "气"], fixed_key = true},
-  {id = 33, desc = '寒冰之环（水气）', key = "T", grid = [3, 4], target_type = "ground", position = 'target_area', level = 2, elements = ["水", "气"], fixed_key = true},
-  {id = 34, desc = '奥古斯振波（土气）', key = "T", grid = [3, 4], target_type = "self", level = 2, elements = ["土", "气"], fixed_key = true},
-  {id = 35, desc = '精神风暴（火水气）', key = "T", grid = [3, 4], target_type = "self", level = 3, elements = ["火", "水", "气"], fixed_key = true},  # 火提升伤害，水提升魔攻下限
-  {id = 36, desc = '流星陨落（火土气）', key = "T", grid = [3, 4], target_type = "ground", position = 'target_area', level = 3, elements = ["火", "土", "气"], fixed_key = true},
-  {id = 37, desc = '魔力火墙（水土气）', key = "T", grid = [3, 4], target_type = "ground", position = 'target_area', level = 3, elements = ["水", "土", "气"], fixed_key = true},  # 水降冷却，土增加范围，气增加时间
-  {id = 38, desc = '寒天之钉（水火土气）', key = "T", grid = [3, 4], target_type = "enemy", position = 'target', level = 4, elements = ["水", "火", "土", "气"], first_element = "水", fixed_key = true},  # 火提升伤害，气控制
-  {id = 39, desc = '奇点裂隙（土火水气）', key = "T", grid = [3, 4], target_type = "ground", position = 'target_area', level = 4, elements = ["土", "火", "水", "气"], first_element = "土", fixed_key = true},  # 火提升伤害，水冰冻
-  {id = 40, desc = '燃烧之怒（火水土气）', key = "T", grid = [3, 4], target_type = "self", level = 4, elements = ["火", "水", "土", "气"], first_element = "火", fixed_key = true},  # 水提升召唤物魔法回复，土提升召唤物坦克
+  {id = 32, desc = '灼热之风（火气）', key = "T", target_type = "ground", position = 'target_area', level = 2, elements = ["火", "气"], fixed_key = true},
+  {id = 33, desc = '寒冰之环（水气）', key = "T", target_type = "ground", position = 'target_area', level = 2, elements = ["水", "气"], fixed_key = true},
+  {id = 34, desc = '奥古斯振波（土气）', key = "T", target_type = "self", level = 2, elements = ["土", "气"], fixed_key = true},
+  {id = 35, desc = '精神风暴（火水气）', key = "T", target_type = "self", level = 3, elements = ["火", "水", "气"], fixed_key = true},  # 火提升伤害，水提升魔攻下限
+  {id = 36, desc = '流星陨落（火土气）', key = "T", target_type = "ground", position = 'target_area', level = 3, elements = ["火", "土", "气"], fixed_key = true},
+  {id = 37, desc = '魔力火墙（水土气）', key = "T", target_type = "ground", position = 'target_area', level = 3, elements = ["水", "土", "气"], fixed_key = true},  # 水降冷却，土增加范围，气增加时间
+  {id = 38, desc = '寒天之钉（水火土气）', key = "T", target_type = "enemy", position = 'target', level = 4, elements = ["水", "火", "土", "气"], first_element = "水", fixed_key = true},  # 火提升伤害，气控制
+  {id = 39, desc = '奇点裂隙（土火水气）', key = "T", target_type = "ground", position = 'target_area', level = 4, elements = ["土", "火", "水", "气"], first_element = "土", fixed_key = true},  # 火提升伤害，水冰冻
+  {id = 40, desc = '燃烧之怒（火水土气）', key = "T", target_type = "self", level = 4, elements = ["火", "水", "土", "气"], first_element = "火", fixed_key = true},  # 水提升召唤物魔法回复，土提升召唤物坦克
 ]

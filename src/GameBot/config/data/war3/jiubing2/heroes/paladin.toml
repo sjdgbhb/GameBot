@@ -24,13 +24,13 @@ inventory = [
 # position: target_area(目标区域) 、target（目标），具体坐标需自行抓取后在路线点设置
 # image: 技能图标（已就绪状态）文件名，用于技能检测
 skills = [
-  {id = 0, desc = '降临', key = "Q", grid = [2, 3], target_type = "self", image = "paladin_skill_q_advent.bmp"},
-  {id = 1, desc = '光明礼赞', key = "W", grid = [3, 1], target_type = "ground", position = "target_area",image = "paladin_skill_w_hymn.bmp"},
-  {id = 2, desc = '圣光闪耀', key = "W", grid = [3, 1], target_type = "ally", position = "target"},
-  {id = 3, desc = '祝福之锤', key = "W", grid = [3, 1], target_type = "self"},
+  {id = 0, desc = '降临', key = "Q", target_type = "self", image = "paladin_skill_q_advent.bmp"},
+  {id = 1, desc = '光明礼赞', key = "W", target_type = "ground", position = "target_area",image = "paladin_skill_w_hymn.bmp"},
+  {id = 2, desc = '圣光闪耀', key = "W", target_type = "ally", position = "target"},
+  {id = 3, desc = '祝福之锤', key = "W", target_type = "self"},
   {id = 4, desc = '辉耀之盾', key = "R", target_type = "self"},
   {id = 5, desc = '牺牲', key = "R", target_type = "ally", position = "target"},
-  {id = 6, desc = '神圣复仇', key = "T", grid = [3, 4], target_type = "self", image = "paladin_skill_t_vengeance.bmp"},
-  {id = 7, desc = '生命甲胄', key = "T", grid = [3, 4], target_type = "ally", position = "target"},
-  {id = 8, desc = '天堂拳', key = "T", grid = [3, 4], target_type = "ground", position = "target_area"}
+  {id = 6, desc = '神圣复仇', key = "T", target_type = "self", image = "paladin_skill_t_vengeance.bmp"},
+  {id = 7, desc = '生命甲胄', key = "T", target_type = "ally", position = "target"},
+  {id = 8, desc = '天堂拳', key = "T", target_type = "ground", position = "target_area"}
 ]

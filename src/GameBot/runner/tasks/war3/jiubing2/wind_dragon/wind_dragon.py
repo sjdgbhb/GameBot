@@ -164,6 +164,15 @@ class WindDragonTask:
                 continue
             merged = {**base, **s}
             merged["key"] = str(merged.get("key", "")).lower()
+            # 面板格子：键位布局游戏固定（jiubing2.toml skill_panel.key_grid），按 key 带出；
+            # 任务/池条目显式 grid 优先（特殊布局英雄可覆盖）
+            if not merged.get("grid"):
+                key_grid = (
+                    self.full_cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {}).get("key_grid", {})
+                )
+                grid = key_grid.get(merged["key"].upper())
+                if grid:
+                    merged["grid"] = grid
             merged["name"] = merged.get("name") or merged.get("desc") or merged["key"].upper()
             merged["targeted"] = merged.get("targeted", merged.get("target_type", "self") != "self")
             skills.append(merged)

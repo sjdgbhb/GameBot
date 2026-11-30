@@ -27,10 +27,10 @@ inventory = [
 # target_type: self(自身/无指向) | ground(地面目标) | enemy(锁头敌方) | ally(锁头友军)
 # position: target_area(目标区域) 、target（目标），具体坐标需自行抓取后在路线点设置
 skills = [
-    {id = 0, desc = "战争号角/兽神之力", key = "Q", grid = [2, 3], target_type = "self"},
-    {id = 1, desc = "狂怒击", key = "W", grid = [3, 1], target_type = "enemy", position = "target"},
+    {id = 0, desc = "战争号角/兽神之力", key = "Q", target_type = "self"},
+    {id = 1, desc = "狂怒击", key = "W", target_type = "enemy", position = "target"},
     {id = 2, desc = "毁灭风暴", key = "R", target_type = "self"},
-    {id = 3, desc = "狂暴杀戮", key = "T", grid = [3, 4], target_type = "self"},
+    {id = 3, desc = "狂暴杀戮", key = "T", target_type = "self"},
 ]
 
 # ------------------------------ 学习技能列表（按学习顺序） ------------------------------
