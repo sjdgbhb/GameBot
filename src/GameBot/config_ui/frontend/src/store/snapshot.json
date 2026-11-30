@@ -3290,7 +3290,7 @@
    "hero_name": "",
    "view": {
     "name": "定时退出",
-    "quit_time": "05:01",
+    "quit_time": "2026-04-21 05:01:00",
     "in_game_wait": 120
    },
    "bind_mode": {

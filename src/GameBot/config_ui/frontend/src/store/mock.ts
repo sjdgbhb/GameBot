@@ -348,7 +348,7 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
       refresh_timer: endlessTask.view.refresh_timer,
       difficulty: endlessTask.view.difficulty,
       load_save: endlessTask.hero.load_save ?? '',
-      bind_mode: endlessTask.bind_mode.war3,
+      bind_mode: 'background',  // 默认后台（用户定稿）
       loop_interval_time: endlessTask.view.loop_interval_time
     },
     endlessSingleForm: {
@@ -360,11 +360,10 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
       drink_floor: endlessSingleTask.view.drink_floor,
       pet_feed_interval: endlessSingleTask.view.pet_feed_interval,
       loop_interval_time: endlessSingleTask.view.loop_interval_time,
-      bind_mode: endlessSingleTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
     patrolForm: {
       account: '山大王',
-      rounds: patrolTask.view.patrol?.rounds ?? 0,
       route_scheme: patrolTask.view.route_scheme,
       feed_only_interval: patrolTask.view.feed_only_interval,
       clear_nearby_interval: patrolTask.view.clear_nearby_interval,
@@ -403,14 +402,14 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
       task_times: personalTask.view.task_times,
       clear_nearby_probability: personalTask.view.clear_nearby_probability,
       route_complete_timeout: personalTask.view.route_complete_timeout,
-      bind_mode: personalTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
     specialForm: {
       account: '善木木',
       enable_reputation: specialTask.view.enable_reputation ?? true,
       enable_fishing: specialTask.view.enable_fishing ?? true,
       fish_max_times: specialTask.view.max_times ?? 50,
-      bind_mode: specialTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
     reputationForm: {
       account: '善木木',
@@ -419,18 +418,18 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
       blackstone_target: reputationTask.view.blackstone?.target_reputation ?? 150,
       forest_target: reputationTask.view.forest?.target_reputation ?? 150,
       clear_nearby_probability: reputationTask.view.clear_nearby_probability,
-      bind_mode: reputationTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
     gameCountForm: {
       account: '善木木',
       games: gameCountTask.view.games,
       idle_time: gameCountTask.view.idle_time,
       difficulty: gameCountTask.view.difficulty,
-      bind_mode: gameCountTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
     timedQuitForm: {
       account: '善木木',
-      quit_time: timedQuitTask.view.quit_time,
+      quit_time: null as number | null,  // 退出时间（毫秒时间戳，datetime 组件）；null = 未设置
       in_game_wait: timedQuitTask.view.in_game_wait,
     },
     wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })),
@@ -486,7 +485,7 @@ export const useMockStore = defineStore('mock', {
         id: 'g3',
         name: '巡逻拾荒',
         collapsed: false,
-        plans: [{ id: 'p4', name: '巡逻拾荒·夜', account: '山大王', hero: '圣骑士' }]
+        plans: [{ id: 'p4', name: '巡逻拾荒', account: '山大王', hero: '圣骑士' }]
       },
       {
         id: 'g4',
@@ -505,12 +504,6 @@ export const useMockStore = defineStore('mock', {
         name: '定时退出',
         collapsed: true,
         plans: [{ id: 'p9', name: '每日定时退出', account: '善木木' }]
-      },
-      {
-        id: 'g9',
-        name: '局内特殊',
-        collapsed: true,
-        plans: [{ id: 'p10', name: '节日活动日常', account: '善木木', hero: heroNames[endlessHeroKey] }]
       },
       {
         id: 'g10',
@@ -568,14 +561,13 @@ export const useMockStore = defineStore('mock', {
       refresh_timer: endlessTask.view.refresh_timer,
       difficulty: endlessTask.view.difficulty,
       load_save: endlessTask.hero.load_save ?? '',
-      bind_mode: endlessTask.bind_mode.war3,
+      bind_mode: 'background',  // 默认后台（用户定稿）
       loop_interval_time: endlessTask.view.loop_interval_time
     },
 
-    // 巡逻拾荒表单：对齐 patrol_loot 真实结构（rounds 在 this.patrol 子表）
+    // 巡逻拾荒表单：对齐 patrol_loot 真实结构
     patrolForm: {
       account: '山大王',
-      rounds: patrolTask.view.patrol?.rounds ?? 0,
       route_scheme: patrolTask.view.route_scheme,
       feed_only_interval: patrolTask.view.feed_only_interval,
       clear_nearby_interval: patrolTask.view.clear_nearby_interval,
@@ -612,7 +604,7 @@ export const useMockStore = defineStore('mock', {
       drink_floor: endlessSingleTask.view.drink_floor,
       pet_feed_interval: endlessSingleTask.view.pet_feed_interval,
       loop_interval_time: endlessSingleTask.view.loop_interval_time,
-      bind_mode: endlessSingleTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
 
     // 圣骑士风龙表单：对齐 paladin_wind_dragon 真实结构
@@ -644,13 +636,13 @@ export const useMockStore = defineStore('mock', {
       games: gameCountTask.view.games,
       idle_time: gameCountTask.view.idle_time,
       difficulty: gameCountTask.view.difficulty,
-      bind_mode: gameCountTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
 
     // 定时退出表单：对齐 timed_quit 真实结构
     timedQuitForm: {
       account: '善木木',
-      quit_time: timedQuitTask.view.quit_time,
+      quit_time: null as number | null,  // 退出时间（毫秒时间戳，datetime 组件）；null = 未设置
       in_game_wait: timedQuitTask.view.in_game_wait,
     },
 
@@ -660,7 +652,7 @@ export const useMockStore = defineStore('mock', {
       enable_reputation: specialTask.view.enable_reputation ?? true,
       enable_fishing: specialTask.view.enable_fishing ?? true,
       fish_max_times: specialTask.view.max_times ?? 50,
-      bind_mode: specialTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
 
     // 每日声望表单：对齐 daily_reputation 真实结构（黑石城+森之城两段）
@@ -671,7 +663,7 @@ export const useMockStore = defineStore('mock', {
       blackstone_target: reputationTask.view.blackstone?.target_reputation ?? 150,
       forest_target: reputationTask.view.forest?.target_reputation ?? 150,
       clear_nearby_probability: reputationTask.view.clear_nearby_probability,
-      bind_mode: reputationTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
 
     // 个人成就表单：对齐 achievements.personal 真实结构
@@ -681,7 +673,7 @@ export const useMockStore = defineStore('mock', {
       task_times: personalTask.view.task_times,
       clear_nearby_probability: personalTask.view.clear_nearby_probability,
       route_complete_timeout: personalTask.view.route_complete_timeout,
-      bind_mode: personalTask.bind_mode?.war3 ?? 'foreground',
+      bind_mode: 'background',
     },
     // 原子任务清单：key + 走到NPC时间（地图固有内容，展示用）
     atomicTasks: (personalTask.view.atomic_tasks ?? []).map((a: any) => ({ key: a.key, walk_time: a.walk_time })),

@@ -51,30 +51,34 @@ class TimedQuitTask:
         self.war3.target_player = self.target_player
         self.war3.task_name = task_name
 
-        self.quit_time = self._parse_quit_time(str(self.game_cfg.get("quit_time", "05:01")))
+        self.quit_time = self._parse_quit_time(self.game_cfg.get("quit_time"))
         self.in_game_wait = float(self.game_cfg.get("in_game_wait", 120))
 
     @staticmethod
-    def _parse_quit_time(text: str):
-        """解析 quit_time 配置（HH:MM 或 HH:MM:SS）为每日触发时刻。"""
-        for fmt in ("%H:%M:%S", "%H:%M"):
+    def _parse_quit_time(value) -> datetime:
+        """解析 quit_time 配置为一次性触发的退出时间（年月日时分）。
+
+        支持 TOML 原生 datetime 或字符串 "YYYY-MM-DD HH:MM[:SS]"；
+        兼容旧格式 HH:MM[:SS]（当日该时刻，已过则次日）。
+        """
+        if isinstance(value, datetime):
+            return value.replace(microsecond=0)
+        text = str(value or "").strip()
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
             try:
-                return datetime.strptime(text.strip(), fmt).time()
+                return datetime.strptime(text, fmt)
             except ValueError:
                 continue
-        raise ConfigurationError(f"quit_time 格式无效: {text!r}，应为 HH:MM 或 HH:MM:SS")
-
-    def _next_fire_at(self, now: datetime) -> datetime:
-        """下一次触发时刻：今日 quit_time 未到 → 今日；已过 → 次日。"""
-        today = now.replace(
-            hour=self.quit_time.hour,
-            minute=self.quit_time.minute,
-            second=self.quit_time.second,
-            microsecond=0,
-        )
-        if now <= today:
-            return today
-        return today + timedelta(days=1)
+        # 旧格式 HH:MM 兼容：当日时刻，已过排期次日
+        for fmt in ("%H:%M:%S", "%H:%M"):
+            try:
+                t = datetime.strptime(text, fmt).time()
+                now = datetime.now()
+                today = now.replace(hour=t.hour, minute=t.minute, second=t.second, microsecond=0)
+                return today if now <= today else today + timedelta(days=1)
+            except ValueError:
+                continue
+        raise ConfigurationError(f"quit_time 格式无效: {text!r}，应为 YYYY-MM-DD HH:MM[:SS]")
 
     def _interruptible_wait(self, seconds: float):
         """可被停止信号中断的等待，检测到停止时抛出 StopTaskError。"""
@@ -90,7 +94,7 @@ class TimedQuitTask:
             remaining = (fire_at - datetime.now()).total_seconds()
             if remaining <= 0:
                 return
-            self._progress_callback(f"等待 {self.quit_time.strftime('%H:%M:%S')} 退出 - 剩余 {int(remaining)}s")
+            self._progress_callback(f"等待 {self.quit_time.strftime('%Y-%m-%d %H:%M:%S')} 退出 - 剩余 {int(remaining)}s")
             self._interruptible_wait(min(30.0, remaining))
 
     def _poll_window_state(self, hwnd: int) -> str:
@@ -188,13 +192,16 @@ class TimedQuitTask:
         self._stop_event = stop_event
         self._progress_callback = progress_callback or (lambda text: None)
         logger.info(
-            f"定时退出任务启动：{self.quit_time.strftime('%H:%M:%S')} 退出 war3"
+            f"定时退出任务启动：{self.quit_time.strftime('%Y-%m-%d %H:%M:%S')} 退出 war3"
             + (f"，目标玩家 {self.target_player}" if self.target_player else "")
         )
         try:
-            fire_at = self._next_fire_at(datetime.now())
-            logger.info(f"退出时刻：{fire_at.strftime('%Y-%m-%d %H:%M:%S')}")
-            self._wait_until(fire_at)
+            fire_at = self.quit_time
+            if fire_at <= datetime.now():
+                # 退出时间已过：立即执行（用户意图是该时间前已退出，既已过点即补退）
+                logger.info("退出时间已过点，立即执行退出")
+            else:
+                self._wait_until(fire_at)
             self._progress_callback("到点，执行退出")
             self._quit_once()
         except StopTaskError:

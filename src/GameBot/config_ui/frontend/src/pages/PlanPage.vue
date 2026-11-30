@@ -131,18 +131,6 @@
                     <n-select v-model:value="store.patrolForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
-                <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
-                  <div class="g-ctrl">
-                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
-                  </div>
-                </div>
-                <div class="grid-cell">
-                  <div class="g-label">巡逻圈数</div>
-                  <div class="g-ctrl">
-                    <n-input-number v-model:value="store.patrolForm.rounds" :min="0" size="medium" :show-button="false" style="width:100%" />
-                  </div>
-                </div>
               </div>
               <!-- 目标装备清单 -->
               <div class="equip-section">
@@ -247,9 +235,9 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">退出时刻<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日退出 war3 的时刻（24小时制）；启动时已过点则排期次日</n-tooltip></div>
+                  <div class="g-label">退出时间<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>到该时间退出 war3 回 KK 房间（一次性触发）；启动时已过点则立即执行</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-input v-model:value="store.timedQuitForm.quit_time" placeholder="05:01" size="medium" />
+                    <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:100%" />
                   </div>
                 </div>
               </div>
@@ -460,7 +448,7 @@
               </div>
 
               <!-- 圣痕：纵向行单选，再点取消；无选中 = 不启用 -->
-              <div v-if="ptype !== 'endless_single'" class="sub-card stig-card">
+              <div v-if="ptype === 'endless'" class="sub-card stig-card">
                 <div class="sub-title">圣痕</div>
                 <div class="stig-rows">
                   <div
@@ -472,7 +460,7 @@
               </div>
 
               <!-- 神碎：3 页并排，每页 4 个长条位置；条右端迷你吸收开关（全矩阵单选） -->
-              <div v-if="ptype !== 'endless_single'" class="sub-card shard-card">
+              <div v-if="ptype === 'endless'" class="sub-card shard-card">
                 <div class="sub-title">神碎<span class="sub-hint">已选 {{ store.shardPages.use_index.length }}/4</span></div>
                 <div class="shard-matrix">
                   <div v-for="page in 3" :key="page" class="shard-page">
@@ -497,7 +485,7 @@
               </div>
 
               <!-- 卡牌：5行×7列矩阵（多选） -->
-              <div v-if="ptype !== 'endless_single'" class="sub-card card-card">
+              <div v-if="ptype === 'endless'" class="sub-card card-card">
                 <div class="sub-title">卡牌<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>装备对应位置的卡牌</n-tooltip><span class="sub-hint">已选 {{ store.cardGrid.use_index.length }}/8</span></div>
                 <div class="card-matrix">
                   <template v-for="r in 5" :key="r">
@@ -562,8 +550,20 @@
                 <!-- 左/右缘中点插入按钮，仅 hover 浮现 -->
                 <span v-if="!routeReadonly" class="pt-insert pt-insert-l" title="在此前插入节点" @click.stop="store.insertRoutePoint(pi)"></span>
                 <span v-if="!routeReadonly" class="pt-insert pt-insert-r" title="在此后插入节点" @click.stop="store.insertRoutePoint(pi + 1)"></span>
+                <!-- 只读预览（patrol/stigmata 预设路线）：紧凑文本展示，不渲染编辑控件 -->
+                <template v-if="routeReadonly">
+                  <div class="pt-head">
+                    <span class="pt-badge">{{ pt.index }}</span>
+                    <span class="pt-ro-desc">{{ pt.desc || '未命名节点' }}</span>
+                  </div>
+                  <div class="pt-ro-line">
+                    窗口 {{ pt.coords?.[0] ?? '—' }}, {{ pt.coords?.[1] ?? '—' }}
+                    <template v-if="pt.mini_coords"> · 小地图 {{ pt.mini_coords[0] }}, {{ pt.mini_coords[1] }}</template>
+                  </div>
+                  <div class="pt-ro-line">停留 {{ pt.time ?? 0 }} 秒 · {{ store.walkModeOptions.find(o => o.value === pt.walk_mode)?.label ?? '移动' }}</div>
+                </template>
                 <!-- 头部行：序号徽章 + 节点名 -->
-                <div class="pt-head">
+                <div v-else class="pt-head">
                   <span class="pt-badge">{{ pt.index }}</span>
                   <n-input
                     size="small" class="pt-desc" placeholder="节点名" clearable
@@ -982,7 +982,7 @@
 </template>
 
 <script setup lang="ts">
-import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, useMessage } from 'naive-ui'
+import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, useMessage } from 'naive-ui'
 import ChevronToggle from '../components/ChevronToggle.vue'
 import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon } from '@vicons/ionicons5'
 import { computed, ref, watch } from 'vue'
@@ -1021,11 +1021,12 @@ const ptype = computed(() => store.activePlanType)
 // 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
 const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata', 'personal'])
 // 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
-const HERO_FREE_TYPES = new Set(['fishing', 'game_count', 'timed_quit'])
+const HERO_FREE_TYPES = new Set(['fishing', 'game_count', 'timed_quit', 'patrol'])
 const heroFreeNote = computed(() => ({
   fishing: '钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。',
   game_count: '刷局数不依赖英雄与技能配置，开局挂机到时长即可。',
-  timed_quit: '定时退出不依赖英雄与技能配置，到点退出 war3 回 KK 房间。'
+  timed_quit: '定时退出不依赖英雄与技能配置，到点退出 war3 回 KK 房间。',
+  patrol: '巡逻拾荒不依赖英雄与技能配置，按预设路线巡走拾取即可。'
 } as Record<string, string>)[ptype.value] ?? '')
 const routeCardTitle = computed(() => ROUTE_TYPES.has(ptype.value) ? '路线配置' : '动作配置')
 // 表单校验：起始层不得大于结束层
@@ -1735,7 +1736,7 @@ function confirmAddAction(index: number) {
 /* patrol：目标装备清单 */
 .equip-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.05); }
 .equip-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.equip-name { flex: 1; min-width: 0; }
+.equip-name { flex: 0 1 320px; min-width: 0; }
 .equip-count { width: 90px; flex: none; }
 .equip-del { flex: none; }
 .equip-add { margin-top: 2px; }
@@ -1908,6 +1909,13 @@ function confirmAddAction(index: number) {
 .pt-add-action:hover { color: #e8a33d; border-color: rgba(232,163,61,.4); }
 /* patrol 只读：整体压暗一点，无编辑 affordance */
 .pt-card.readonly .pt-badge { opacity: .75; }
+/* 只读预览：隐藏编辑控件行，仅保留紧凑文本 */
+.pt-card.readonly .pt-row,
+.pt-card.readonly .pt-actions,
+.pt-card.readonly .pt-add-action { display: none; }
+.pt-card.readonly { cursor: default; }
+.pt-ro-desc { font-size: 13px; font-weight: 600; color: #e3dfd5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-ro-line { font-size: 12px; color: #9a958a; margin-top: 6px; line-height: 1.4; }
 /* 末尾虚线添加卡片 */
 .pt-add-card {
   min-height: 120px;
