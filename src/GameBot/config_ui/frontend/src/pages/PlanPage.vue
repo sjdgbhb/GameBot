@@ -399,7 +399,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">局间间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每局结束退出游戏后，到下一局开始前的等待时间</n-tooltip></div>
+                <div class="f-label">每局间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每局结束退出游戏后，到下一局开始前的等待时间</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.form.loop_interval_time" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -542,9 +542,12 @@
 
           <!-- 路线/动作配置：有路线的任务叫路线配置，无路线叫动作配置；
                fishing 无动作序列、wind_dragon 动作无需开放给用户配置，整卡不渲染 -->
-          <n-card v-if="ptype !== 'fishing' && ptype !== 'wind_dragon'" class="gb-card card-route" :bordered="true">
+          <n-card v-if="ptype !== 'fishing' && ptype !== 'wind_dragon'" class="gb-card card-route" :bordered="true" :content-style="routeOpen ? '' : 'padding: 0'">
             <template #header>
-              <div class="gb-card-title">{{ routeCardTitle }}</div>
+              <div class="gb-card-title adv-title" @click="routeOpen = !routeOpen">
+                <ChevronToggle :open="routeOpen" />
+                <span>{{ routeCardTitle }}</span>
+              </div>
             </template>
             <template v-if="ptype === 'endless'" #header-extra>
               <n-popconfirm @positive-click="store.clearRoutePoints()">
@@ -559,6 +562,7 @@
                 清空全部路线点？清空后从零设计自己的路线。
               </n-popconfirm>
             </template>
+            <div v-show="routeOpen">
             <!-- patrol：预设下拉行（节点卡片流为只读预览） -->
             <div v-if="ptype === 'patrol'" class="form-row route-scheme-row">
               <div class="f-label">巡逻路线</div>
@@ -707,6 +711,7 @@
                 <span class="pt-add-text">添加节点</span>
               </div>
             </div>
+            </div>
           </n-card>
 
         </div>
@@ -843,6 +848,8 @@ const ownerColor = computed(() => {
 
 // 物品选择器：当前打开的格位（-1 表示未打开）
 const advOpen = ref(false)
+// 路线/动作配置卡默认折叠（节点多占位大，用户按需展开）
+const routeOpen = ref(false)
 const message = useMessage()
 // 手动保存：成功后顶部弹出提示
 function onSave() {
