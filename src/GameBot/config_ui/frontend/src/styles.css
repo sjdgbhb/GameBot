@@ -100,3 +100,7 @@ body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
 .equip-unit .eu-count { width: 54px; border-left: 1px solid rgba(255,255,255,.08); }
 .equip-unit .eu-del { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0 4px; border-radius: 50%; color: #8f8a7d; cursor: pointer; flex: none; }
 .equip-unit .eu-del:hover { color: #e06c5a; background: rgba(224,108,90,.12); }
+
+/* tooltip 限宽换行：长提示自动折行不撑出屏幕 */
+.n-tooltip { max-width: 300px; }
+.n-tooltip .n-tooltip__content, .n-tooltip > div { white-space: normal; word-break: break-all; }

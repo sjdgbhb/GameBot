@@ -548,7 +548,7 @@
               <div class="f-ctrl route-scheme-ctrl">
                 <n-select
                   :value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium"
-                  @update:value="v => { store.applyPatrolScheme(v); message.warning('路线已整体替换为预设副本，之后的修改互不影响'); checkRouteDeps() }"
+                  @update:value="v => onSchemeSwitch(v)"
                 />
               </div>
             </div>
@@ -1217,12 +1217,12 @@ const routeCardPoints = computed<RoutePoint[]>(() => {
   return store.routePoints
 })
 
-// 路线依赖检测：扫描全部节点动作的物品/技能引用，
-// 物品须在物品栏已配置、技能须在五格技能池已选，缺失即提示用户补配置
-function checkRouteDeps() {
+// 依赖检测：扫描指定路线点集的物品/技能引用，
+// 物品须在物品栏已配置、技能须在五格技能池已选；返回缺失明细（空数组=通过）
+function findMissingDeps(points: RoutePoint[]): string[] {
   const missingItems = new Set<string>()
   const missingSkills = new Set<string>()
-  for (const pt of store.routePoints) {
+  for (const pt of points) {
     for (const act of pt.actions) {
       if (act.type === 'item' && act.item) {
         if (!store.invSlots.some(s => s.item === act.item)) missingItems.add(store.catalogItem(act.item)?.name ?? act.item)
@@ -1235,11 +1235,17 @@ function checkRouteDeps() {
   const parts: string[] = []
   if (missingItems.size) parts.push(`物品栏缺少：${[...missingItems].join('、')}`)
   if (missingSkills.size) parts.push(`技能池未配置：${[...missingSkills].join('、')}`)
-  if (parts.length) {
-    message.error(`路线动作依赖未满足——${parts.join('；')}，请先在英雄配置中补齐`, { duration: 6000 })
-  } else if (store.routePoints.some(pt => pt.actions.length)) {
-    message.success('路线动作依赖检测通过')
+  return parts
+}
+
+// 切换巡逻预设守卫：先检测候选路线依赖，不通过则拒绝切换并提示补配置
+function onSchemeSwitch(key: string) {
+  const missing = findMissingDeps(store.routeSchemes[key] ?? [])
+  if (missing.length) {
+    message.error(`该路线的动作依赖未满足，无法切换——${missing.join('；')}，请先在英雄配置中补齐`, { duration: 6000 })
+    return
   }
+  store.applyPatrolScheme(key)
 }
 
 // 坐标双框输入：单轴更新；两轴皆空即 null（未设置），否则 [x, y]（空轴补 0）
