@@ -47,19 +47,53 @@ class GameUI:
         first = panel.get("first_coords", [0, 0])
         return (first[0] + (index_y - 1) * panel.get("gap_x", 0), first[1] + (index_x - 1) * panel.get("gap_y", 0))
 
-    def learn_skill(self, stop_event=None):
+    def resolve_learn_positions(self, skill_names: list) -> list:
+        """按选项名解析学习点击位置（纯计算，无 IO）。
+
+        机制：每轮学习机会弹出候选面板，选项按行优先填充（第1行从左至右），
+        点击位置 = 选项在面板中的行列。按 hero.learn_rounds 元数据逐轮匹配：
+        每轮取 skill_names 中命中该轮选项的第一个名字，位置 = 选项序号。
+
+        :param skill_names: 任务配置的学习技能选择（选项名列表，顺序无关——
+            学习顺序由轮次决定，不按配置顺序）
+        :return: [{index_x, index_y}, ...] 按轮次顺序的点击位置序列
+        """
+        rounds = self.hero_cfg.get("learn_rounds", [])
+        panel = self.cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {})
+        cols = panel.get("cols", 4)
+        positions = []
+        for rnd in rounds:
+            options = rnd.get("options", [])
+            choice = next((n for n in skill_names if n in options), None)
+            if choice is None:
+                continue
+            idx = options.index(choice)
+            positions.append({"index_x": idx // cols + 1, "index_y": idx % cols + 1, "name": choice})
+        return positions
+
+    def learn_skill(self, skill_names: "list | None" = None, stop_event=None):
         """学习英雄技能。
 
         流程：循环点击"学习技能"按钮 → 点击每个待学技能格。
-        技能列表由 hero_cfg['learn_skills'] 配置。
+        优先按 skill_names（任务配置的选项名列表）经 learn_rounds 元数据解析；
+        未提供时回退 hero_cfg['learn_skills'] 手写坐标序列（旧格式，已废弃）。
 
+        :param skill_names: 任务配置的学习技能选择（选项名列表）；None 走旧坐标序列
         :param stop_event: 停止事件，设置时中断等待
         """
         logger.info("学习技能")
         panel = self.cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {})
         learn_coords = (self.get_skill_coords)(*panel["learn_skill_grid"])
         gt = self.war3_cfg["general_time"]
-        for item in self.hero_cfg["learn_skills"]:
+        if skill_names is not None:
+            items = self.resolve_learn_positions(skill_names)
+            missing = [n for n in skill_names if not any(it["name"] == n for it in items)]
+            if missing:
+                logger.warning(f"学习技能选择未命中任何轮次选项：{missing}")
+            logger.info(f"学习序列：{[it['name'] for it in items]}")
+        else:
+            items = self.hero_cfg.get("learn_skills", [])
+        for item in items:
             (self.dm.move_to)(*learn_coords)
             self._wait(gt, stop_event)
             self.dm.left_click()

@@ -91,7 +91,7 @@ class EndlessRunner:
         self._ui.load_stigmata(stop_event=stop_event)
         self._ui.equip_cards(stop_event=stop_event)
         self._ui.equip_shards(stop_event=stop_event)
-        self._ui.learn_skill(stop_event=stop_event)
+        self._ui.learn_skill(skill_names=(task_cfg or {}).get("learn_skills"), stop_event=stop_event)
 
     # ── 无尽入口 ──────────────────────────────────────────
 
