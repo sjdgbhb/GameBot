@@ -3255,6 +3255,58 @@
     "card": {},
     "shard": {}
    }
+  },
+  "game_count": {
+   "task": "war3.jiubing2.tasks.others.game_count",
+   "name": "刷局数",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "刷局数",
+    "games": 100,
+    "idle_time": 630,
+    "loop_interval_time": 5,
+    "difficulty": "普通"
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "background"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "timed_quit": {
+   "task": "war3.jiubing2.tasks.others.timed_quit",
+   "name": "定时退出",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "定时退出",
+    "quit_time": "05:01",
+    "in_game_wait": 120
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "background"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
   }
  }
 }

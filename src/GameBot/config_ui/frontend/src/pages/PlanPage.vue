@@ -211,6 +211,50 @@
               </div>
             </template>
 
+            <!-- game_count（刷局数）：多局挂机，开局挂满时长即有效局 -->
+            <template v-else-if="ptype === 'game_count'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.gameCountForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">局数</div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.gameCountForm.games" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">每局挂机<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>选完难度后挂机时长，挂满才算有效局</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.gameCountForm.idle_time" :min="0" size="medium" :show-button="false" style="width:100%">
+                      <template #suffix><span class="unit-suffix">秒</span></template>
+                    </n-input-number>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- timed_quit（定时退出）：每日定点退出 war3 回 KK 房间 -->
+            <template v-else-if="ptype === 'timed_quit'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.timedQuitForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">退出时刻<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日退出 war3 的时刻（24小时制）；启动时已过点则排期次日</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-input v-model:value="store.timedQuitForm.quit_time" placeholder="05:01" size="medium" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata（圣痕强化）：真实字段 combat_mode -->
             <template v-else>
               <div class="form-grid">
@@ -245,9 +289,9 @@
               <div class="gb-card-title">英雄配置</div>
             </template>
 
-            <!-- fishing：钓鱼不依赖英雄与技能配置 -->
-            <div v-if="ptype === 'fishing'" class="fishing-hero-note">
-              钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。
+            <!-- 英雄无关任务：钓鱼/刷局数/定时退出不依赖英雄与技能配置 -->
+            <div v-if="HERO_FREE_TYPES.has(ptype)" class="fishing-hero-note">
+              {{ heroFreeNote }}
             </div>
 
             <template v-else>
@@ -378,8 +422,8 @@
         </div>
 
           <!-- 路线/动作配置：有路线的任务叫路线配置，无路线叫动作配置；
-               fishing 无动作序列、wind_dragon 动作无需开放给用户配置，整卡不渲染 -->
-          <n-card v-if="ptype !== 'fishing' && ptype !== 'wind_dragon'" class="gb-card card-route" :bordered="true" :content-style="routeOpen ? '' : 'padding: 0'">
+               fishing 无动作序列、wind_dragon 动作无需开放、game_count/timed_quit 无局内行为，整卡不渲染 -->
+          <n-card v-if="ROUTE_TYPES.has(ptype)" class="gb-card card-route" :bordered="true" :content-style="routeOpen ? '' : 'padding: 0'">
             <template #header>
               <div class="gb-card-title adv-title" @click="routeOpen = !routeOpen">
                 <ChevronToggle :open="routeOpen" />
@@ -720,7 +764,38 @@
               </div>
             </template>
 
-            <!-- stigmata：清理附近概率 + 地图难度 -->
+            <!-- game_count：地图难度（多局专有）+ 前后台 -->
+            <template v-else-if="ptype === 'game_count'">
+              <div class="form-row">
+                <div class="f-label">地图难度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>多局任务专有：脚本在 war3 大厅选完人后选择</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.gameCountForm.difficulty" :options="store.difficultyOptions" size="medium" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">前后台模式</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.gameCountForm.bind_mode" :options="[
+                    { label: '前台', value: 'foreground' },
+                    { label: '后台', value: 'background' }
+                  ]" size="medium" />
+                </div>
+              </div>
+            </template>
+
+            <!-- timed_quit：帧流停滞等待上限 -->
+            <template v-else-if="ptype === 'timed_quit'">
+              <div class="form-row">
+                <div class="f-label">读图等待上限<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>帧流停滞（读图）时等待进游戏/结算页标志的上限秒数，超时存诊断截图跳过</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.timedQuitForm.in_game_wait" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+            </template>
+
+            <!-- stigmata：清理附近概率 -->
             <template v-else>
               <div class="form-row">
                 <div class="f-label">清理附近概率</div>
@@ -778,6 +853,13 @@ store.initSnapshot()
 const ptype = computed(() => store.activePlanType)
 // 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
 const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata'])
+// 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
+const HERO_FREE_TYPES = new Set(['fishing', 'game_count', 'timed_quit'])
+const heroFreeNote = computed(() => ({
+  fishing: '钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。',
+  game_count: '刷局数不依赖英雄与技能配置，开局挂机到时长即可。',
+  timed_quit: '定时退出不依赖英雄与技能配置，到点退出 war3 回 KK 房间。'
+} as Record<string, string>)[ptype.value] ?? '')
 const routeCardTitle = computed(() => ROUTE_TYPES.has(ptype.value) ? '路线配置' : '动作配置')
 // 表单校验：起始层不得大于结束层
 const levelError = computed(() =>
@@ -872,7 +954,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {

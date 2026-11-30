@@ -195,6 +195,8 @@ const fishingTask = snap.tasks.fishing
 const stigmataTask = snap.tasks.upgrade_stigmata
 const windDragonTask = snap.tasks.paladin_wind_dragon
 const endlessSingleTask = snap.tasks.endless_single
+const gameCountTask = snap.tasks.game_count
+const timedQuitTask = snap.tasks.timed_quit
 
 // 巡逻预设：真实 route_presets（key = preset name）
 const routeSchemes: Record<string, RoutePoint[]> = {}
@@ -271,7 +273,7 @@ function snapOf(s: any): string {
     invSlots: s.invSlots, stigmataSet: s.stigmataSet, shardPages: s.shardPages,
     heroKey: s.heroKey,
     cardGrid: s.cardGrid, skillKeys: s.skillKeys, routePoints: s.routePoints,
-    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm
+    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm, gameCountForm: s.gameCountForm, timedQuitForm: s.timedQuitForm
   })
 }
 
@@ -282,7 +284,8 @@ function snapOf(s: any): string {
 // 方案类型 → 基线英雄（新建/首访方案的初始英雄）
 const TYPE_HERO: Record<string, string> = {
   endless: endlessHeroKey, endless_single: endlessHeroKey,
-  patrol: 'paladin', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin'
+  patrol: 'paladin', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
+  game_count: endlessHeroKey, timed_quit: endlessHeroKey
 }
 
 function planTypeOfGroup(groups: any[], planId: string): string {
@@ -293,6 +296,8 @@ function planTypeOfGroup(groups: any[], planId: string): string {
       if (g.id === 'g4') return 'stigmata'
       if (g.id === 'g5') return 'wind_dragon'
       if (g.id === 'g6') return 'endless_single'
+      if (g.id === 'g7') return 'game_count'
+      if (g.id === 'g8') return 'timed_quit'
       return 'endless'
     }
   }
@@ -304,6 +309,7 @@ function deepClone<T>(v: T): T { return JSON.parse(JSON.stringify(v)) }
 // 方案可编辑状态键（捕获/恢复/基线共用清单）
 const DRAFT_KEYS = [
   'heroKey', 'form', 'endlessSingleForm', 'patrolForm', 'fishingForm', 'stigmataForm', 'windDragonForm',
+  'gameCountForm', 'timedQuitForm',
   'invSlots', 'stigmataSet', 'shardPages', 'cardGrid', 'skillKeys', 'routePoints', 'patrolTargets', 'wdSkills'
 ] as const
 
@@ -383,6 +389,18 @@ function buildBaselineDraft(heroKey: string): Record<string, any> {
       boss_alive_interval: windDragonTask.view.boss_alive_interval,
       icon_sim: windDragonTask.view.icon_sim,
     },
+    gameCountForm: {
+      account: '善木木',
+      games: gameCountTask.view.games,
+      idle_time: gameCountTask.view.idle_time,
+      difficulty: gameCountTask.view.difficulty,
+      bind_mode: gameCountTask.bind_mode?.war3 ?? 'foreground',
+    },
+    timedQuitForm: {
+      account: '善木木',
+      quit_time: timedQuitTask.view.quit_time,
+      in_game_wait: timedQuitTask.view.in_game_wait,
+    },
     wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })),
     patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })),
     invSlots: (heroInventories[heroKey] ?? []).map(s => ({ ...s })),
@@ -442,6 +460,18 @@ export const useMockStore = defineStore('mock', {
         name: '圣痕强化',
         collapsed: true,
         plans: [{ id: 'p5', name: '圣痕升级·主力', account: '善木木', hero: '萨满' }]
+      },
+      {
+        id: 'g7',
+        name: '刷局数',
+        collapsed: true,
+        plans: [{ id: 'p8', name: '刷局数', account: '善木木' }]
+      },
+      {
+        id: 'g8',
+        name: '定时退出',
+        collapsed: true,
+        plans: [{ id: 'p9', name: '每日定时退出', account: '善木木' }]
       },
       {
         id: 'g5',
@@ -557,6 +587,22 @@ export const useMockStore = defineStore('mock', {
     // 技能优先级列表：顺序 = 轮询优先级（第一个就绪的先放）
     wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })) as { skill: string }[],
 
+    // 刷局数表单：对齐 game_count 真实结构（多局挂机——开局挂满时长即有效局）
+    gameCountForm: {
+      account: '善木木',
+      games: gameCountTask.view.games,
+      idle_time: gameCountTask.view.idle_time,
+      difficulty: gameCountTask.view.difficulty,
+      bind_mode: gameCountTask.bind_mode?.war3 ?? 'foreground',
+    },
+
+    // 定时退出表单：对齐 timed_quit 真实结构
+    timedQuitForm: {
+      account: '善木木',
+      quit_time: timedQuitTask.view.quit_time,
+      in_game_wait: timedQuitTask.view.in_game_wait,
+    },
+
     itemCatalog,
     heroInventories,
     heroPools,
@@ -597,7 +643,7 @@ export const useMockStore = defineStore('mock', {
       return snapOf(this) !== base
     },
     // 当前选中任务的类型
-    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' {
+    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' {
       for (const g of this.planGroups) {
         if (g.plans.some(p => p.id === this.activePlanId)) {
           if (g.id === 'g2') return 'fishing'
@@ -605,6 +651,8 @@ export const useMockStore = defineStore('mock', {
           if (g.id === 'g4') return 'stigmata'
           if (g.id === 'g5') return 'wind_dragon'
           if (g.id === 'g6') return 'endless_single'
+          if (g.id === 'g7') return 'game_count'
+          if (g.id === 'g8') return 'timed_quit'
           return 'endless'
         }
       }
