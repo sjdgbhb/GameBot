@@ -48,36 +48,41 @@ class GameUI:
         return (first[0] + (index_y - 1) * panel.get("gap_x", 0), first[1] + (index_x - 1) * panel.get("gap_y", 0))
 
     def resolve_learn_positions(self, skill_names: list) -> list:
-        """按选项名解析学习点击位置（纯计算，无 IO）。
+        """按池技能名解析学习点击位置（纯计算，无 IO）。
 
-        机制：每轮学习机会弹出候选面板，选项按行优先填充（第1行从左至右），
-        点击位置 = 选项在面板中的行列。按 hero.learn_rounds 元数据逐轮匹配：
-        每轮取 skill_names 中命中该轮选项的第一个名字，位置 = 选项序号。
+        机制：5/10/20/30 级各一轮学习机会，轮次依次对应 W/E/R/T 键位，
+        每轮在该键位互斥变体中选一个；候选面板按行优先填充，
+        点击位置 = 选中变体池条目的 learn_pos 换算的行列。
 
-        前置约束：轮次递进——前一轮未学则后续轮次无法学习，因此某轮无配置
-        即停止解析（不再匹配后续轮次），被丢弃的选择记 warning。
+        前置约束：前置键位未学则后续无法学习——W/E/R/T 顺序扫描，
+        某个键位无配置选择即停止，被丢弃的选择记 warning。
 
-        :param skill_names: 任务配置的学习技能选择（选项名列表，顺序无关——
-            学习顺序由轮次决定，不按配置顺序）
-        :return: [{index_x, index_y}, ...] 按轮次顺序的点击位置序列
+        :param skill_names: 任务配置的学习技能选择（英雄池技能名 desc 列表，
+            顺序无关——学习顺序由键位轮次决定）
+        :return: [{index_x, index_y, name}, ...] 按 W/E/R/T 轮次顺序的点击位置序列
         """
-        rounds = self.hero_cfg.get("learn_rounds", [])
+        pool = self.hero_cfg.get("skills", [])
         panel = self.cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {})
         cols = panel.get("cols", 4)
+        by_desc = {s.get("desc"): s for s in pool}
         positions = []
         matched = set()
-        for rnd in rounds:
-            options = rnd.get("options", [])
-            choice = next((n for n in skill_names if n in options), None)
+        for key in ("W", "E", "R", "T"):
+            # 该键位轮次：取配置中命中本键位可学变体的第一个技能名
+            choice = next(
+                (n for n in skill_names
+                 if n in by_desc and by_desc[n].get("key") == key and by_desc[n].get("learn_pos")),
+                None,
+            )
             if choice is None:
                 # 前置未学，后续轮次无法学习——跳轮配置无效，到此为止
                 break
-            idx = options.index(choice)
-            positions.append({"index_x": idx // cols + 1, "index_y": idx % cols + 1, "name": choice})
+            pos = by_desc[choice]["learn_pos"]
+            positions.append({"index_x": (pos - 1) // cols + 1, "index_y": (pos - 1) % cols + 1, "name": choice})
             matched.add(choice)
         dropped = [n for n in skill_names if n not in matched]
         if dropped:
-            logger.warning(f"学习技能选择因前置轮次缺失/未命中被丢弃：{dropped}")
+            logger.warning(f"学习技能选择因前置轮次缺失/未命中池变体被丢弃：{dropped}")
         return positions
 
     def learn_skill(self, skill_names: "list | None" = None, stop_event=None):

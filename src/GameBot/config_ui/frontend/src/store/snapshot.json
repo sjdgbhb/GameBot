@@ -853,36 +853,77 @@
     },
     {
      "id": 1,
-     "desc": "舰队信标",
-     "key": "T",
-     "target_type": "ground",
-     "position": "target_area"
+     "desc": "等离子模块",
+     "key": "W",
+     "target_type": "passive",
+     "learn_pos": 1
     },
     {
      "id": 2,
+     "desc": "磁轨模块",
+     "key": "W",
+     "target_type": "passive",
+     "learn_pos": 2
+    },
+    {
+     "id": 3,
+     "desc": "电浆模块",
+     "key": "W",
+     "target_type": "passive",
+     "learn_pos": 3
+    },
+    {
+     "id": 4,
+     "desc": "测距透镜",
+     "key": "E",
+     "target_type": "passive",
+     "learn_pos": 1
+    },
+    {
+     "id": 5,
+     "desc": "幽灵面罩",
+     "key": "E",
+     "target_type": "passive",
+     "learn_pos": 2
+    },
+    {
+     "id": 6,
+     "desc": "脑控装置",
+     "key": "E",
+     "target_type": "passive",
+     "learn_pos": 3
+    },
+    {
+     "id": 7,
      "desc": "相位作战服",
      "key": "R",
-     "target_type": "self"
+     "target_type": "self",
+     "learn_pos": 1
+    },
+    {
+     "id": 8,
+     "desc": "强袭作战服",
+     "key": "R",
+     "target_type": "self",
+     "learn_pos": 2
+    },
+    {
+     "id": 9,
+     "desc": "阿波罗作战服",
+     "key": "R",
+     "target_type": "self",
+     "learn_pos": 3
+    },
+    {
+     "id": 10,
+     "desc": "舰队信标",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "learn_pos": 1
     }
    ],
-   "learn_skills": [
-    {
-     "index_x": 1,
-     "index_y": 1
-    },
-    {
-     "index_x": 1,
-     "index_y": 3
-    },
-    {
-     "index_x": 1,
-     "index_y": 1
-    },
-    {
-     "index_x": 1,
-     "index_y": 1
-    }
-   ],
+   "learn_skills": [],
    "stigmata": {
     "is_open": true,
     "use_index": 1
@@ -1374,6 +1415,12 @@
     "pet_feed_interval": 100,
     "boss_death_text": "开始挑战",
     "boss_death_timeout": 60,
+    "learn_skills": [
+     "等离子模块",
+     "脑控装置",
+     "相位作战服",
+     "舰队信标"
+    ],
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
@@ -1818,36 +1865,77 @@
      },
      {
       "id": 1,
-      "desc": "舰队信标",
-      "key": "T",
-      "target_type": "ground",
-      "position": "target_area"
+      "desc": "等离子模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": 1
      },
      {
       "id": 2,
+      "desc": "磁轨模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": 2
+     },
+     {
+      "id": 3,
+      "desc": "电浆模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": 3
+     },
+     {
+      "id": 4,
+      "desc": "测距透镜",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": 1
+     },
+     {
+      "id": 5,
+      "desc": "幽灵面罩",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": 2
+     },
+     {
+      "id": 6,
+      "desc": "脑控装置",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": 3
+     },
+     {
+      "id": 7,
       "desc": "相位作战服",
       "key": "R",
-      "target_type": "self"
+      "target_type": "self",
+      "learn_pos": 1
+     },
+     {
+      "id": 8,
+      "desc": "强袭作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": 2
+     },
+     {
+      "id": 9,
+      "desc": "阿波罗作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": 3
+     },
+     {
+      "id": 10,
+      "desc": "舰队信标",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area",
+      "learn_pos": 1
      }
     ],
-    "learn_skills": [
-     {
-      "index_x": 1,
-      "index_y": 1
-     },
-     {
-      "index_x": 1,
-      "index_y": 3
-     },
-     {
-      "index_x": 1,
-      "index_y": 1
-     },
-     {
-      "index_x": 1,
-      "index_y": 1
-     }
-    ],
+    "learn_skills": [],
     "stigmata": {
      "is_open": true,
      "use_index": 1
@@ -1927,6 +2015,12 @@
     "pet_feed_interval": 100,
     "boss_death_text": "开始挑战",
     "boss_death_timeout": 60,
+    "learn_skills": [
+     "等离子模块",
+     "脑控装置",
+     "相位作战服",
+     "舰队信标"
+    ],
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
@@ -2369,36 +2463,77 @@
      },
      {
       "id": 1,
-      "desc": "舰队信标",
-      "key": "T",
-      "target_type": "ground",
-      "position": "target_area"
+      "desc": "等离子模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": 1
      },
      {
       "id": 2,
+      "desc": "磁轨模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": 2
+     },
+     {
+      "id": 3,
+      "desc": "电浆模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": 3
+     },
+     {
+      "id": 4,
+      "desc": "测距透镜",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": 1
+     },
+     {
+      "id": 5,
+      "desc": "幽灵面罩",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": 2
+     },
+     {
+      "id": 6,
+      "desc": "脑控装置",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": 3
+     },
+     {
+      "id": 7,
       "desc": "相位作战服",
       "key": "R",
-      "target_type": "self"
+      "target_type": "self",
+      "learn_pos": 1
+     },
+     {
+      "id": 8,
+      "desc": "强袭作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": 2
+     },
+     {
+      "id": 9,
+      "desc": "阿波罗作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": 3
+     },
+     {
+      "id": 10,
+      "desc": "舰队信标",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area",
+      "learn_pos": 1
      }
     ],
-    "learn_skills": [
-     {
-      "index_x": 1,
-      "index_y": 1
-     },
-     {
-      "index_x": 1,
-      "index_y": 3
-     },
-     {
-      "index_x": 1,
-      "index_y": 1
-     },
-     {
-      "index_x": 1,
-      "index_y": 1
-     }
-    ],
+    "learn_skills": [],
     "stigmata": {
      "is_open": true,
      "use_index": 1
