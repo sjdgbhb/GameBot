@@ -54,6 +54,9 @@ class GameUI:
         点击位置 = 选项在面板中的行列。按 hero.learn_rounds 元数据逐轮匹配：
         每轮取 skill_names 中命中该轮选项的第一个名字，位置 = 选项序号。
 
+        前置约束：轮次递进——前一轮未学则后续轮次无法学习，因此某轮无配置
+        即停止解析（不再匹配后续轮次），被丢弃的选择记 warning。
+
         :param skill_names: 任务配置的学习技能选择（选项名列表，顺序无关——
             学习顺序由轮次决定，不按配置顺序）
         :return: [{index_x, index_y}, ...] 按轮次顺序的点击位置序列
@@ -62,13 +65,19 @@ class GameUI:
         panel = self.cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {})
         cols = panel.get("cols", 4)
         positions = []
+        matched = set()
         for rnd in rounds:
             options = rnd.get("options", [])
             choice = next((n for n in skill_names if n in options), None)
             if choice is None:
-                continue
+                # 前置未学，后续轮次无法学习——跳轮配置无效，到此为止
+                break
             idx = options.index(choice)
             positions.append({"index_x": idx // cols + 1, "index_y": idx % cols + 1, "name": choice})
+            matched.add(choice)
+        dropped = [n for n in skill_names if n not in matched]
+        if dropped:
+            logger.warning(f"学习技能选择因前置轮次缺失/未命中被丢弃：{dropped}")
         return positions
 
     def learn_skill(self, skill_names: "list | None" = None, stop_event=None):
@@ -87,9 +96,6 @@ class GameUI:
         gt = self.war3_cfg["general_time"]
         if skill_names is not None:
             items = self.resolve_learn_positions(skill_names)
-            missing = [n for n in skill_names if not any(it["name"] == n for it in items)]
-            if missing:
-                logger.warning(f"学习技能选择未命中任何轮次选项：{missing}")
             logger.info(f"学习序列：{[it['name'] for it in items]}")
         else:
             items = self.hero_cfg.get("learn_skills", [])

@@ -64,19 +64,11 @@ icon_search_half = [40, 30]
 #                   key/image/targeted 由技能池自动带出（targeted = target_type != "self"）
 #   grid          — 技能面板格子 [行, 列]（1-based，由 skill_panel 公式换算坐标）
 #   target_coords — 指向性技能的目标坐标："center"=客户区中心（缺省），或 [x, y]
-
-[[this.skills]]
-skill = "降临"        # Q，自身
-grid = [2, 3]   # 该技能位于技能面板（技能面板默认3行4列）的位置
-
-[[this.skills]]
-skill = "光明礼赞"    # W，地面目标区域
-grid = [3, 1]
-target_coords = [595,921]
-
-[[this.skills]]
-skill = "神圣复仇"    # T，自身
-grid = [3, 4]
+skills = [
+  {skill = "降临", grid = [2, 3]},  # Q，自身
+  {skill = "光明礼赞", grid = [3, 1], target_coords = [595, 921]},  # W，地面目标区域
+  {skill = "神圣复仇", grid = [3, 4]},  # T，自身
+]
 
 # 后台绑定：覆盖命名空间级默认值（war3.toml/kk.toml 默认 foreground）
 [war3]
