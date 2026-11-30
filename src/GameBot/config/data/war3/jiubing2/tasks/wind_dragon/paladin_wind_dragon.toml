@@ -67,8 +67,8 @@ cast_target_coords = [595, 921]
 #   skill — 技能名，引用英雄技能池（heroes paladin.toml [hero] skills 的 desc）；
 #           key/image/targeted/grid 由技能池自动带出（grid 为键位固定面板位置）
 skills = [
-  {skill = "降临"},  # Q，自身
   {skill = "光明礼赞"},  # W，地面目标区域
+  {skill = "降临"},  # Q，自身
   {skill = "神圣复仇"},  # T，自身
 ]
 

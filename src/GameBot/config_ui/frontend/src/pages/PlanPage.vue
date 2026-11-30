@@ -279,7 +279,7 @@
 
               <!-- 技能池：固定五格 Q/W/E/R/T；组合英雄的候选随已有链自动收敛 -->
               <div class="sub-card skill-card-block">
-                <div class="sub-title">技能池</div>
+                <div class="sub-title">技能池<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>配置任务所需的技能</n-tooltip></div>
                 <div class="skill-chain-list">
                   <div v-for="key in SKILL_SLOT_KEYS" :key="key" class="chain-row">
                     <span class="key-badge">{{ key }}</span>
@@ -540,10 +540,11 @@
           </n-card>
         </div>
 
-          <!-- 动作配置（fishing 无动作序列，整张卡不渲染） -->
-          <n-card v-if="ptype !== 'fishing'" class="gb-card card-route" :bordered="true">
+          <!-- 路线/动作配置：有路线的任务叫路线配置，无路线叫动作配置；
+               fishing 无动作序列、wind_dragon 动作无需开放给用户配置，整卡不渲染 -->
+          <n-card v-if="ptype !== 'fishing' && ptype !== 'wind_dragon'" class="gb-card card-route" :bordered="true">
             <template #header>
-              <div class="gb-card-title">动作配置</div>
+              <div class="gb-card-title">{{ routeCardTitle }}</div>
             </template>
             <template v-if="ptype === 'endless'" #header-extra>
               <n-popconfirm @positive-click="store.clearRoutePoints()">
@@ -566,38 +567,8 @@
               </div>
             </div>
 
-            <!-- wind_dragon：技能优先级列表（响应式轮询，无节点序列）+ 瞄准点 -->
-            <template v-if="ptype === 'wind_dragon'">
-              <div class="form-row">
-                <div class="f-label">瞄准点<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>指向性技能的施放目标坐标（客户区），格式 x,y；风龙战斗位置固定统一瞄准</n-tooltip></div>
-                <div class="f-ctrl">
-                  <n-input v-model:value="store.windDragonForm.cast_target_coords" placeholder="595,921" size="medium" />
-                </div>
-              </div>
-              <div class="wd-list">
-                <div v-for="(row, i) in store.wdSkills" :key="i" class="wd-row">
-                  <span class="wd-badge">{{ i + 1 }}</span>
-                  <n-select
-                    size="small" filterable
-                    :value="row.skill" :options="wdSkillOptions"
-                    @update:value="v => store.wdSetSkill(i, v)"
-                  />
-                  <span class="wd-ops">
-                    <span class="wd-op" :class="{ disabled: i === 0 }" title="上移（优先级提高）" @click="store.wdMoveSkill(i, -1)">↑</span>
-                    <span class="wd-op" :class="{ disabled: i === store.wdSkills.length - 1 }" title="下移（优先级降低）" @click="store.wdMoveSkill(i, 1)">↓</span>
-                    <span class="wd-op wd-op-del" title="删除" @click="store.wdRemoveSkill(i)">×</span>
-                  </span>
-                </div>
-                <n-button size="small" dashed class="wd-add" @click="store.wdAddSkill">
-                  <template #icon><n-icon><AddIcon /></n-icon></template>
-                  添加技能
-                </n-button>
-                <div class="wd-note">顺序即轮询优先级：排最前的就绪技能先放；就绪检测/吞键重按参数在其他配置</div>
-              </div>
-            </template>
-
             <!-- 节点卡片流：一个节点一张卡，按容器宽度自动列数；patrol 只读；可拖拽排序 -->
-            <div v-if="ptype !== 'wind_dragon'" class="pt-grid">
+            <div class="pt-grid">
               <div
                 v-for="(pt, pi) in routeCardPoints" :key="pt.index"
                 class="pt-card"
@@ -762,6 +733,9 @@ store.initSnapshot()
 
 // 当前任务类型：决定整页卡片按哪种字段集渲染
 const ptype = computed(() => store.activePlanType)
+// 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
+const ROUTE_TYPES = new Set(['endless', 'patrol', 'stigmata'])
+const routeCardTitle = computed(() => ROUTE_TYPES.has(ptype.value) ? '路线配置' : '动作配置')
 // 表单校验：起始层不得大于结束层
 const levelError = computed(() =>
   store.form.min_level != null && store.form.max_level != null && store.form.min_level > store.form.max_level
