@@ -2698,7 +2698,6 @@
      200
     ],
     "feed_only_interval": 10,
-    "clear_nearby_interval": 0,
     "patrol": {
      "rounds": 0
     },

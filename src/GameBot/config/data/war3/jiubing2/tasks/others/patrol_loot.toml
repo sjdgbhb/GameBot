@@ -16,9 +16,8 @@ desired_items = [
     { name = "神殿监察者皮靴", count = 1 },
 ]
 route_scheme = "strange_land_right"  # strange_land_right=奇异之地（右）、strange_land_left=奇异之地（左）、shattered_desert=破碎荒漠
-mouse_avoid_pos = [200, 200]
+mouse_avoid_pos = [200, 200]  # 鼠标避让位置（相对坐标），用于避免鼠标悬停在怪物身上
 feed_only_interval = 10
-clear_nearby_interval = 0
 
 [this.patrol]
 rounds = 0

@@ -54,7 +54,7 @@
           <!-- 任务配置 -->
           <n-card class="gb-card card-basic" :bordered="true">
             <template #header>
-              <div class="gb-card-title">常用配置</div>
+              <div class="gb-card-title">常用配置<n-tooltip trigger="hover" :width="320"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">{{ usageText }}</span></n-tooltip></div>
             </template>
             <!-- endless（多局无尽 / 圣痕兜底） -->
             <template v-if="ptype === 'endless'">
@@ -129,6 +129,12 @@
                   <div class="g-label">玩家名</div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.patrolForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>不配置英雄技能则全程平A；配置后按五格技能战斗</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
               </div>
@@ -433,7 +439,7 @@
               </div>
 
               <!-- 技能池：固定五格 Q/W/E/R/T；组合英雄的候选随已有链自动收敛 -->
-              <div class="sub-card skill-card-block">
+              <div v-if="ptype !== 'fishing'" class="sub-card skill-card-block">
                 <div class="sub-title">技能池<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>配置任务所需的技能</n-tooltip></div>
                 <div class="skill-chain-list">
                   <div v-for="key in SKILL_SLOT_KEYS" :key="key" class="chain-row">
@@ -783,17 +789,9 @@
             <!-- patrol：喂食/清理附近间隔 + 地图难度 -->
             <template v-else-if="ptype === 'patrol'">
               <div class="form-row">
-                <div class="f-label">喂食间隔</div>
+                <div class="f-label">喂食间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>目标装备集齐（或储物箱满）后进入仅喂宠物模式，按该间隔喂食</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.patrolForm.feed_only_interval" :min="0" size="medium" :show-button="false" style="width:100%">
-                    <template #suffix><span class="unit-suffix">秒</span></template>
-                  </n-input-number>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="f-label">清理附近间隔</div>
-                <div class="f-ctrl">
-                  <n-input-number v-model:value="store.patrolForm.clear_nearby_interval" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -803,7 +801,7 @@
             <!-- fishing：清理附近概率 + 地图难度 -->
             <template v-else-if="ptype === 'fishing'">
               <div class="form-row">
-                <div class="f-label">清理附近概率</div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.fishingForm.clear_nearby_probability" :min="0" :max="1" :step="0.1" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -919,7 +917,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">清理附近概率</div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.reputationForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -946,7 +944,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">清理附近概率</div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.personalForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -965,7 +963,7 @@
             <!-- stigmata：清理附近概率 -->
             <template v-else>
               <div class="form-row">
-                <div class="f-label">清理附近概率</div>
+                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每次机会清理英雄附近地面物品的概率（0~1），0=禁用</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number v-model:value="store.stigmataForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -1021,12 +1019,25 @@ const ptype = computed(() => store.activePlanType)
 // 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
 const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata', 'personal'])
 // 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
-const HERO_FREE_TYPES = new Set(['fishing', 'game_count', 'timed_quit', 'patrol'])
+const HERO_FREE_TYPES = new Set(['game_count', 'timed_quit'])
 const heroFreeNote = computed(() => ({
   fishing: '钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。',
   game_count: '刷局数不依赖英雄与技能配置，开局挂机到时长即可。',
   timed_quit: '定时退出不依赖英雄与技能配置，到点退出 war3 回 KK 房间。',
   patrol: '巡逻拾荒不依赖英雄与技能配置，按预设路线巡走拾取即可。'
+} as Record<string, string>)[ptype.value] ?? '')
+
+// 任务使用说明：各类型一句启动方法+流程要点（非通用说明，随任务类型切换）
+const usageText = computed(() => ({
+  endless: '创建好自己的密码房后启动。脚本自动开多局刷积分：进房选难度→读档学技能→装配圣痕/神碎/卡牌→刷层到结束层→重置开下一局，循环到达局数。英雄需提前准备好带技能加点的存档。',
+  endless_single: '手动开局、读档、学好技能，把英雄走到3点石笋位置后启动。脚本只管局内刷怪循环：按路线走位放技能，逐层刷到结束层。圣痕/神碎/卡牌开局前手动装好。',
+  patrol: '英雄在巡逻路线起点附近启动（局内）。按预设路线巡走打怪拾取目标装备，集齐数量后进入仅喂宠物模式挂机。不配英雄技能则全程平A。',
+  fishing: '英雄站在鱼点旁、物品栏带好鱼竿启动（局内）。自动抛竿收杆：填充到三角形立刻收竿即成功。',
+  stigmata: '英雄在守卫队长附近启动（局内）。自动走路线到圣痕NPC强化圣痕后返回。',
+  wind_dragon: '局内开启BOSS后启动。按技能优先级轮询：就绪即放，无技能就绪时按间隔空转，BOSS死亡自动重开。',
+  game_count: '创建好自己的密码房后启动。自动开局→选难度→挂机到时长→退局循环，挂满时长才算有效局。',
+  timed_quit: '任意时刻可启动。到设定时间自动认领 war3 窗口退出回 KK 房间，执行一次后结束。',
+  personal: '英雄在村民杰菲特左侧附近启动（局内）。自动接取全部原子任务→走共享路线同时完成→依次提交计次，循环到达完成次数。注意：别带辉耀等被动AOE。'
 } as Record<string, string>)[ptype.value] ?? '')
 const routeCardTitle = computed(() => ROUTE_TYPES.has(ptype.value) ? '路线配置' : '动作配置')
 // 表单校验：起始层不得大于结束层
@@ -1122,7 +1133,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望', personal: '个人成就' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望', personal: '个人成就' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {

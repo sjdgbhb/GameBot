@@ -366,7 +366,6 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
       account: '山大王',
       route_scheme: patrolTask.view.route_scheme,
       feed_only_interval: patrolTask.view.feed_only_interval,
-      clear_nearby_interval: patrolTask.view.clear_nearby_interval,
     },
     fishingForm: {
       account: '山大王',
@@ -477,15 +476,15 @@ export const useMockStore = defineStore('mock', {
       },
       {
         id: 'g2',
-        name: '钓鱼挂机',
+        name: '钓鱼',
         collapsed: false,
-        plans: [{ id: 'p3', name: '钓鱼挂机', account: '山大王' }]
+        plans: [{ id: 'p3', name: '钓鱼', account: '山大王' }]
       },
       {
         id: 'g3',
-        name: '巡逻拾荒',
+        name: '刷装备',
         collapsed: false,
-        plans: [{ id: 'p4', name: '巡逻拾荒', account: '山大王', hero: '圣骑士' }]
+        plans: [{ id: 'p4', name: '刷装备', account: '山大王', hero: '圣骑士' }]
       },
       {
         id: 'g4',
@@ -570,7 +569,6 @@ export const useMockStore = defineStore('mock', {
       account: '山大王',
       route_scheme: patrolTask.view.route_scheme,
       feed_only_interval: patrolTask.view.feed_only_interval,
-      clear_nearby_interval: patrolTask.view.clear_nearby_interval,
     },
     // 目标装备清单：真实 desired_items
     patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })) as { name: string; count: number }[],
