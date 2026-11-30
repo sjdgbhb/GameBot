@@ -197,6 +197,8 @@ const windDragonTask = snap.tasks.paladin_wind_dragon
 const endlessSingleTask = snap.tasks.endless_single
 const gameCountTask = snap.tasks.game_count
 const timedQuitTask = snap.tasks.timed_quit
+const reputationTask = snap.tasks.daily_reputation
+const specialTask = snap.tasks.ingame_special
 
 // 巡逻预设：真实 route_presets（key = preset name）
 const routeSchemes: Record<string, RoutePoint[]> = {}
@@ -273,7 +275,7 @@ function snapOf(s: any): string {
     invSlots: s.invSlots, stigmataSet: s.stigmataSet, shardPages: s.shardPages,
     heroKey: s.heroKey,
     cardGrid: s.cardGrid, skillKeys: s.skillKeys, routePoints: s.routePoints,
-    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm, gameCountForm: s.gameCountForm, timedQuitForm: s.timedQuitForm
+    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm, gameCountForm: s.gameCountForm, timedQuitForm: s.timedQuitForm, specialForm: s.specialForm, reputationForm: s.reputationForm
   })
 }
 
@@ -285,7 +287,8 @@ function snapOf(s: any): string {
 const TYPE_HERO: Record<string, string> = {
   endless: endlessHeroKey, endless_single: endlessHeroKey,
   patrol: 'paladin', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
-  game_count: endlessHeroKey, timed_quit: endlessHeroKey
+  game_count: endlessHeroKey, timed_quit: endlessHeroKey,
+  ingame_special: endlessHeroKey, reputation: endlessHeroKey
 }
 
 function planTypeOfGroup(groups: any[], planId: string): string {
@@ -298,6 +301,8 @@ function planTypeOfGroup(groups: any[], planId: string): string {
       if (g.id === 'g6') return 'endless_single'
       if (g.id === 'g7') return 'game_count'
       if (g.id === 'g8') return 'timed_quit'
+      if (g.id === 'g9') return 'ingame_special'
+      if (g.id === 'g10') return 'reputation'
       return 'endless'
     }
   }
@@ -309,7 +314,7 @@ function deepClone<T>(v: T): T { return JSON.parse(JSON.stringify(v)) }
 // 方案可编辑状态键（捕获/恢复/基线共用清单）
 const DRAFT_KEYS = [
   'heroKey', 'form', 'endlessSingleForm', 'patrolForm', 'fishingForm', 'stigmataForm', 'windDragonForm',
-  'gameCountForm', 'timedQuitForm',
+  'gameCountForm', 'timedQuitForm', 'specialForm', 'reputationForm',
   'invSlots', 'stigmataSet', 'shardPages', 'cardGrid', 'skillKeys', 'routePoints', 'patrolTargets', 'wdSkills'
 ] as const
 
@@ -388,6 +393,22 @@ function buildBaselineDraft(heroKey: string): Record<string, any> {
       boss_alive_timeout: windDragonTask.view.boss_alive_timeout,
       boss_alive_interval: windDragonTask.view.boss_alive_interval,
       icon_sim: windDragonTask.view.icon_sim,
+    },
+    specialForm: {
+      account: '善木木',
+      enable_reputation: specialTask.view.enable_reputation ?? true,
+      enable_fishing: specialTask.view.enable_fishing ?? true,
+      fish_max_times: specialTask.view.max_times ?? 50,
+      bind_mode: specialTask.bind_mode?.war3 ?? 'foreground',
+    },
+    reputationForm: {
+      account: '善木木',
+      enable_blackstone: reputationTask.view.enable_blackstone ?? true,
+      enable_forest: reputationTask.view.enable_forest ?? true,
+      blackstone_target: reputationTask.view.blackstone?.target_reputation ?? 150,
+      forest_target: reputationTask.view.forest?.target_reputation ?? 150,
+      clear_nearby_probability: reputationTask.view.clear_nearby_probability,
+      bind_mode: reputationTask.bind_mode?.war3 ?? 'foreground',
     },
     gameCountForm: {
       account: '善木木',
@@ -472,6 +493,18 @@ export const useMockStore = defineStore('mock', {
         name: '定时退出',
         collapsed: true,
         plans: [{ id: 'p9', name: '每日定时退出', account: '善木木' }]
+      },
+      {
+        id: 'g9',
+        name: '局内特殊',
+        collapsed: true,
+        plans: [{ id: 'p10', name: '节日活动日常', account: '善木木', hero: heroNames[endlessHeroKey] }]
+      },
+      {
+        id: 'g10',
+        name: '每日声望',
+        collapsed: true,
+        plans: [{ id: 'p11', name: '每日声望', account: '善木木', hero: heroNames[endlessHeroKey] }]
       },
       {
         id: 'g5',
@@ -603,6 +636,26 @@ export const useMockStore = defineStore('mock', {
       in_game_wait: timedQuitTask.view.in_game_wait,
     },
 
+    // 局内特殊表单：对齐 ingame_special 真实结构（组合任务：每日声望→钓鱼）
+    specialForm: {
+      account: '善木木',
+      enable_reputation: specialTask.view.enable_reputation ?? true,
+      enable_fishing: specialTask.view.enable_fishing ?? true,
+      fish_max_times: specialTask.view.max_times ?? 50,
+      bind_mode: specialTask.bind_mode?.war3 ?? 'foreground',
+    },
+
+    // 每日声望表单：对齐 daily_reputation 真实结构（黑石城+森之城两段）
+    reputationForm: {
+      account: '善木木',
+      enable_blackstone: reputationTask.view.enable_blackstone ?? true,
+      enable_forest: reputationTask.view.enable_forest ?? true,
+      blackstone_target: reputationTask.view.blackstone?.target_reputation ?? 150,
+      forest_target: reputationTask.view.forest?.target_reputation ?? 150,
+      clear_nearby_probability: reputationTask.view.clear_nearby_probability,
+      bind_mode: reputationTask.bind_mode?.war3 ?? 'foreground',
+    },
+
     itemCatalog,
     heroInventories,
     heroPools,
@@ -643,7 +696,7 @@ export const useMockStore = defineStore('mock', {
       return snapOf(this) !== base
     },
     // 当前选中任务的类型
-    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' {
+    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' {
       for (const g of this.planGroups) {
         if (g.plans.some(p => p.id === this.activePlanId)) {
           if (g.id === 'g2') return 'fishing'
@@ -653,6 +706,8 @@ export const useMockStore = defineStore('mock', {
           if (g.id === 'g6') return 'endless_single'
           if (g.id === 'g7') return 'game_count'
           if (g.id === 'g8') return 'timed_quit'
+          if (g.id === 'g9') return 'ingame_special'
+          if (g.id === 'g10') return 'reputation'
           return 'endless'
         }
       }

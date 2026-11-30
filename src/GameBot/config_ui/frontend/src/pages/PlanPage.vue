@@ -255,6 +255,72 @@
               </div>
             </template>
 
+            <!-- ingame_special（局内特殊）：组合任务——每日声望→钓鱼，开关式子流程 -->
+            <template v-else-if="ptype === 'ingame_special'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.specialForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品栏需含传送卷轴（黑石→森之城转场）与鱼竿，注意英雄物品栏配置！</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">每日声望</div>
+                  <div class="g-ctrl">
+                    <n-switch v-model:value="store.specialForm.enable_reputation" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">钓鱼</div>
+                  <div class="g-ctrl">
+                    <n-switch v-model:value="store.specialForm.enable_fishing" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">抛竿次数</div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.specialForm.fish_max_times" :min="1" size="medium" :show-button="false" style="width:100%" :disabled="!store.specialForm.enable_fishing" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- reputation（每日声望）：黑石城+森之城两段，各自开关 -->
+            <template v-else-if="ptype === 'reputation'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.reputationForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品栏需含远古森林外围入口传送卷轴（黑石→森之城转场）！</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">黑石城声望</div>
+                  <div class="g-ctrl">
+                    <n-switch v-model:value="store.reputationForm.enable_blackstone" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">森之城声望</div>
+                  <div class="g-ctrl">
+                    <n-switch v-model:value="store.reputationForm.enable_forest" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata（圣痕强化）：真实字段 combat_mode -->
             <template v-else>
               <div class="form-grid">
@@ -795,6 +861,50 @@
               </div>
             </template>
 
+            <!-- ingame_special：前后台 -->
+            <template v-else-if="ptype === 'ingame_special'">
+              <div class="form-row">
+                <div class="f-label">前后台模式</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.specialForm.bind_mode" :options="[
+                    { label: '前台', value: 'foreground' },
+                    { label: '后台', value: 'background' }
+                  ]" size="medium" />
+                </div>
+              </div>
+            </template>
+
+            <!-- reputation：目标声望 + 清理概率 + 前后台 -->
+            <template v-else-if="ptype === 'reputation'">
+              <div class="form-row">
+                <div class="f-label">黑石城目标声望<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日声望上限150，达到即停</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.reputationForm.blackstone_target" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_blackstone" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">森之城目标声望<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日声望上限150，达到即停</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.reputationForm.forest_target" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_forest" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">清理附近概率</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.reputationForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">前后台模式</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.reputationForm.bind_mode" :options="[
+                    { label: '前台', value: 'foreground' },
+                    { label: '后台', value: 'background' }
+                  ]" size="medium" />
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata：清理附近概率 -->
             <template v-else>
               <div class="form-row">
@@ -815,7 +925,7 @@
 </template>
 
 <script setup lang="ts">
-import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, useMessage } from 'naive-ui'
+import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, useMessage } from 'naive-ui'
 import ChevronToggle from '../components/ChevronToggle.vue'
 import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon } from '@vicons/ionicons5'
 import { computed, ref, watch } from 'vue'
@@ -954,7 +1064,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {
