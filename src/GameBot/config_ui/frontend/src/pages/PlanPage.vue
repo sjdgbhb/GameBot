@@ -134,7 +134,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>不配置英雄技能则全程平A；配置后按五格技能战斗</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
               </div>
@@ -297,7 +297,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品栏需含远古森林外围入口传送卷轴（黑石→森之城转场）！</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -327,7 +327,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>别带辉耀等被动AOE技能，容易提前烫死怪导致任务无法完成！</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -357,7 +357,7 @@
                 <div class="grid-cell">
                   <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="不配置（全程平A）" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
