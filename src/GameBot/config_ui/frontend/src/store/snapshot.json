@@ -1389,11 +1389,22 @@
     "pet_feed_interval": 100,
     "boss_death_text": "开始挑战",
     "boss_death_timeout": 60,
-    "learn_skills": [
-     "等离子模块",
-     "脑控装置",
-     "相位作战服",
-     "舰队信标"
+    "skills": [
+     {
+      "skill": "轨道炮"
+     },
+     {
+      "skill": "等离子模块"
+     },
+     {
+      "skill": "脑控装置"
+     },
+     {
+      "skill": "相位作战服"
+     },
+     {
+      "skill": "舰队信标"
+     }
     ],
     "points": [
      {
@@ -2018,11 +2029,22 @@
     "pet_feed_interval": 100,
     "boss_death_text": "开始挑战",
     "boss_death_timeout": 60,
-    "learn_skills": [
-     "等离子模块",
-     "脑控装置",
-     "相位作战服",
-     "舰队信标"
+    "skills": [
+     {
+      "skill": "轨道炮"
+     },
+     {
+      "skill": "等离子模块"
+     },
+     {
+      "skill": "脑控装置"
+     },
+     {
+      "skill": "相位作战服"
+     },
+     {
+      "skill": "舰队信标"
+     }
     ],
     "points": [
      {

@@ -91,7 +91,10 @@ class EndlessRunner:
         self._ui.load_stigmata(stop_event=stop_event)
         self._ui.equip_cards(stop_event=stop_event)
         self._ui.equip_shards(stop_event=stop_event)
-        self._ui.learn_skill(skill_names=(task_cfg or {}).get("learn_skills"), stop_event=stop_event)
+        # 学习技能：从任务技能列表（this.skills）自动派生——W/E/R/T 键位即学习轮次，
+        # 脚本按池条目 learn_pos 解析点击位置，无需单独的学习配置
+        skill_names = [s.get("skill") for s in (task_cfg or {}).get("skills", [])]
+        self._ui.learn_skill(skill_names=skill_names or None, stop_event=stop_event)
 
     # ── 无尽入口 ──────────────────────────────────────────
 

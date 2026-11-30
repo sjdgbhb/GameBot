@@ -211,8 +211,8 @@ for (const preset of patrolTask.view.route_presets ?? []) {
 const SLOT_ELEMENT: Record<string, string> = { W: '火', E: '水', R: '土', T: '气' }
 
 // 英雄默认技能链：切英雄时初始化五格选择。
-// 非元素英雄：W/E/R/T 优先取 preferred（任务 learn_skills——学习选择本就决定
-// 各键位学到的变体，五格默认应对齐它）中本键位的技能，缺省取池内第一条；
+// 非元素英雄：W/E/R/T 优先取 preferred（任务技能列表 this.skills——学习选择
+// 本就由它派生，五格默认应对齐它）中本键位的技能，缺省取池内第一条；
 // 元素组合英雄（构造师等）必须构造**合法无跳跃元素链**——
 // W/E/R/T 顺序递进，每格元素集合 = 已有链 + 恰好本格元素（四格独立单元素是非法配置：
 // 元素激活是累积过程，不可能同时持有四个单元素技能），链断了即止（后续格留空）
@@ -404,7 +404,7 @@ export const useMockStore = defineStore('mock', {
     },
 
     // 技能格初值 = endless 链英雄（hxd）池默认链
-    skillKeys: defaultSkillKeys(heroPools[endlessHeroKey], endlessTask.view.learn_skills ?? []) as SkillKeys,
+    skillKeys: defaultSkillKeys(heroPools[endlessHeroKey], (endlessTask.view.skills ?? []).map((s: any) => s.skill)) as SkillKeys,
 
     learnSeq: ['1·1', '1·3', '1·1', '2·1'],
 
