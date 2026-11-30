@@ -66,7 +66,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
@@ -78,7 +78,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">层数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>重置类型按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）</n-tooltip></div>
+                  <div class="g-label">层数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）</n-tooltip></div>
                   <div class="g-ctrl level-range">
                     <n-input-number v-model:value="store.form.min_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
@@ -99,7 +99,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
@@ -156,7 +156,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="13"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>注意路线配置中技能是否依赖该英雄，否则切换英雄可能导致脚本异常！</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
@@ -225,7 +225,7 @@
                       </template>
                       <div class="picker">
                         <div
-                          v-for="it in sortedCatalog" :key="it.key"
+                          v-for="it in pickerCatalog" :key="it.key"
                           class="picker-item" :class="{ active: s.item === it.key }"
                           @click="pickItem(s.slot, it.key)"
                         >
@@ -627,6 +627,8 @@ const levelError = computed(() =>
 )
 // 物品表按拼音排序（物品栏格子选择器用）
 const sortedCatalog = computed(() => [...store.itemCatalog].sort((a, b) => zhCollator.compare(a.name, b.name)))
+// 物品栏格子选择器目录：排除拾取——第6格固定拾取不可配置，其他格也不允许放入
+const pickerCatalog = computed(() => sortedCatalog.value.filter(i => i.key !== 'pickup'))
 // 键位显示顺序：技能动作下拉分组沿用游戏惯例 Q/W/E/R/T
 const SKILL_KEY_ORDER = ['Q', 'W', 'E', 'R', 'T', 'A', 'S', 'D', 'F', 'G']
 function keyRank(k: string) {

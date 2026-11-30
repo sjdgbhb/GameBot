@@ -159,6 +159,8 @@ for (const [key, h] of Object.entries(snap.heroes as Record<string, any>)) {
   heroNames[key] = h.name || key
   heroPools[key] = (h.skills ?? []).map(adaptSkill)
   const filled = new Map<number, string | null>((h.inventory ?? []).map((e: any) => [e.slot, itemKeyById[e.item_id] ?? null]))
+  // 第6格（slot 5）恒为拾取：游戏内固定分配不可配置，未写入 TOML 的英雄（stub/缺省）同样补足
+  filled.set(5, 'pickup')
   heroInventories[key] = [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: filled.get(slot) ?? null }))
 }
 
@@ -414,7 +416,7 @@ export const useMockStore = defineStore('mock', {
     setHero(key: string) {
       this.heroKey = key
       this.skillKeys = defaultSkillKeys(this.heroPools[key] ?? [])
-      const inv = this.heroInventories[key] ?? [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: null }))
+      const inv = this.heroInventories[key] ?? [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))
       this.invSlots = inv.map(s => ({ ...s }))
     },
     // 设置某键位技能并级联清空：元素数大于基准的已选组合技能置 null（链断须重选）。
