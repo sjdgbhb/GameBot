@@ -3491,6 +3491,437 @@
     "card": {},
     "shard": {}
    }
+  },
+  "personal": {
+   "task": "war3.jiubing2.tasks.achievements.personal",
+   "name": "个人任务成就",
+   "hero_key": "hxd",
+   "hero_name": "异界之人",
+   "view": {
+    "name": "个人任务成就",
+    "npc_walk_mode": 0,
+    "npc_walk_time": 1,
+    "respawn_time": 300,
+    "cooldown_start": "kill",
+    "accept_timeout": 8,
+    "route_complete_timeout": 50,
+    "points": [
+     {
+      "desc": "农场上部",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1302,
+       244
+      ],
+      "walk_mode": 0,
+      "time": 3,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "毒蛇1",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1400,
+       210
+      ],
+      "walk_mode": 1,
+      "time": 1,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ],
+      "kill_start": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "毒蛇2",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1261,
+       337
+      ],
+      "walk_mode": 1,
+      "time": 1,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "毒蛇3",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1443,
+       373
+      ],
+      "walk_mode": 1,
+      "time": 1,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "农场下部",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1299,
+       502
+      ],
+      "walk_mode": 1,
+      "time": 2,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "毒蛇4",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1156,
+       483
+      ],
+      "walk_mode": 1,
+      "time": 1,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "毒蛇5",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1400,
+       560
+      ],
+      "walk_mode": 1,
+      "time": 1,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "毒蛇6",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1394,
+       704
+      ],
+      "walk_mode": 1,
+      "time": 1,
+      "task": [
+       "venomous_snake",
+       "snake_egg"
+      ]
+     },
+     {
+      "desc": "农场下部入口小道",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       875,
+       658
+      ],
+      "walk_mode": 1,
+      "time": 2,
+      "task": [
+       "venomous_snake",
+       "snake_egg",
+       "little_flame_snake"
+      ]
+     },
+     {
+      "desc": "小炎蛇",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       537,
+       630
+      ],
+      "walk_mode": 1,
+      "time": 10,
+      "task": "little_flame_snake",
+      "kill_start": [
+       "little_flame_snake"
+      ]
+     },
+     {
+      "desc": "村民杰菲特附近",
+      "mini_coords": [
+       332,
+       845
+      ],
+      "coords": [
+       1046,
+       245
+      ],
+      "walk_mode": 2,
+      "time": 4
+     }
+    ],
+    "hero_skills": {
+     "hxd": {}
+    },
+    "task_times": 4150,
+    "loop_interval_time": 1.5,
+    "clear_nearby_probability": 0.15,
+    "atomic_tasks": [
+     {
+      "key": "venomous_snake",
+      "walk_time": 2
+     },
+     {
+      "key": "snake_egg",
+      "walk_time": 2
+     },
+     {
+      "key": "little_flame_snake",
+      "walk_time": 2
+     }
+    ]
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "异界之人",
+    "floor_key": "O",
+    "load_save": "-load3",
+    "inventory": [
+     {
+      "slot": 0,
+      "item_id": 1
+     },
+     {
+      "slot": 1,
+      "item_id": 8
+     },
+     {
+      "slot": 2,
+      "item_id": 4
+     },
+     {
+      "slot": 3,
+      "item_id": 6
+     },
+     {
+      "slot": 4,
+      "item_id": 9
+     },
+     {
+      "slot": 5,
+      "item_id": 0
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "轨道炮",
+      "key": "Q",
+      "target_type": "ground",
+      "position": "target_area"
+     },
+     {
+      "id": 1,
+      "desc": "等离子模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "desc": "磁轨模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 3,
+      "desc": "电浆模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 4,
+      "desc": "测距透镜",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 5,
+      "desc": "幽灵面罩",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 6,
+      "desc": "脑控装置",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 7,
+      "desc": "相位作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 8,
+      "desc": "强袭作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 9,
+      "desc": "阿波罗作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 10,
+      "desc": "舰队信标",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area",
+      "learn_pos": [
+       1,
+       1
+      ]
+     }
+    ],
+    "stigmata": {
+     "is_open": true,
+     "use_index": 1
+    },
+    "card": {
+     "is_open": true,
+     "use_index": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       5,
+       5
+      ],
+      [
+       4,
+       5
+      ]
+     ]
+    },
+    "shard": {
+     "is_open": true,
+     "is_resonance": true,
+     "is_absorb": true,
+     "max_pages": 3,
+     "use_index": [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "absorb_index": [
+      1,
+      1
+     ]
+    }
+   }
   }
  }
 }

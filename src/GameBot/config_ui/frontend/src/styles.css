@@ -80,3 +80,7 @@ body {
 
 /* 拖拽路线卡期间全局手型（best-effort：浏览器对 HTML5 拖拽光标有最终话语权） */
 body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
+
+/* 原子任务标签 */
+.atomic-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.atomic-tag { font-size: 12px; color: #9ecbff; background: rgba(99,179,237,0.12); border: 1px solid rgba(99,179,237,0.3); border-radius: 4px; padding: 2px 8px; }

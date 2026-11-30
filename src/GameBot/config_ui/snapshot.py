@@ -37,6 +37,7 @@ _SNAPSHOT_TASKS = {
     "timed_quit": "war3.jiubing2.tasks.others.timed_quit",
     "daily_reputation": "war3.jiubing2.tasks.reputation.daily_reputation",
     "ingame_special": "war3.jiubing2.tasks.festival.ingame_special",
+    "personal": "war3.jiubing2.tasks.achievements.personal",
 }
 
 _HERO_NS = "war3.jiubing2.heroes."

@@ -321,6 +321,36 @@
               </div>
             </template>
 
+            <!-- personal（个人成就）：接多个原子任务→共享路线同时完成→依次提交计次 -->
+            <template v-else-if="ptype === 'personal'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <div class="g-label">玩家名</div>
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.personalForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>别带辉耀等被动AOE技能，容易提前烫死怪导致任务无法完成！</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">完成次数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>需完成的个人任务总次数；每轮完成 N 个原子任务计 N 次</n-tooltip></div>
+                  <div class="g-ctrl">
+                    <n-input-number v-model:value="store.personalForm.task_times" :min="1" size="medium" :show-button="false" style="width:100%" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <div class="g-label">原子任务<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>一次性接取的原子任务（地图固有内容）；接取顺序固定——小炎蛇需本局先完成过毒蛇</n-tooltip></div>
+                  <div class="g-ctrl atomic-list">
+                    <span v-for="a in store.atomicTasks" :key="a.key" class="atomic-tag">{{ a.key }}</span>
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata（圣痕强化）：真实字段 combat_mode -->
             <template v-else>
               <div class="form-grid">
@@ -496,7 +526,7 @@
                 <span>{{ routeCardTitle }}</span>
               </div>
             </template>
-            <template v-if="ptype === 'endless' || ptype === 'endless_single'" #header-extra>
+            <template v-if="ptype === 'endless' || ptype === 'endless_single' || ptype === 'personal'" #header-extra>
               <n-popconfirm @positive-click="store.clearRoutePoints()">
                 <template #trigger>
                   <n-tooltip trigger="hover">
@@ -905,6 +935,33 @@
               </div>
             </template>
 
+            <!-- personal：兜底超时 + 清理概率 + 前后台 -->
+            <template v-else-if="ptype === 'personal'">
+              <div class="form-row">
+                <div class="f-label">路线兜底超时<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>路线走完仍未全部完成的兜底超时</n-tooltip></div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.personalForm.route_complete_timeout" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">清理附近概率</div>
+                <div class="f-ctrl">
+                  <n-input-number v-model:value="store.personalForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-label">前后台模式</div>
+                <div class="f-ctrl">
+                  <n-select v-model:value="store.personalForm.bind_mode" :options="[
+                    { label: '前台', value: 'foreground' },
+                    { label: '后台', value: 'background' }
+                  ]" size="medium" />
+                </div>
+              </div>
+            </template>
+
             <!-- stigmata：清理附近概率 -->
             <template v-else>
               <div class="form-row">
@@ -962,7 +1019,7 @@ store.initSnapshot()
 // 当前任务类型：决定整页卡片按哪种字段集渲染
 const ptype = computed(() => store.activePlanType)
 // 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
-const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata'])
+const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata', 'personal'])
 // 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
 const HERO_FREE_TYPES = new Set(['fishing', 'game_count', 'timed_quit'])
 const heroFreeNote = computed(() => ({
@@ -1064,7 +1121,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望' }[ptype.value]))
+const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '巡逻拾荒', fishing: '钓鱼挂机', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望', personal: '个人成就' }[ptype.value]))
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {

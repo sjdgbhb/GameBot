@@ -175,7 +175,10 @@ function adaptAction(a: any): RouteAction {
   return { type: 'msg', content: a.content ?? '' }
 }
 function adaptPoints(raw: any[] | undefined): RoutePoint[] {
+  // 扩展字段透传（task/kill_start/entrance_to_start_time 等任务特有标记），
+  // 编辑往返不丢数据——适配只规范化核心字段，未知字段原样保留
   return (raw ?? []).map((p, i) => ({
+    ...p,
     index: i + 1,
     desc: p.desc ?? '',
     scene: p.scene ?? null,
@@ -183,8 +186,7 @@ function adaptPoints(raw: any[] | undefined): RoutePoint[] {
     mini_coords: p.mini_coords ?? null,
     time: p.time ?? 5,
     walk_mode: p.walk_mode ?? 0,
-    actions: (p.actions ?? []).map(adaptAction),
-    ...(p.entrance_to_start_time != null ? { entrance_to_start_time: p.entrance_to_start_time } : {})
+    actions: (p.actions ?? []).map(adaptAction)
   }))
 }
 
@@ -199,6 +201,7 @@ const gameCountTask = snap.tasks.game_count
 const timedQuitTask = snap.tasks.timed_quit
 const reputationTask = snap.tasks.daily_reputation
 const specialTask = snap.tasks.ingame_special
+const personalTask = snap.tasks.personal
 
 // 巡逻预设：真实 route_presets（key = preset name）
 const routeSchemes: Record<string, RoutePoint[]> = {}
@@ -275,7 +278,7 @@ function snapOf(s: any): string {
     invSlots: s.invSlots, stigmataSet: s.stigmataSet, shardPages: s.shardPages,
     heroKey: s.heroKey,
     cardGrid: s.cardGrid, skillKeys: s.skillKeys, routePoints: s.routePoints,
-    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm, gameCountForm: s.gameCountForm, timedQuitForm: s.timedQuitForm, specialForm: s.specialForm, reputationForm: s.reputationForm
+    patrolTargets: s.patrolTargets, windDragonForm: s.windDragonForm, wdSkills: s.wdSkills, endlessSingleForm: s.endlessSingleForm, gameCountForm: s.gameCountForm, timedQuitForm: s.timedQuitForm, specialForm: s.specialForm, reputationForm: s.reputationForm, personalForm: s.personalForm
   })
 }
 
@@ -288,7 +291,7 @@ const TYPE_HERO: Record<string, string> = {
   endless: endlessHeroKey, endless_single: endlessHeroKey,
   patrol: 'paladin', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
   game_count: endlessHeroKey, timed_quit: endlessHeroKey,
-  ingame_special: endlessHeroKey, reputation: endlessHeroKey
+  ingame_special: endlessHeroKey, reputation: endlessHeroKey, personal: endlessHeroKey
 }
 
 function planTypeOfGroup(groups: any[], planId: string): string {
@@ -303,6 +306,7 @@ function planTypeOfGroup(groups: any[], planId: string): string {
       if (g.id === 'g8') return 'timed_quit'
       if (g.id === 'g9') return 'ingame_special'
       if (g.id === 'g10') return 'reputation'
+      if (g.id === 'g11') return 'personal'
       return 'endless'
     }
   }
@@ -314,7 +318,7 @@ function deepClone<T>(v: T): T { return JSON.parse(JSON.stringify(v)) }
 // 方案可编辑状态键（捕获/恢复/基线共用清单）
 const DRAFT_KEYS = [
   'heroKey', 'form', 'endlessSingleForm', 'patrolForm', 'fishingForm', 'stigmataForm', 'windDragonForm',
-  'gameCountForm', 'timedQuitForm', 'specialForm', 'reputationForm',
+  'gameCountForm', 'timedQuitForm', 'specialForm', 'reputationForm', 'personalForm',
   'invSlots', 'stigmataSet', 'shardPages', 'cardGrid', 'skillKeys', 'routePoints', 'patrolTargets', 'wdSkills'
 ] as const
 
@@ -329,7 +333,7 @@ function applyDraft(s: any, d: Record<string, any>) {
 
 // 基线草稿工厂：系统初始方案的干净副本——每次调用产出全新对象，
 // 用户方案从它独立演化（拷贝而非引用，互不影响）
-function buildBaselineDraft(heroKey: string): Record<string, any> {
+function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, any> {
   return {
     heroKey,
     form: {
@@ -394,6 +398,13 @@ function buildBaselineDraft(heroKey: string): Record<string, any> {
       boss_alive_interval: windDragonTask.view.boss_alive_interval,
       icon_sim: windDragonTask.view.icon_sim,
     },
+    personalForm: {
+      account: '善木木',
+      task_times: personalTask.view.task_times,
+      clear_nearby_probability: personalTask.view.clear_nearby_probability,
+      route_complete_timeout: personalTask.view.route_complete_timeout,
+      bind_mode: personalTask.bind_mode?.war3 ?? 'foreground',
+    },
     specialForm: {
       account: '善木木',
       enable_reputation: specialTask.view.enable_reputation ?? true,
@@ -434,7 +445,8 @@ function buildBaselineDraft(heroKey: string): Record<string, any> {
       use_index: (endlessTask.hero.card?.use_index ?? []).map((p: number[]) => [...p])
     },
     skillKeys: defaultSkillKeys(heroPools[heroKey] ?? [], (endlessTask.view.skills ?? []).map((s: any) => s.skill)),
-    routePoints: adaptPoints(endlessTask.view.points),
+    // 路线基线按类型：个人成就用自己的任务分组路线，其余走无尽基线
+    routePoints: adaptPoints(type === 'personal' ? personalTask.view.points : endlessTask.view.points),
   }
 }
 
@@ -505,6 +517,12 @@ export const useMockStore = defineStore('mock', {
         name: '每日声望',
         collapsed: true,
         plans: [{ id: 'p11', name: '每日声望', account: '善木木', hero: heroNames[endlessHeroKey] }]
+      },
+      {
+        id: 'g11',
+        name: '个人成就',
+        collapsed: true,
+        plans: [{ id: 'p12', name: '村民任务成就', account: '善木木', hero: heroNames[endlessHeroKey] }]
       },
       {
         id: 'g5',
@@ -656,6 +674,18 @@ export const useMockStore = defineStore('mock', {
       bind_mode: reputationTask.bind_mode?.war3 ?? 'foreground',
     },
 
+    // 个人成就表单：对齐 achievements.personal 真实结构
+    // （一次性接多个原子任务→共享路线同时完成→依次提交计次）
+    personalForm: {
+      account: '善木木',
+      task_times: personalTask.view.task_times,
+      clear_nearby_probability: personalTask.view.clear_nearby_probability,
+      route_complete_timeout: personalTask.view.route_complete_timeout,
+      bind_mode: personalTask.bind_mode?.war3 ?? 'foreground',
+    },
+    // 原子任务清单：key + 走到NPC时间（地图固有内容，展示用）
+    atomicTasks: (personalTask.view.atomic_tasks ?? []).map((a: any) => ({ key: a.key, walk_time: a.walk_time })),
+
     itemCatalog,
     heroInventories,
     heroPools,
@@ -696,7 +726,7 @@ export const useMockStore = defineStore('mock', {
       return snapOf(this) !== base
     },
     // 当前选中任务的类型
-    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' {
+    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' | 'personal' {
       for (const g of this.planGroups) {
         if (g.plans.some(p => p.id === this.activePlanId)) {
           if (g.id === 'g2') return 'fishing'
@@ -708,6 +738,7 @@ export const useMockStore = defineStore('mock', {
           if (g.id === 'g8') return 'timed_quit'
           if (g.id === 'g9') return 'ingame_special'
           if (g.id === 'g10') return 'reputation'
+          if (g.id === 'g11') return 'personal'
           return 'endless'
         }
       }
@@ -807,7 +838,7 @@ export const useMockStore = defineStore('mock', {
       } else {
         // 首访方案：从系统基线深拷贝初始化（拷贝而非引用，各方案独立演化）
         const type = planTypeOfGroup(this.planGroups, id)
-        applyDraft(this, buildBaselineDraft(TYPE_HERO[type] ?? endlessHeroKey))
+        applyDraft(this, buildBaselineDraft(TYPE_HERO[type] ?? endlessHeroKey, type))
       }
       this.activePlanId = id
       this._ensureSnapshot()
