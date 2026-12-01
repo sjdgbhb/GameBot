@@ -20,7 +20,7 @@ items = [
   {id = 5, key = "forest_entrance_scroll", name = "远古森林外围入口传送卷轴", cd = 32, delay = 4, landing = "menethil.forest_entrance"},
   {id = 6, key = "blink_dagger", name = "跳刀", cd = 62},
   {id = 7, key = "fishing_rod", name = "鱼竿", cd = 3},   # 钓鱼抛竿循环按此 cd 等冷却
-  {id = 8, key = "crystal", name = "水晶", cd = 62},
+  {id = 8, key = "crystal", name = "水晶（黄）", cd = 62},
   {id = 9, key = "pet_food", name = "宠物食物", cd = 0},
 ]
 

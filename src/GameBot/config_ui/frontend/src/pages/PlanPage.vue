@@ -89,14 +89,14 @@
                     <n-input-number :value="store.form.min_level" @update:value="v => store.form.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
                     <n-input-number :value="store.form.max_level" @update:value="v => store.form.max_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
-                    <span v-if="levelError" class="field-error">起始层不能大于结束层</span>
+                    <span v-if="levelError" class="field-error">起始层不能大于结束层！</span>
                   </div>
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">读档代码<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>英雄存档读取代令：进局后聊天框输入此指令读取存档进度（如 -load3）</n-tooltip></div>
                   <div class="g-ctrl" style="display:flex;align-items:center">
                     <n-input v-model:value="store.form.load_save" placeholder="如 -load3" size="medium" clearable :class="{ 'input-invalid': loadSaveInvalid }" />
-                    <span v-if="loadSaveInvalid" class="field-error">{{ store.form.load_save?.trim() ? '须以 -load 开头' : '必填' }}</span>
+                    <span v-if="loadSaveInvalid" class="field-error">{{ store.form.load_save?.trim() ? '须以 -load 开头！' : '必填！' }}</span>
                   </div>
                 </div>
               </div>
@@ -123,7 +123,7 @@
                     <n-input-number :value="store.endlessSingleForm.min_level" @update:value="v => store.endlessSingleForm.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
                     <span class="level-dash">-</span>
                     <n-input-number :value="store.endlessSingleForm.max_level" @update:value="v => store.endlessSingleForm.max_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
-                    <span v-if="levelErrorSingle" class="field-error">起始层不能大于结束层</span>
+                    <span v-if="levelErrorSingle" class="field-error">起始层不能大于结束层！</span>
                   </div>
                 </div>
               </div>
@@ -147,7 +147,7 @@
               </div>
               <!-- 目标装备清单 -->
               <div class="equip-section">
-                <div class="sec-head"><div class="sec-title">目标装备<span v-if="equipInvalid" class="field-error" style="margin-left:8px">存在未填装备名的行</span></div></div>
+                <div class="sec-head"><div class="sec-title">目标装备<span v-if="equipInvalid" class="field-error" style="margin-left:8px">存在未填装备名的行！</span></div></div>
                 <div class="equip-list">
                   <div v-for="(t, i) in store.patrolTargets" :key="i" class="equip-unit" :class="{ 'equip-invalid': equipInvalid && !t.name?.trim() }">
                     <n-input v-model:value="t.name" placeholder="装备名" size="small" class="eu-name" :bordered="false" />
@@ -253,7 +253,7 @@
                   <div class="g-label">退出时间<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>到该时间退出 war3 回 KK 房间（一次性触发）；启动时已过点则立即执行</n-tooltip></div>
                   <div class="g-ctrl" style="display:flex;align-items:center">
                     <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:100%" :class="{ 'input-invalid': quitTimeInvalid }" />
-                    <span v-if="quitTimeInvalid" class="field-error">必填</span>
+                    <span v-if="quitTimeInvalid" class="field-error">必填！</span>
                   </div>
                 </div>
               </div>
@@ -722,7 +722,7 @@
             <!-- endless -->
             <template v-if="ptype === 'endless'">
               <div class="form-row">
-                <div class="f-label">使用水晶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始使用魔法水晶回蓝（use_shard_floor）</n-tooltip></div>
+                <div class="f-label">用水晶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始使用魔法水晶</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number :value="store.form.use_shard_floor" @update:value="v => store.form.use_shard_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -730,7 +730,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">血瓶使用层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始喝药回血——英雄减伤低，低层容易掉血（drink_floor）</n-tooltip></div>
+                <div class="f-label">用血瓶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始喝血药</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number :value="store.form.drink_floor" @update:value="v => store.form.drink_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -738,7 +738,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">喂宠物间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>宠物自动喂食间隔（秒），防止宠物饥饿逃亡</n-tooltip></div>
+                <div class="f-label">喂食间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>宠物自动喂食间隔（秒），防止宠物饥饿逃亡</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number :value="store.form.pet_feed_interval" @update:value="v => store.form.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -746,7 +746,8 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">前后台模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>后台绑定：脚本运行不占用键鼠，可正常用电脑；前台模式：脚本独占键鼠</n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
+后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.form.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -755,7 +756,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">地图难度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>多局任务专有：脚本在 war3 大厅选完人后选择；局内/单局任务由玩家手动选择</n-tooltip></div>
+                <div class="f-label">地图难度</div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.form.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
@@ -765,7 +766,7 @@
             <!-- endless_single：局内刷怪循环参数（无重置CD/局数——玩家手动开局） -->
             <template v-else-if="ptype === 'endless_single'">
               <div class="form-row">
-                <div class="f-label">使用水晶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始使用魔法水晶回蓝（use_shard_floor）</n-tooltip></div>
+                <div class="f-label">用水晶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始使用魔法水晶</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number :value="store.endlessSingleForm.use_shard_floor" @update:value="v => store.endlessSingleForm.use_shard_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -773,7 +774,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">血瓶使用层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始喝药回血——英雄减伤低，低层容易掉血（drink_floor）</n-tooltip></div>
+                <div class="f-label">用血瓶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始喝血药</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number :value="store.endlessSingleForm.drink_floor" @update:value="v => store.endlessSingleForm.drink_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -781,7 +782,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">喂宠物间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>宠物自动喂食间隔（秒），防止宠物饥饿逃亡</n-tooltip></div>
+                <div class="f-label">喂食间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>宠物自动喂食间隔（秒），防止宠物饥饿逃亡</n-tooltip></div>
                 <div class="f-ctrl">
                   <n-input-number :value="store.endlessSingleForm.pet_feed_interval" @update:value="v => store.endlessSingleForm.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -789,7 +790,8 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">前后台模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>后台绑定：脚本运行不占用键鼠，可正常用电脑；前台模式：脚本独占键鼠</n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
+后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.endlessSingleForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -872,7 +874,8 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">前后台模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>后台绑定：脚本运行不占用键鼠，可正常用电脑；前台模式：脚本独占键鼠</n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
+后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.gameCountForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -897,7 +900,8 @@
             <!-- ingame_special：前后台 -->
             <template v-else-if="ptype === 'ingame_special'">
               <div class="form-row">
-                <div class="f-label">前后台模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>后台绑定：脚本运行不占用键鼠，可正常用电脑；前台模式：脚本独占键鼠</n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
+后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.specialForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -928,7 +932,8 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">前后台模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>后台绑定：脚本运行不占用键鼠，可正常用电脑；前台模式：脚本独占键鼠</n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
+后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.reputationForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -955,7 +960,8 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">前后台模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>后台绑定：脚本运行不占用键鼠，可正常用电脑；前台模式：脚本独占键鼠</n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
+后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.personalForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -1181,24 +1187,24 @@ const message = useMessage()
 function onSave() {
   // 保存底线：硬校验不过不允许保存（实时提示是即时反馈，保存拦截是最后防线）
   if (equipInvalid.value) {
-    message.error('目标装备存在未填写装备名的行，请补全或删除后再保存')
+    message.error('目标装备存在未填写装备名的行，请补全或删除后再保存！')
     return
   }
   if (levelError.value || levelErrorSingle.value) {
-    message.error('层数范围无效：起始层不能大于结束层')
+    message.error('层数范围无效：起始层不能大于结束层！')
     return
   }
   // 路线依赖缺失同样拦截：保存即产生异常配置/必然失败的任务
   if (loadSaveInvalid.value) {
-    message.error('读档代码无效：必填且须以 -load 开头')
+    message.error('读档代码无效：必填且须以 -load 开头！')
     return
   }
   if (quitTimeInvalid.value) {
-    message.error('退出时间必填')
+    message.error('退出时间必填！')
     return
   }
   if (routeMissingDeps.value.length) {
-    message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能保存`, { duration: 6000 })
+    message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能保存！`, { duration: 6000 })
     return
   }
   store.saveAll()
@@ -1208,23 +1214,23 @@ function onSave() {
 function onStart() {
   // 启动前同样守校验底线：无效配置不启动也不自动保存
   if (equipInvalid.value) {
-    message.error('目标装备存在未填写装备名的行，请补全或删除后再启动')
+    message.error('目标装备存在未填写装备名的行，请补全或删除后再启动！')
     return
   }
   if (levelError.value || levelErrorSingle.value) {
-    message.error('层数范围无效：起始层不能大于结束层')
+    message.error('层数范围无效：起始层不能大于结束层！')
     return
   }
   if (loadSaveInvalid.value) {
-    message.error('读档代码无效：必填且须以 -load 开头')
+    message.error('读档代码无效：必填且须以 -load 开头！')
     return
   }
   if (quitTimeInvalid.value) {
-    message.error('退出时间必填')
+    message.error('退出时间必填！')
     return
   }
   if (routeMissingDeps.value.length) {
-    message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能启动`, { duration: 6000 })
+    message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能启动！`, { duration: 6000 })
     return
   }
   if (store.dirty) { store.saveAll(); message.success('配置已自动保存') }
