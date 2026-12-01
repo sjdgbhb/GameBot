@@ -794,16 +794,28 @@ export const useMockStore = defineStore('mock', {
     setStigmataSet(idx: number) {
       this.stigmataSet = this.stigmataSet === idx ? null : idx
     },
-    toggleShardPos(page: number, pos: number) {
+    // 返回值：null=成功；string=拒绝原因（激活与吸收同位置互斥规则）
+    toggleShardPos(page: number, pos: number): string | null {
       const arr = this.shardPages.use_index
       const i = arr.findIndex(([p, q]) => p === page && q === pos)
-      if (i >= 0) arr.splice(i, 1)
-      else if (arr.length < 4) arr.push([page, pos])
-    },
-    toggleAbsorb(page: number, pos: number) {
+      if (i >= 0) { arr.splice(i, 1); return null }
+      // 规则：不能在吸收覆盖的位置上激活神碎
       const ab = this.shardPages.absorb_index
-      if (ab && ab[0] === page && ab[1] === pos) this.shardPages.absorb_index = null
-      else this.shardPages.absorb_index = [page, pos]
+      if (ab && ab[0] === page && ab[1] === pos) {
+        return `第${page}页位置${pos}已设为吸收覆盖，不能在该位置激活神碎！`
+      }
+      if (arr.length < 4) { arr.push([page, pos]); return null }
+      return null
+    },
+    toggleAbsorb(page: number, pos: number): string | null {
+      const ab = this.shardPages.absorb_index
+      if (ab && ab[0] === page && ab[1] === pos) { this.shardPages.absorb_index = null; return null }
+      // 规则：不能在激活的位置上吸收覆盖神碎
+      if (this.shardPages.use_index.some(([p, q]) => p === page && q === pos)) {
+        return `第${page}页位置${pos}已激活神碎，不能在该位置吸收覆盖！`
+      }
+      this.shardPages.absorb_index = [page, pos]
+      return null
     },
     toggleCardPos(row: number, col: number) {
       const arr = this.cardGrid.use_index

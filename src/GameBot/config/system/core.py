@@ -162,10 +162,35 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         self._inject_inventory_slots(result, prov)
         # 将 inventory 中的 item 物品名解析为 item_id、路径点 actions 中 item 名解析为 id
         self._resolve_inventory_item_names(result, prov)
+        # 神碎互斥规则校验：激活与吸收覆盖同位置非法（非法配置直接拒绝加载）
+        self._validate_shard_rules(result)
 
         # 缓存任务结果（含 user_configs.json 的 mtime 与 provenance，用于缓存失效检测与 explain）
         self._task_configs[task_name] = (result, current_mtime, prov)
         return result
+
+    @staticmethod
+    def _validate_shard_rules(config: dict):
+        """神碎互斥规则校验：不能在激活的位置上吸收覆盖神碎。
+
+        规则（地图机制）：已激活的神碎位置不能作为吸收覆盖目标；
+        吸收覆盖会顶掉该位置原有神碎，若该位置神碎已激活则行为矛盾。
+        非法配置直接抛 ValueError 拒绝加载——异常配置不应流入运行时。
+        """
+        shard = config.get("hero", {}).get("shard", {})
+        if not isinstance(shard, dict):
+            return
+        use_index = shard.get("use_index") or []
+        absorb_index = shard.get("absorb_index")
+        if not absorb_index or not isinstance(absorb_index, (list, tuple)):
+            return
+        for pair in use_index:
+            if isinstance(pair, (list, tuple)) and len(pair) == 2 and len(absorb_index) == 2 \
+                    and pair[0] == absorb_index[0] and pair[1] == absorb_index[1]:
+                raise ValueError(
+                    f"神碎配置非法：第{absorb_index[0]}页位置{absorb_index[1]}已激活，"
+                    "不能在激活的位置上吸收覆盖神碎"
+                )
 
     def _inject_inventory_slots(self, config: dict, prov=None):
         """将 kk.inventory_slots 注入 hero.inventory_slots，供快捷键查找使用。

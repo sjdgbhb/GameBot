@@ -465,7 +465,7 @@
 
               <!-- 圣痕：纵向行单选，再点取消；无选中 = 不启用 -->
               <div v-if="ptype === 'endless'" class="sub-card stig-card">
-                <div class="sub-title">圣痕</div>
+                <div class="sub-title">圣痕<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>选择使用哪套圣痕（必须与游戏中的一致）</n-tooltip></div>
                 <div class="stig-rows">
                   <div
                     v-for="i in 3" :key="i"
@@ -477,7 +477,7 @@
 
               <!-- 神碎：3 页并排，每页 4 个长条位置；条右端迷你吸收开关（全矩阵单选） -->
               <div v-if="ptype === 'endless'" class="sub-card shard-card">
-                <div class="sub-title">神碎<span class="sub-hint">已选 {{ store.shardPages.use_index.length }}/4</span></div>
+                <div class="sub-title">神碎<n-tooltip trigger="hover" :width="320"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>选择相应位置的神碎，如果能共鸣，则自动激活共鸣，可以选择吸收神碎，但会覆盖该位置神碎，必须慎重！激活与吸收同位置互斥：已激活的位置不能吸收覆盖，已设吸收的位置不能激活</n-tooltip><span class="sub-hint">已选 {{ store.shardPages.use_index.length }}/4</span></div>
                 <div class="shard-matrix">
                   <div v-for="page in 3" :key="page" class="shard-page">
                     <div class="shard-page-label">第{{ page }}页</div>
@@ -487,10 +487,10 @@
                         class="shard-bar"
                         :class="{ on: shardHas(page, pos) }"
                         :title="`第${page}页 · 位置${pos}`"
-                        @click="store.toggleShardPos(page, pos)"
+                        @click="onToggleShardPos(page, pos)"
                       >
                         <span class="shard-bar-label">位置{{ pos }}</span>
-                        <span class="shard-absorb" :class="{ on: isAbsorbPos(page, pos) }" @click.stop="store.toggleAbsorb(page, pos)">
+                        <span class="shard-absorb" :class="{ on: isAbsorbPos(page, pos) }" @click.stop="onToggleAbsorb(page, pos)">
                           <span class="absorb-text">吸收</span>
                           <span class="mini-switch" :class="{ on: isAbsorbPos(page, pos) }"><span class="mini-knob"></span></span>
                         </span>
@@ -1229,6 +1229,16 @@ function onStart() {
   }
   if (store.dirty) { store.saveAll(); message.success('配置已自动保存') }
   store.startActive()
+}
+
+// 神碎互斥校验接线：激活/吸收同位置互斥，违反即提示不执行
+function onToggleShardPos(page: number, pos: number) {
+  const err = store.toggleShardPos(page, pos)
+  if (err) message.error(err)
+}
+function onToggleAbsorb(page: number, pos: number) {
+  const err = store.toggleAbsorb(page, pos)
+  if (err) message.error(err)
 }
 
 const pickerSlot = ref(-1)
