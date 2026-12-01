@@ -94,8 +94,9 @@
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">读档代码</div>
-                  <div class="g-ctrl">
-                    <n-input v-model:value="store.form.load_save" placeholder="如 -load3" size="medium" clearable />
+                  <div class="g-ctrl" style="display:flex;align-items:center">
+                    <n-input v-model:value="store.form.load_save" placeholder="如 -load3" size="medium" clearable :class="{ 'input-invalid': loadSaveInvalid }" />
+                    <span v-if="loadSaveInvalid" class="field-error">{{ store.form.load_save?.trim() ? '须以 -load 开头' : '必填' }}</span>
                   </div>
                 </div>
               </div>
@@ -250,8 +251,9 @@
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">退出时间<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>到该时间退出 war3 回 KK 房间（一次性触发）；启动时已过点则立即执行</n-tooltip></div>
-                  <div class="g-ctrl">
-                    <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:100%" />
+                  <div class="g-ctrl" style="display:flex;align-items:center">
+                    <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:100%" :class="{ 'input-invalid': quitTimeInvalid }" />
+                    <span v-if="quitTimeInvalid" class="field-error">必填</span>
                   </div>
                 </div>
               </div>
@@ -1165,6 +1167,13 @@ const ownerColor = computed(() => {
 const advOpen = ref(false)
 // 路线/动作配置卡默认折叠（节点多占位大，用户按需展开）
 const routeOpen = ref(false)
+// 读档代码校验：多局无尽必填且须以 -load 开头（脚本读档依赖）
+const loadSaveInvalid = computed(() =>
+  ptype.value === 'endless'
+  && (!(store.form.load_save ?? '').trim() || !(store.form.load_save ?? '').trim().startsWith('-load'))
+)
+// 退出时间校验：定时退出必填
+const quitTimeInvalid = computed(() => ptype.value === 'timed_quit' && store.timedQuitForm.quit_time == null)
 // 目标装备校验态：实时检测空名行（驱动红框+内联提示）
 const equipInvalid = computed(() => ptype.value === 'patrol' && store.patrolTargets.some(x => !x.name?.trim()))
 const message = useMessage()
@@ -1180,6 +1189,14 @@ function onSave() {
     return
   }
   // 路线依赖缺失同样拦截：保存即产生异常配置/必然失败的任务
+  if (loadSaveInvalid.value) {
+    message.error('读档代码无效：必填且须以 -load 开头')
+    return
+  }
+  if (quitTimeInvalid.value) {
+    message.error('退出时间必填')
+    return
+  }
   if (routeMissingDeps.value.length) {
     message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能保存`, { duration: 6000 })
     return
@@ -1196,6 +1213,14 @@ function onStart() {
   }
   if (levelError.value || levelErrorSingle.value) {
     message.error('层数范围无效：起始层不能大于结束层')
+    return
+  }
+  if (loadSaveInvalid.value) {
+    message.error('读档代码无效：必填且须以 -load 开头')
+    return
+  }
+  if (quitTimeInvalid.value) {
+    message.error('退出时间必填')
     return
   }
   if (routeMissingDeps.value.length) {
@@ -1641,8 +1666,7 @@ function confirmAddAction(index: number) {
 .input-invalid { --n-border: 1px solid rgba(224,106,106,.7) !important; --n-border-hover: 1px solid rgba(224,106,106,.9) !important; --n-border-focus: 1px solid rgba(224,106,106,.9) !important; }
 .level-range { position: relative; }
 .field-error {
-  position: absolute; top: calc(100% + 3px); left: 0; z-index: 2;
-  font-size: 11px; color: #e06a6a; white-space: nowrap;
+  font-size: 12px; color: #e06a6a; white-space: nowrap; margin-left: 8px; align-self: center;
 }
 
 /* 页头次级按钮：naive 默认 transparent 底在深色主题下发飘，给实色底+清晰边框 */
