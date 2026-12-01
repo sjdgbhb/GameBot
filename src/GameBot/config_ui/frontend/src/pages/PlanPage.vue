@@ -746,8 +746,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
-后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.form.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -790,8 +789,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
-后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.endlessSingleForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -874,8 +872,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
-后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.gameCountForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -900,8 +897,7 @@
             <!-- ingame_special：前后台 -->
             <template v-else-if="ptype === 'ingame_special'">
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
-后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.specialForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -932,8 +928,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
-后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.reputationForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -960,8 +955,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text">前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行；
-后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></n-tooltip></div>
+                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标</span></span></n-tooltip></div>
                 <div class="f-ctrl">
                   <n-select v-model:value="store.personalForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
