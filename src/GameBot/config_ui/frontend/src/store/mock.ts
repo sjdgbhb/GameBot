@@ -289,7 +289,9 @@ function snapOf(s: any): string {
 // 任务级物品栏基线：任务 TOML 自带 [hero] inventory 的以任务为准
 // （钓鱼=仅第4格鱼竿；刷装备=跳刀/宠物食物/拾取），不再继承英雄满配物品栏
 function adaptInventory(rawList: any[]): { slot: number; item: string | null }[] {
-  return (rawList ?? []).map(e => ({ slot: e.slot, item: itemKeyById[e.item_id] ?? null }))
+  // 补齐六格：未配置的槽位为空（第6格默认拾取），物品栏完整镜像war3背包UI
+  const items = new Map((rawList ?? []).map(e => [e.slot, itemKeyById[e.item_id] ?? null]))
+  return [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: items.has(slot) ? items.get(slot)! : slot === 5 ? 'pickup' : null }))
 }
 const TASK_INVENTORY: Record<string, { slot: number; item: string | null }[]> = {
   fishing: adaptInventory((fishingTask as any).hero?.inventory),

@@ -495,5 +495,39 @@ class TestDailyReputationRun(TestDailyReputationBase):
         self.assertEqual(task.task_name, "每日声望")
 
 
+class TestForestReputationTravel(TestDailyReputationBase):
+    """测试森之城转场前的窗口准备工作。"""
+
+    def test_travel_sets_client_size_before_bind(self):
+        """只刷森之城时，转场绑定前也应先统一 war3 客户区尺寸。"""
+        from GameBot.runner.tasks.war3.jiubing2.reputation.forest_reputation import ForestReputationTask
+
+        task = ForestReputationTask.__new__(ForestReputationTask)
+        task.war3 = MagicMock()
+        task.dm = MagicMock()
+        task.nav = MagicMock()
+        task.war3_cfg = {}
+        task._stop_event = None
+        task.war3.find_game_window.return_value = 123
+
+        events = []
+
+        def resize_side_effect(hwnd):
+            events.append("resize")
+
+        def bind_side_effect(*args, **kwargs):
+            events.append("bind")
+            return MagicMock()
+
+        task.war3.set_client_size.side_effect = resize_side_effect
+        task.dm.bind_window.side_effect = bind_side_effect
+
+        task._travel_to_forest_city()
+
+        task.war3.set_client_size.assert_called_once_with(123)
+        task.dm.bind_window.assert_called_once()
+        self.assertEqual(events, ["resize", "bind"])
+
+
 if __name__ == "__main__":
     unittest.main()

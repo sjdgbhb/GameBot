@@ -46,6 +46,8 @@ class ForestReputationTask(ReputationTask):
         if not hwnd:
             logger.error("未找到 war3 窗口，转场失败")
             return
+        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
+        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             self.nav.tp_enter_forest_city(self._stop_event)
 
