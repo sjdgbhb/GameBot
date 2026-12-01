@@ -1439,13 +1439,24 @@ function endDrag(commit: boolean) {
 // 对齐真实动作结构：skill=desc / item=物品名（key 经查表转换）/ msg=content
 function actionLabel(act: RouteAction): string {
   if (act.type === 'skill') return act.skill ?? ''
-  if (act.type === 'item') return store.itemCatalog.find(i => i.key === act.item)?.name ?? act.item ?? ''
+  if (act.type === 'item') {
+    const name = store.itemCatalog.find(i => i.key === act.item)?.name ?? act.item ?? ''
+    // 动态显示该物品在物品栏配置所在格子的快捷键——脚本运行时即按此键
+    const slot = store.invSlots.find(s => s.item === act.item)?.slot
+    return slot != null ? `${name}（按${slot + 1}）` : name
+  }
   return act.content ?? ''
 }
-// 动作 chip 悬浮提示：目标坐标（技能 target_coords / 物品 coords）
+// 动作 chip 悬浮提示：目标坐标（技能 target_coords / 物品 coords）；物品附快捷键来源说明
 function actionTitle(act: RouteAction): string {
   const c = act.type === 'skill' ? act.target_coords : act.type === 'item' ? act.coords : null
-  return c ? `目标坐标 ${c[0]}, ${c[1]}` : ''
+  const parts: string[] = []
+  if (c) parts.push(`目标坐标 ${c[0]}, ${c[1]}`)
+  if (act.type === 'item' && act.item) {
+    const slot = store.invSlots.find(s => s.item === act.item)?.slot
+    parts.push(slot != null ? `物品在 ${slot + 1} 号格，运行时按快捷键 ${slot + 1}` : '物品未在物品栏配置，运行时无法使用')
+  }
+  return parts.join('；')
 }
 
 // 加动作 popover：类型决定动态字段；一次只开一个（记录节点编号）
