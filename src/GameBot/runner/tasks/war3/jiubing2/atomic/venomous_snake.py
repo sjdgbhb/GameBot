@@ -51,12 +51,11 @@ def main():
         ui = GameUI(dm, war3_cfg, hero_cfg, cfg, war3)
         combat = CombatHelper(dm, war3_cfg, hero_cfg, cfg, war3)
 
-        hwnd = war3.find_game_window()
+        # 统一入口：查找/认领窗口，并在绑定前按需对齐客户区尺寸
+        hwnd = war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        war3.set_client_size(hwnd)
         with dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(war3_cfg)):
             get_inference_client(load_chest=False, load_combat=False)
             task = VenomousSnakeTask(dm, war3, ui, combat, task_cfg)

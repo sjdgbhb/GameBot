@@ -60,11 +60,10 @@ class EndlessSingleTask:
         max_level = self.endless_cfg.get("max_level", 100)
         logger.info(f"刷怪楼层：{min_level} -> {max_level}")
         self._progress_callback(f"楼层 {min_level}/{max_level}")
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
-        self.war3.set_client_size(hwnd)
         try:
             with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
                 try:

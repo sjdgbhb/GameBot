@@ -443,13 +443,11 @@ class WindDragonTask:
         if self.pet_feed_interval > 0 and not get_inventory_hotkeys(self.hero_cfg, self._pet_food.id):
             logger.warning(f"未装备{self._pet_food.name}，定时喂宠物将不会生效")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=self._bind_cfg()):
             self.run_core(hwnd)
 

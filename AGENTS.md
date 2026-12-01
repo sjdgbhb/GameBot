@@ -51,7 +51,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 `mouse=dx.mouse.position.lock.api|dx.mouse.position.lock.message|dx.mouse.state.message|dx.mouse.input.lock.api`
 （`windows2` 即前三段简写）、`public=dx.public.active.api`、`mode=4`
 
-- 任务入口统一 `war3.find_game_window()`；禁止业务代码直接调 `dm.get_active_window`/`dm.find_window` 找 war3 窗口
+- 任务开始对窗口做输入/绑定前，统一走 `war3.prepare_game_window()`（查找/认领 + 按需对齐客户区尺寸；尺寸已正确时自动跳过 resize）；读图期/多局流程例外，须先 `find/claim + 无绑定 WGC` 等待进游戏后再对齐。禁止业务代码直接调 `dm.get_active_window`/`dm.find_window` 找 war3 窗口
 - `set_client_size` 必须先于 `bind_window` 调用
 - 禁止大漠 dx 截图（并发 Capture 撕开鼠标注入锁）；截图统一走 WGC
 

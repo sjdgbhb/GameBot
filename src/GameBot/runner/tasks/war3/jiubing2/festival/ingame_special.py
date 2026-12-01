@@ -114,12 +114,10 @@ class IngameSpecialTask:
         """森之城内步行至钓鱼点：执行路线 forest_city.fishing_spot（小地图切视角 → 点击目标点移动）。"""
         route = self.fishing_route
         logger.info(f"前往钓鱼点：{self._fishing_route_dest}（路线 {route.ref}，{len(route.points)} 个点）")
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口，无法前往鱼点")
             return
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             self.war3.walk_points(route.points, stop_event)
 

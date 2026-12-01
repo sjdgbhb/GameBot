@@ -124,13 +124,11 @@ class AtomicLoopTask:
         loop_interval = self.cfg.get("loop_interval_time", 1.5)
         logger.info(f"{self.task_name}目标次数：{times}（通过{self.atomic_name}任务完成）")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             # 预热 OCR 子进程（启动 + 加载 OCR 模型，约数秒），
             # 避免首次 wait_for_text 时占用超时
@@ -325,13 +323,11 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         logger.info(f"{self.task_name}目标次数：{times}，每轮最多 {n} 个任务")
         self._progress_callback(f"成功 0 / {times}")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             get_inference_client(load_chest=False, load_combat=False)
             monitor = self._make_monitor(hwnd)

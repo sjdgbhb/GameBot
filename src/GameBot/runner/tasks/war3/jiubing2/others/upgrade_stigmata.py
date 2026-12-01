@@ -142,13 +142,11 @@ class UpgradeStigmataTask(AtomicLoopTask):
 
         logger.info(f"{self.task_name}开始：词条上限配置 {term_limit}")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             get_inference_client(load_chest=False, load_combat=False)  # 预热 OCR 子进程（仅需 OCR，不加载 AI 模型）
             # 启动持续文字监测线程（整段脚本运行期间常驻，城门骚扰完成与升级结果共用）

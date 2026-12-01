@@ -403,7 +403,7 @@
             <div class="hero-row">
               <!-- 物品栏（2列×3行，对齐游戏内结构） -->
               <div class="sub-card inv-card">
-                <div class="sub-title">物品栏<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>{{ invHint }}</n-tooltip></div>
+                <div class="sub-title">物品栏<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>{{ invHint }}</n-tooltip><span v-if="fishingRodMissing" class="inline-error">缺少鱼竿，无法钓鱼！</span></div>
                 <div class="inv-grid">
                   <template v-for="s in store.invSlots" :key="s.slot">
                     <!-- 第6格（拾取）固定不可配置：不弹选择器，视觉弱化 -->
@@ -531,7 +531,7 @@
             <template #header>
               <div class="gb-card-title adv-title" @click="routeOpen = !routeOpen">
                 <ChevronToggle :open="routeOpen" />
-                <span>{{ routeCardTitle }}</span><span v-if="routeMissingDeps.length" class="route-deps-warn">⚠ {{ routeMissingDeps.join('；') }}，无法使用！</span>
+                <span>{{ routeCardTitle }}</span><span v-if="routeMissingDeps.length" class="route-deps-warn">{{ routeMissingDeps.join('；') }}，无法使用！</span>
               </div>
             </template>
             <template v-if="ptype === 'endless' || ptype === 'endless_single' || ptype === 'personal'" #header-extra>
@@ -1176,6 +1176,10 @@ const loadSaveInvalid = computed(() =>
   ptype.value === 'endless'
   && (!(store.form.load_save ?? '').trim() || !(store.form.load_save ?? '').trim().startsWith('-load'))
 )
+// 钓鱼鱼竿校验：物品栏必须带鱼竿（无竿无法抛竿）
+const fishingRodMissing = computed(() =>
+  ptype.value === 'fishing' && !store.invSlots.some(s => s.item === 'fishing_rod')
+)
 // 退出时间校验：定时退出必填
 const quitTimeInvalid = computed(() => ptype.value === 'timed_quit' && store.timedQuitForm.quit_time == null)
 // 目标装备校验态：实时检测空名行（驱动红框+内联提示）
@@ -1199,6 +1203,10 @@ function onSave() {
   }
   if (quitTimeInvalid.value) {
     message.error('退出时间必填！')
+    return
+  }
+  if (fishingRodMissing.value) {
+    message.error('物品栏未携带鱼竿，无法钓鱼！')
     return
   }
   if (routeMissingDeps.value.length) {
@@ -1225,6 +1233,10 @@ function onStart() {
   }
   if (quitTimeInvalid.value) {
     message.error('退出时间必填！')
+    return
+  }
+  if (fishingRodMissing.value) {
+    message.error('物品栏未携带鱼竿，无法钓鱼！')
     return
   }
   if (routeMissingDeps.value.length) {

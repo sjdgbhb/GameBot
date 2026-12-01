@@ -130,3 +130,8 @@ body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
   background: #2b2320; border: 1px solid rgba(224,106,106,.6); border-radius: 4px;
   padding: 2px 8px; white-space: nowrap;
 }
+
+/* 校验/警告pill统一⚠前缀（视觉一致性） */
+.field-error::before, .cell-error::before, .inline-error::before, .route-deps-warn::before {
+  content: '⚠ '; font-size: 10px;
+}

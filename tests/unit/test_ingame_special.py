@@ -76,17 +76,17 @@ def test_route_missing_fails_before_reputation(mock_daily):
 @patch.object(ingame_special, "resolve_bind_cfg", return_value={})
 @patch.object(ingame_special, "DailyReputationTask")
 def test_walk_inside_bind_context(mock_daily, _mock_bind):
-    """set_client_size → bind_window → walk_points（在绑定上下文内执行路线）。"""
+    """prepare_game_window → bind_window → walk_points（在绑定上下文内执行路线）。"""
     task = ingame_special.IngameSpecialTask(_cfg({"forest_city": _FOREST_CITY}))
     order = MagicMock()
     task.war3 = order.war3
     task.dm = order.dm
-    task.war3.find_game_window.return_value = 123
+    task.war3.prepare_game_window.return_value = 123
     stop = MagicMock()
     task._walk_to_fishing_spot(stop)
     names = [c[0] for c in order.mock_calls]
     assert (
-        names.index("war3.set_client_size")
+        names.index("war3.prepare_game_window")
         < names.index("dm.bind_window")
         < names.index("dm.bind_window().__enter__")
         < names.index("war3.walk_points")
