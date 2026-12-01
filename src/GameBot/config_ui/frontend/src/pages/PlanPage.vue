@@ -151,7 +151,7 @@
               </div>
               <!-- 目标装备清单 -->
               <div class="equip-section">
-                <div class="sec-head"><div class="sec-title">目标装备<span v-if="equipInvalid" class="field-error" style="margin-left:8px">存在未填装备名的行！</span></div></div>
+                <div class="sec-head"><div class="sec-title">目标装备<span v-if="equipInvalid" class="inline-error">存在未填装备名的行！</span></div></div>
                 <div class="equip-list">
                   <div v-for="(t, i) in store.patrolTargets" :key="i" class="equip-unit" :class="{ 'equip-invalid': equipInvalid && !t.name?.trim() }">
                     <n-input v-model:value="t.name" placeholder="装备名" size="small" class="eu-name" :bordered="false" />
@@ -1660,7 +1660,7 @@ function confirmAddAction(index: number) {
   column-gap: 24px;
 }
 .grid-cell {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 12px; position: relative;
   min-height: 40px; padding: 3px 0;
   border-bottom: 1px solid rgba(255,255,255,.05);
 }
@@ -1669,10 +1669,10 @@ function confirmAddAction(index: number) {
   flex: none; width: 84px; font-size: 13px; color: #eae6dc;
   display: flex; align-items: center; gap: 6px; white-space: nowrap;
 }
-.g-ctrl { width: 150px; flex: none; }
+.g-ctrl { width: 150px; flex: none; position: relative; }
 /* 层数范围：两个数字框加短横线 */
 .level-range { display: flex; align-items: center; gap: 6px; width: 150px; }
-.cell-error { flex-basis: 100%; font-size: 12px; color: #e06a6a; margin-top: 2px; white-space: nowrap; }
+
 .level-range :deep(.n-input-number) { flex: 1 1 0; min-width: 0; }
 .level-dash { color: #7a7468; font-size: 13px; }
 /* 表单校验：非法输入红框 + 行内错误提示 */
@@ -1680,9 +1680,7 @@ function confirmAddAction(index: number) {
 .input-invalid :deep(.n-input-wrapper) { border-color: rgba(224,106,106,.7) !important; }
 .input-invalid { --n-border: 1px solid rgba(224,106,106,.7) !important; --n-border-hover: 1px solid rgba(224,106,106,.9) !important; --n-border-focus: 1px solid rgba(224,106,106,.9) !important; }
 .level-range { position: relative; }
-.field-error {
-  font-size: 12px; color: #e06a6a; white-space: nowrap; margin-left: 8px; align-self: center;
-}
+
 
 /* 页头次级按钮：naive 默认 transparent 底在深色主题下发飘，给实色底+清晰边框 */
 .hd-btn {
