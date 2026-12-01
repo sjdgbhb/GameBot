@@ -112,6 +112,13 @@
 项目截图已统一走 WGC，消除坐标转换与 layered 特判。大漠仅剩鼠标/键盘输入注入。
 详见 [docs/change_logs/war3后台开发记录.md](../change_logs/war3后台开发记录.md)。
 
+## 文本输入（SendString）实测定稿
+
+- 生产代码统一 `send_string`；`send_string2` 仅留驱动层/诊断脚本
+- war3 聊天仅 ASCII 可用；SendStringIme 实测无效，无中文聊天方案
+- `send_msg` 已内置防残留：开框前等 `interface_switch_time`，开框后按 5 次退格
+- 业务层无 `dm.sleep`：DmClientBase 未暴露大漠 Sleep，延时统一 `time.sleep`
+
 ## 相关文档
 
 - [驱动层](../modules/driver.md) —— 大漠能力的代码封装

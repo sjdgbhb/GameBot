@@ -35,6 +35,10 @@ docs/
 │   ├── new-task.md        #   新增任务模块
 │   ├── new-hero.md        #   新增英雄配置
 │   ├── train-model.md     #   训练 AI 模型
+│   ├── project-organization.md # 项目组织与治理规范（结构/文档归属/AGENTS编写/GitHub）
+│   ├── config-ui-design.md #   配置 UI 设计约定（活文档）
+│   ├── multi-instance.md  #   多开单任务机制与用法（含实机踩坑）
+│   ├── exe-packaging.md   #   EXE 打包规范与踩坑
 │   └── troubleshooting.md #   常见问题与踩坑
 │
 ├── tasks/                 # 任务详细文档（已有，保留）
