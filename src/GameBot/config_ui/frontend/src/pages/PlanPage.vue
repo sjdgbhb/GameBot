@@ -174,7 +174,7 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">抛竿次数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>抛竿次数上限，达到后任务结束（防无限挂机）</n-tooltip></div>
+                  <div class="g-label">抛竿次数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>钓鱼次数（成功率90%以上，需留容错，日常任务建议设为50）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-input-number :value="store.fishingForm.max_times" @update:value="v => store.fishingForm.max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
@@ -1667,7 +1667,8 @@ function confirmAddAction(index: number) {
 }
 .g-ctrl { width: 150px; flex: none; }
 /* 层数范围：两个数字框加短横线 */
-.level-range { display: flex; align-items: center; gap: 6px; width: 150px; }
+.level-range { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: auto; }
+.level-range .field-error { flex-basis: 100%; margin-left: 0; }
 .level-range :deep(.n-input-number) { flex: 1 1 0; min-width: 0; }
 .level-dash { color: #7a7468; font-size: 13px; }
 /* 表单校验：非法输入红框 + 行内错误提示 */

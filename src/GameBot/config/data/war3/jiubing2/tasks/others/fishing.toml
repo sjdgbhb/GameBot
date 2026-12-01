@@ -18,7 +18,7 @@ inventory = [
 
 [this]
 name = "钓鱼"
-max_times = 10000  # 抛竿次数
+max_times = 50  # 抛竿次数
 fishing_interval_time = 0.1  # 钓鱼间隔
 clear_nearby_probability = 0  # 每次收竿后清理英雄附近物品的概率（0~1），0 = 禁用
 hook_coords = [943, 520]  # 鱼钩位置
