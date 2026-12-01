@@ -80,7 +80,7 @@
                 <div class="grid-cell">
                   <div class="g-label">局数</div>
                   <div class="g-ctrl">
-                    <n-input-number :value="store.form.games" @update:value="v => store.form.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
+                    <n-input-number :value="store.form.games" @update:value="v => store.form.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:110px" />
                   </div>
                 </div>
                 <div class="grid-cell">

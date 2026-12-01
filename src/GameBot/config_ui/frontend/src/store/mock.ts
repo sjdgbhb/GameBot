@@ -286,6 +286,16 @@ function snapOf(s: any): string {
 // 可编辑状态全部方案级私有：切换方案时当前草稿stash、目标草稿恢复；
 // 未保存修改不丢（独立草稿），dirty 按方案各自追踪
 
+// 任务级物品栏基线：任务 TOML 自带 [hero] inventory 的以任务为准
+// （钓鱼=仅第4格鱼竿；刷装备=跳刀/宠物食物/拾取），不再继承英雄满配物品栏
+function adaptInventory(rawList: any[]): { slot: number; item: string | null }[] {
+  return (rawList ?? []).map(e => ({ slot: e.slot, item: itemKeyById[e.item_id] ?? null }))
+}
+const TASK_INVENTORY: Record<string, { slot: number; item: string | null }[]> = {
+  fishing: adaptInventory((fishingTask as any).hero?.inventory),
+  patrol: adaptInventory((patrolTask as any).hero?.inventory),
+}
+
 // 方案类型 → 基线英雄（新建/首访方案的初始英雄）
 const TYPE_HERO: Record<string, string> = {
   endless: endlessHeroKey, endless_single: endlessHeroKey,
@@ -433,7 +443,9 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
     },
     wdSkills: (windDragonTask.view.skills ?? []).map((s: any) => ({ skill: s.skill })),
     patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })),
-    invSlots: ((heroKey && heroInventories[heroKey]) ? heroInventories[heroKey] : [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))).map(s => ({ ...s })),
+    invSlots: (TASK_INVENTORY[type]?.length ? deepClone(TASK_INVENTORY[type])
+      : (heroKey && heroInventories[heroKey]) ? heroInventories[heroKey].map(s => ({ ...s }))
+      : [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))),
     stigmataSet: endlessTask.hero.stigmata?.is_open ? endlessTask.hero.stigmata.use_index : null,
     shardPages: {
       use_index: (endlessTask.hero.shard?.use_index ?? []).map((p: number[]) => [...p]),
