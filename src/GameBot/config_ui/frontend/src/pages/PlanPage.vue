@@ -1179,6 +1179,11 @@ function onSave() {
     message.error('层数范围无效：起始层不能大于结束层')
     return
   }
+  // 路线依赖缺失同样拦截：保存即产生异常配置/必然失败的任务
+  if (routeMissingDeps.value.length) {
+    message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能保存`, { duration: 6000 })
+    return
+  }
   store.saveAll()
   message.success('配置已保存')
 }
@@ -1191,6 +1196,10 @@ function onStart() {
   }
   if (levelError.value || levelErrorSingle.value) {
     message.error('层数范围无效：起始层不能大于结束层')
+    return
+  }
+  if (routeMissingDeps.value.length) {
+    message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能启动`, { duration: 6000 })
     return
   }
   if (store.dirty) { store.saveAll(); message.success('配置已自动保存') }
