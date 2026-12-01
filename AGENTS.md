@@ -31,6 +31,12 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 TOML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
 - 详见 [配置系统](docs/modules/config.md) → 配置调用规范
 
+## 配置 UI 规则
+- 修改配置 UI（config_ui/frontend）前必读 [设计约定](docs/guides/config-ui-design.md) 并遵守；
+  行为变更若产生新规则须同步更新该文档（活文档）
+- 表单 label/hint 统一用 FormLabel 组件；校验提示统一用 DESIGN 约定的 pill 类，
+  禁止绕过共享组件/类另写一次性样式
+
 ## 实机测试规则
 - 涉及实机测试（游戏/KK 窗口操作、大漠绑定、点击输入等）前，必须先由用户确认实机环境已搭好
 - 禁止未经用户允许自动跑实机测试

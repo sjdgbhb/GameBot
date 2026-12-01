@@ -66,25 +66,25 @@
             <template v-if="ptype === 'endless'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.form.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">局数</div>
+                  <FormLabel class="g-label" text="局数" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.form.games" @update:value="v => store.form.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:110px" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">层数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）</n-tooltip></div>
+                  <FormLabel class="g-label" text="层数" hint="按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）" />
                   <div class="g-ctrl level-range">
                     <n-input-number :value="store.form.min_level" @update:value="v => store.form.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
@@ -95,7 +95,7 @@
                   <div v-if="levelError" class="cell-error">起始层不能大于结束层！</div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">读档代码<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>英雄存档读取代令：进局后聊天框输入此指令读取存档进度（如 -load3）</n-tooltip></div>
+                  <FormLabel class="g-label" text="读档代码" hint="英雄存档读取代令：进局后聊天框输入此指令读取存档进度（如 -load3）" />
                   <div class="g-ctrl" style="display:flex;align-items:center">
                     <n-input v-model:value="store.form.load_save" placeholder="如 -load3" size="medium" clearable :class="{ 'input-invalid': loadSaveInvalid }" />
                     <span v-if="loadSaveInvalid" class="field-error">{{ store.form.load_save?.trim() ? '须以 -load 开头！' : '必填！' }}</span>
@@ -108,19 +108,19 @@
             <template v-else-if="ptype === 'endless_single'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.endlessSingleForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">层数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；<15层重置为1层（需保证至少有10万金币）</n-tooltip></div>
+                  <FormLabel class="g-label" text="层数" hint="按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）" />
                   <div class="g-ctrl level-range">
                     <n-input-number :value="store.endlessSingleForm.min_level" @update:value="v => store.endlessSingleForm.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
                     <span class="level-dash">-</span>
@@ -137,13 +137,13 @@
             <template v-else-if="ptype === 'patrol'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.patrolForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
@@ -172,13 +172,13 @@
             <template v-else-if="ptype === 'fishing'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.fishingForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">抛竿次数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>钓鱼次数（成功率90%以上，需留容错，日常任务建议设为50）</n-tooltip></div>
+                  <FormLabel class="g-label" text="抛竿次数" hint="钓鱼次数（成功率90%以上，需留容错，日常任务建议设为50）" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.fishingForm.max_times" @update:value="v => store.fishingForm.max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
@@ -190,25 +190,25 @@
             <template v-else-if="ptype === 'wind_dragon'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.windDragonForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">打BOSS轮数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>一轮 = 走位开BOSS + 打到BOSS死，0 不限</n-tooltip></div>
+                  <FormLabel class="g-label" text="打BOSS轮数" hint="一轮 = 走位开BOSS + 打到BOSS死，0 不限" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.windDragonForm.max_times" @update:value="v => store.windDragonForm.max_times = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">喂食检测间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>检测宠物饱腹度并自动喂食的间隔（秒）</n-tooltip></div>
+                  <FormLabel class="g-label" text="喂食检测间隔" hint="检测宠物饱腹度并自动喂食的间隔（秒）" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.windDragonForm.pet_feed_interval" @update:value="v => store.windDragonForm.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                       <template #suffix><span class="unit-suffix">秒</span></template>
@@ -222,19 +222,19 @@
             <template v-else-if="ptype === 'game_count'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.gameCountForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">局数</div>
+                  <FormLabel class="g-label" text="局数" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.gameCountForm.games" @update:value="v => store.gameCountForm.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">每局挂机<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>选完难度后挂机时长，挂满才算有效局</n-tooltip></div>
+                  <FormLabel class="g-label" text="每局挂机" hint="选完难度后挂机时长，挂满才算有效局" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.gameCountForm.idle_time" @update:value="v => store.gameCountForm.idle_time = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                       <template #suffix><span class="unit-suffix">秒</span></template>
@@ -248,13 +248,13 @@
             <template v-else-if="ptype === 'timed_quit'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.timedQuitForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">退出时间<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>到该时间退出 war3 回 KK 房间（一次性触发）；启动时已过点则立即执行</n-tooltip></div>
+                  <FormLabel class="g-label" text="退出时间" hint="到该时间退出 war3 回 KK 房间（一次性触发）；启动时已过点则立即执行" />
                   <div class="g-ctrl" style="display:flex;align-items:center">
                     <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:100%" :class="{ 'input-invalid': quitTimeInvalid }" />
                     <span v-if="quitTimeInvalid" class="field-error">必填！</span>
@@ -267,31 +267,31 @@
             <template v-else-if="ptype === 'ingame_special'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.specialForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">每日声望</div>
+                  <FormLabel class="g-label" text="每日声望" />
                   <div class="g-ctrl">
                     <n-switch v-model:value="store.specialForm.enable_reputation" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">钓鱼</div>
+                  <FormLabel class="g-label" text="钓鱼" />
                   <div class="g-ctrl">
                     <n-switch v-model:value="store.specialForm.enable_fishing" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">抛竿次数</div>
+                  <FormLabel class="g-label" text="抛竿次数" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.specialForm.fish_max_times" @update:value="v => store.specialForm.fish_max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" :disabled="!store.specialForm.enable_fishing" />
                   </div>
@@ -303,25 +303,25 @@
             <template v-else-if="ptype === 'reputation'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.reputationForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">黑石城声望</div>
+                  <FormLabel class="g-label" text="黑石城声望" />
                   <div class="g-ctrl">
                     <n-switch v-model:value="store.reputationForm.enable_blackstone" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">森之城声望</div>
+                  <FormLabel class="g-label" text="森之城声望" />
                   <div class="g-ctrl">
                     <n-switch v-model:value="store.reputationForm.enable_forest" />
                   </div>
@@ -333,25 +333,25 @@
             <template v-else-if="ptype === 'personal'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.personalForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">完成次数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>需完成的个人任务总次数；每轮完成 N 个原子任务计 N 次</n-tooltip></div>
+                  <FormLabel class="g-label" text="完成次数" hint="需完成的个人任务总次数；每轮完成 N 个原子任务计 N 次" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.personalForm.task_times" @update:value="v => store.personalForm.task_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">原子任务<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>一次性接取的原子任务（地图固有内容）；接取顺序固定——小炎蛇需本局先完成过毒蛇</n-tooltip></div>
+                  <FormLabel class="g-label" text="原子任务" hint="一次性接取的原子任务（地图固有内容）；接取顺序固定——小炎蛇需本局先完成过毒蛇" />
                   <div class="g-ctrl atomic-list">
                     <span v-for="a in store.atomicTasks" :key="a.key" class="atomic-tag">{{ a.key }}</span>
                   </div>
@@ -363,19 +363,19 @@
             <template v-else>
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.stigmataForm.account" :options="store.accountOptions" size="medium" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">英雄<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
                     <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <div class="g-label">战斗模式<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>遇怪战斗方式：全程平A，或按技能池循环施放技能</n-tooltip></div>
+                  <FormLabel class="g-label" text="战斗模式" hint="遇怪战斗方式：全程平A，或按技能池循环施放技能" />
                   <div class="g-ctrl">
                     <n-select v-model:value="store.stigmataForm.combat_mode" :options="[
                       { label: '全程平A', value: 'auto_attack' },
@@ -550,7 +550,7 @@
             <div v-show="routeOpen">
             <!-- patrol：预设下拉行（节点卡片流为只读预览） -->
             <div v-if="ptype === 'patrol'" class="form-row route-scheme-row">
-              <div class="f-label">巡逻路线<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>切换预设将整体替换当前路线为副本，之后随方案独立演化</n-tooltip></div>
+              <FormLabel class="f-label" text="巡逻路线" hint="切换预设将整体替换当前路线为副本，之后随方案独立演化" />
               <div class="f-ctrl route-scheme-ctrl">
                 <n-select
                   :value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium"
@@ -726,7 +726,7 @@
             <!-- endless -->
             <template v-if="ptype === 'endless'">
               <div class="form-row">
-                <div class="f-label">用水晶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始使用魔法水晶</n-tooltip></div>
+                <FormLabel class="f-label" text="用水晶层" hint="从该层开始使用魔法水晶" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.form.use_shard_floor" @update:value="v => store.form.use_shard_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -734,7 +734,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">用血瓶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始喝血药</n-tooltip></div>
+                <FormLabel class="f-label" text="用血瓶层" hint="从该层开始喝血药" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.form.drink_floor" @update:value="v => store.form.drink_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -742,7 +742,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">喂食间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>宠物自动喂食间隔（秒），防止宠物饥饿逃亡</n-tooltip></div>
+                <FormLabel class="f-label" text="喂食间隔" hint="宠物自动喂食间隔（秒），防止宠物饥饿逃亡" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.form.pet_feed_interval" @update:value="v => store.form.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -750,7 +750,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）</span></span></n-tooltip></div>
+                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.form.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -759,7 +759,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">地图难度</div>
+                <FormLabel class="f-label" text="地图难度" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.form.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
@@ -769,7 +769,7 @@
             <!-- endless_single：局内刷怪循环参数（无重置CD/局数——玩家手动开局） -->
             <template v-else-if="ptype === 'endless_single'">
               <div class="form-row">
-                <div class="f-label">用水晶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始使用魔法水晶</n-tooltip></div>
+                <FormLabel class="f-label" text="用水晶层" hint="从该层开始使用魔法水晶" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.endlessSingleForm.use_shard_floor" @update:value="v => store.endlessSingleForm.use_shard_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -777,7 +777,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">用血瓶层<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>从该层开始喝血药</n-tooltip></div>
+                <FormLabel class="f-label" text="用血瓶层" hint="从该层开始喝血药" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.endlessSingleForm.drink_floor" @update:value="v => store.endlessSingleForm.drink_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
@@ -785,7 +785,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">喂食间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>宠物自动喂食间隔（秒），防止宠物饥饿逃亡</n-tooltip></div>
+                <FormLabel class="f-label" text="喂食间隔" hint="宠物自动喂食间隔（秒），防止宠物饥饿逃亡" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.endlessSingleForm.pet_feed_interval" @update:value="v => store.endlessSingleForm.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -793,7 +793,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）</span></span></n-tooltip></div>
+                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.endlessSingleForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -810,7 +810,7 @@
             <!-- fishing：清理附近概率 + 地图难度 -->
             <template v-else-if="ptype === 'fishing'">
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
+                <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.fishingForm.clear_nearby_probability" @update:value="v => store.fishingForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.1" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -820,7 +820,7 @@
             <!-- wind_dragon：轮询/施法时序 + BOSS 流程参数 + 地图难度 -->
             <template v-else-if="ptype === 'wind_dragon'">
               <div class="form-row">
-                <div class="f-label">轮询间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无技能就绪时的轮询间隔，控制"冷却完毕→施放"的感知延迟</n-tooltip></div>
+                <FormLabel class="f-label" text="轮询间隔" hint="无技能就绪时的轮询间隔，控制&quot;冷却完毕→施放&quot;的感知延迟" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.poll_interval" @update:value="v => store.windDragonForm.poll_interval = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -828,7 +828,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">就绪延迟<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>图标检测就绪后等待该时长二次确认再施放，防抖减少提前施放吞键</n-tooltip></div>
+                <FormLabel class="f-label" text="就绪延迟" hint="图标检测就绪后等待该时长二次确认再施放，防抖减少提前施放吞键" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.ready_delay" @update:value="v => store.windDragonForm.ready_delay = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -836,7 +836,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">施放确认<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按键后需观察到图标变灰才算生效；超时判吞键重按。必须大于技能最大变灰延迟（实测约2s）</n-tooltip></div>
+                <FormLabel class="f-label" text="施放确认" hint="按键后需观察到图标变灰才算生效；超时判吞键重按。必须大于技能最大变灰延迟（实测约2s）" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.cast_confirm_time" @update:value="v => store.windDragonForm.cast_confirm_time = v ?? 0" :min="0" :step="0.5" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -844,7 +844,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">重选英雄间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>连续无技能就绪超过该秒数按一次F1，防选中丢失卡死</n-tooltip></div>
+                <FormLabel class="f-label" text="重选英雄间隔" hint="连续无技能就绪超过该秒数按一次F1，防选中丢失卡死" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.reselect_idle_time" @update:value="v => store.windDragonForm.reselect_idle_time = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -852,7 +852,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">BOSS开启超时<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>开启BOSS后等待BOSS战开始的最长时间，超时按失败处理重试</n-tooltip></div>
+                <FormLabel class="f-label" text="BOSS开启超时" hint="开启BOSS后等待BOSS战开始的最长时间，超时按失败处理重试" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.boss_open_timeout" @update:value="v => store.windDragonForm.boss_open_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -860,7 +860,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">图标相似度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>技能图标找图相似度（0~1），冷却时图标变灰与就绪态不匹配</n-tooltip></div>
+                <FormLabel class="f-label" text="图标相似度" hint="技能图标找图相似度（0~1），冷却时图标变灰与就绪态不匹配" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.icon_sim" @update:value="v => store.windDragonForm.icon_sim = v ?? 0" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -870,13 +870,13 @@
             <!-- game_count：地图难度（多局专有）+ 前后台 -->
             <template v-else-if="ptype === 'game_count'">
               <div class="form-row">
-                <div class="f-label">地图难度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>多局任务专有：脚本在 war3 大厅选完人后选择</n-tooltip></div>
+                <FormLabel class="f-label" text="地图难度" hint="多局任务专有：脚本在 war3 大厅选完人后选择" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.gameCountForm.difficulty" :options="store.difficultyOptions" size="medium" />
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）</span></span></n-tooltip></div>
+                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.gameCountForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -889,7 +889,7 @@
             <!-- timed_quit：帧流停滞等待上限 -->
             <template v-else-if="ptype === 'timed_quit'">
               <div class="form-row">
-                <div class="f-label">读图等待上限<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>帧流停滞（读图）时等待进游戏/结算页标志的上限秒数，超时存诊断截图跳过</n-tooltip></div>
+                <FormLabel class="f-label" text="读图等待上限" hint="帧流停滞（读图）时等待进游戏/结算页标志的上限秒数，超时存诊断截图跳过" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.timedQuitForm.in_game_wait" @update:value="v => store.timedQuitForm.in_game_wait = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -901,7 +901,7 @@
             <!-- ingame_special：前后台 -->
             <template v-else-if="ptype === 'ingame_special'">
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）</span></span></n-tooltip></div>
+                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.specialForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -914,25 +914,25 @@
             <!-- reputation：目标声望 + 清理概率 + 前后台 -->
             <template v-else-if="ptype === 'reputation'">
               <div class="form-row">
-                <div class="f-label">黑石城目标声望<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日声望上限150，达到即停</n-tooltip></div>
+                <FormLabel class="f-label" text="黑石城目标声望" hint="每日声望上限150，达到即停" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.reputationForm.blackstone_target" @update:value="v => store.reputationForm.blackstone_target = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_blackstone" />
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">森之城目标声望<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日声望上限150，达到即停</n-tooltip></div>
+                <FormLabel class="f-label" text="森之城目标声望" hint="每日声望上限150，达到即停" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.reputationForm.forest_target" @update:value="v => store.reputationForm.forest_target = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_forest" />
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
+                <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.reputationForm.clear_nearby_probability" @update:value="v => store.reputationForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）</span></span></n-tooltip></div>
+                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.reputationForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -945,7 +945,7 @@
             <!-- personal：兜底超时 + 清理概率 + 前后台 -->
             <template v-else-if="ptype === 'personal'">
               <div class="form-row">
-                <div class="f-label">路线兜底超时<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>路线走完仍未全部完成的兜底超时</n-tooltip></div>
+                <FormLabel class="f-label" text="路线兜底超时" hint="路线走完仍未全部完成的兜底超时" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.personalForm.route_complete_timeout" @update:value="v => store.personalForm.route_complete_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -953,13 +953,13 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
+                <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.personalForm.clear_nearby_probability" @update:value="v => store.personalForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
               <div class="form-row">
-                <div class="f-label">运行模式<n-tooltip trigger="hover" :width="340"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template><span class="usage-text"><span class="rm-line"><b>前台</b>：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行</span><span class="rm-line"><b>后台</b>：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）</span></span></n-tooltip></div>
+                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
                   <n-select v-model:value="store.personalForm.bind_mode" :options="[
                     { label: '前台', value: 'foreground' },
@@ -972,7 +972,7 @@
             <!-- stigmata：清理附近概率 -->
             <template v-else>
               <div class="form-row">
-                <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
+                <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.stigmataForm.clear_nearby_probability" @update:value="v => store.stigmataForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
@@ -994,6 +994,7 @@ import ChevronToggle from '../components/ChevronToggle.vue'
 import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon } from '@vicons/ionicons5'
 import { computed, ref, watch } from 'vue'
 import { useMockStore, parseSkillElements, type RoutePoint, type RouteAction, type Skill } from '../store/mock'
+import FormLabel from '../components/FormLabel.vue'
 
 const store = useMockStore()
 
