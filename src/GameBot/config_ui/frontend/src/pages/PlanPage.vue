@@ -66,7 +66,7 @@
             <template v-if="ptype === 'endless'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.form.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -106,7 +106,7 @@
             <template v-else-if="ptype === 'endless_single'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.endlessSingleForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -133,7 +133,7 @@
             <template v-else-if="ptype === 'patrol'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.patrolForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -168,7 +168,7 @@
             <template v-else-if="ptype === 'fishing'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.fishingForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -186,7 +186,7 @@
             <template v-else-if="ptype === 'wind_dragon'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.windDragonForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -218,7 +218,7 @@
             <template v-else-if="ptype === 'game_count'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.gameCountForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -244,7 +244,7 @@
             <template v-else-if="ptype === 'timed_quit'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.timedQuitForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -263,7 +263,7 @@
             <template v-else-if="ptype === 'ingame_special'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.specialForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -299,7 +299,7 @@
             <template v-else-if="ptype === 'reputation'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.reputationForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -329,7 +329,7 @@
             <template v-else-if="ptype === 'personal'">
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.personalForm.account" :options="store.accountOptions" size="medium" />
                   </div>
@@ -359,7 +359,7 @@
             <template v-else>
               <div class="form-grid">
                 <div class="grid-cell">
-                  <div class="g-label">玩家名</div>
+                  <div class="g-label">玩家名<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>平台上的玩家昵称（在房间里看到的自己的名字）</n-tooltip></div>
                   <div class="g-ctrl">
                     <n-select v-model:value="store.stigmataForm.account" :options="store.accountOptions" size="medium" />
                   </div>
