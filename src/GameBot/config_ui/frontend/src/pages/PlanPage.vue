@@ -1170,11 +1170,29 @@ const equipInvalid = computed(() => ptype.value === 'patrol' && store.patrolTarg
 const message = useMessage()
 // 手动保存：成功后顶部弹出提示
 function onSave() {
+  // 保存底线：硬校验不过不允许保存（实时提示是即时反馈，保存拦截是最后防线）
+  if (equipInvalid.value) {
+    message.error('目标装备存在未填写装备名的行，请补全或删除后再保存')
+    return
+  }
+  if (levelError.value || levelErrorSingle.value) {
+    message.error('层数范围无效：起始层不能大于结束层')
+    return
+  }
   store.saveAll()
   message.success('配置已保存')
 }
 // 启动脚本：有未保存修改时先自动保存再启动（mock：置运行标记）
 function onStart() {
+  // 启动前同样守校验底线：无效配置不启动也不自动保存
+  if (equipInvalid.value) {
+    message.error('目标装备存在未填写装备名的行，请补全或删除后再启动')
+    return
+  }
+  if (levelError.value || levelErrorSingle.value) {
+    message.error('层数范围无效：起始层不能大于结束层')
+    return
+  }
   if (store.dirty) { store.saveAll(); message.success('配置已自动保存') }
   store.startActive()
 }
