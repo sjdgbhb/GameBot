@@ -80,15 +80,15 @@
                 <div class="grid-cell">
                   <div class="g-label">局数</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.form.games" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
+                    <n-input-number :value="store.form.games" @update:value="v => store.form.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">层数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按起始层自动判断：≥15层重置为15层（地图VIP专属功能，非VIP无法使用）；&lt;15层重置为1层（需保证至少有10万金币）</n-tooltip></div>
                   <div class="g-ctrl level-range">
-                    <n-input-number v-model:value="store.form.min_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
+                    <n-input-number :value="store.form.min_level" @update:value="v => store.form.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
-                    <n-input-number v-model:value="store.form.max_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
+                    <n-input-number :value="store.form.max_level" @update:value="v => store.form.max_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span v-if="levelError" class="field-error">起始层不能大于结束层</span>
                   </div>
                 </div>
@@ -119,9 +119,9 @@
                 <div class="grid-cell">
                   <div class="g-label">层数</div>
                   <div class="g-ctrl level-range">
-                    <n-input-number v-model:value="store.endlessSingleForm.min_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
+                    <n-input-number :value="store.endlessSingleForm.min_level" @update:value="v => store.endlessSingleForm.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
                     <span class="level-dash">-</span>
-                    <n-input-number v-model:value="store.endlessSingleForm.max_level" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
+                    <n-input-number :value="store.endlessSingleForm.max_level" @update:value="v => store.endlessSingleForm.max_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
                     <span v-if="levelErrorSingle" class="field-error">起始层不能大于结束层</span>
                   </div>
                 </div>
@@ -146,7 +146,7 @@
               </div>
               <!-- 目标装备清单 -->
               <div class="equip-section">
-                <div class="sec-head"><div class="sec-title">目标装备</div></div>
+                <div class="sec-head"><div class="sec-title">目标装备<span v-if="equipInvalid" class="field-error" style="margin-left:8px">存在未填装备名的行</span></div></div>
                 <div class="equip-list">
                   <div v-for="(t, i) in store.patrolTargets" :key="i" class="equip-unit" :class="{ 'equip-invalid': equipInvalid && !t.name?.trim() }">
                     <n-input v-model:value="t.name" placeholder="装备名" size="small" class="eu-name" :bordered="false" />
@@ -175,7 +175,7 @@
                 <div class="grid-cell">
                   <div class="g-label">抛竿次数</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.fishingForm.max_times" :min="1" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number :value="store.fishingForm.max_times" @update:value="v => store.fishingForm.max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
               </div>
@@ -199,13 +199,13 @@
                 <div class="grid-cell">
                   <div class="g-label">打BOSS轮数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>一轮 = 走位开BOSS + 打到BOSS死，0 不限</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.windDragonForm.max_times" :min="0" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number :value="store.windDragonForm.max_times" @update:value="v => store.windDragonForm.max_times = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">喂食检测间隔</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.windDragonForm.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <n-input-number :value="store.windDragonForm.pet_feed_interval" @update:value="v => store.windDragonForm.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                       <template #suffix><span class="unit-suffix">秒</span></template>
                     </n-input-number>
                   </div>
@@ -225,13 +225,13 @@
                 <div class="grid-cell">
                   <div class="g-label">局数</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.gameCountForm.games" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
+                    <n-input-number :value="store.gameCountForm.games" @update:value="v => store.gameCountForm.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">每局挂机<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>选完难度后挂机时长，挂满才算有效局</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.gameCountForm.idle_time" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <n-input-number :value="store.gameCountForm.idle_time" @update:value="v => store.gameCountForm.idle_time = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                       <template #suffix><span class="unit-suffix">秒</span></template>
                     </n-input-number>
                   </div>
@@ -287,7 +287,7 @@
                 <div class="grid-cell">
                   <div class="g-label">抛竿次数</div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.specialForm.fish_max_times" :min="1" size="medium" :show-button="false" style="width:100%" :disabled="!store.specialForm.enable_fishing" />
+                    <n-input-number :value="store.specialForm.fish_max_times" @update:value="v => store.specialForm.fish_max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" :disabled="!store.specialForm.enable_fishing" />
                   </div>
                 </div>
               </div>
@@ -341,7 +341,7 @@
                 <div class="grid-cell">
                   <div class="g-label">完成次数<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>需完成的个人任务总次数；每轮完成 N 个原子任务计 N 次</n-tooltip></div>
                   <div class="g-ctrl">
-                    <n-input-number v-model:value="store.personalForm.task_times" :min="1" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number :value="store.personalForm.task_times" @update:value="v => store.personalForm.task_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -397,7 +397,7 @@
             <div class="hero-row">
               <!-- 物品栏（2列×3行，对齐游戏内结构） -->
               <div class="sub-card inv-card">
-                <div class="sub-title">物品栏<n-tooltip v-if="ptype === 'patrol'" trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>物品可带可不带，但部分路线动作需要特定物品（如破碎荒漠需要跳刀），缺失时切换路线会提示</n-tooltip></div>
+                <div class="sub-title">物品栏<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>{{ invHint }}</n-tooltip></div>
                 <div class="inv-grid">
                   <template v-for="s in store.invSlots" :key="s.slot">
                     <!-- 第6格（拾取）固定不可配置：不弹选择器，视觉弱化 -->
@@ -525,7 +525,7 @@
             <template #header>
               <div class="gb-card-title adv-title" @click="routeOpen = !routeOpen">
                 <ChevronToggle :open="routeOpen" />
-                <span>{{ routeCardTitle }}</span>
+                <span>{{ routeCardTitle }}</span><span v-if="routeMissingDeps.length" class="route-deps-warn">⚠ {{ routeMissingDeps.join('；') }}，无法使用！</span>
               </div>
             </template>
             <template v-if="ptype === 'endless' || ptype === 'endless_single' || ptype === 'personal'" #header-extra>
@@ -548,7 +548,7 @@
               <div class="f-ctrl route-scheme-ctrl">
                 <n-select
                   :value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium"
-                  @update:value="v => onSchemeSwitch(v)"
+                  @update:value="v => store.applyPatrolScheme(v)"
                 />
               </div>
             </div>
@@ -722,7 +722,7 @@
               <div class="form-row">
                 <div class="f-label">使用水晶层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.use_shard_floor" :min="1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.form.use_shard_floor" @update:value="v => store.form.use_shard_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
                   </n-input-number>
                 </div>
@@ -730,7 +730,7 @@
               <div class="form-row">
                 <div class="f-label">血瓶使用层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.drink_floor" :min="1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.form.drink_floor" @update:value="v => store.form.drink_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
                   </n-input-number>
                 </div>
@@ -738,7 +738,7 @@
               <div class="form-row">
                 <div class="f-label">喂宠物间隔</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.form.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.form.pet_feed_interval" @update:value="v => store.form.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -765,7 +765,7 @@
               <div class="form-row">
                 <div class="f-label">使用水晶层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.endlessSingleForm.use_shard_floor" :min="1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.endlessSingleForm.use_shard_floor" @update:value="v => store.endlessSingleForm.use_shard_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
                   </n-input-number>
                 </div>
@@ -773,7 +773,7 @@
               <div class="form-row">
                 <div class="f-label">血瓶使用层</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.endlessSingleForm.drink_floor" :min="1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.endlessSingleForm.drink_floor" @update:value="v => store.endlessSingleForm.drink_floor = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%">
                     <template #prefix><span class="unit-suffix">≥</span></template>
                   </n-input-number>
                 </div>
@@ -781,7 +781,7 @@
               <div class="form-row">
                 <div class="f-label">喂宠物间隔</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.endlessSingleForm.pet_feed_interval" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.endlessSingleForm.pet_feed_interval" @update:value="v => store.endlessSingleForm.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -806,7 +806,7 @@
               <div class="form-row">
                 <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.fishingForm.clear_nearby_probability" :min="0" :max="1" :step="0.1" size="medium" :show-button="false" style="width:100%" />
+                  <n-input-number :value="store.fishingForm.clear_nearby_probability" @update:value="v => store.fishingForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.1" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
             </template>
@@ -816,7 +816,7 @@
               <div class="form-row">
                 <div class="f-label">轮询间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>无技能就绪时的轮询间隔，控制"冷却完毕→施放"的感知延迟</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.windDragonForm.poll_interval" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.windDragonForm.poll_interval" @update:value="v => store.windDragonForm.poll_interval = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -824,7 +824,7 @@
               <div class="form-row">
                 <div class="f-label">就绪延迟<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>图标检测就绪后等待该时长二次确认再施放，防抖减少提前施放吞键</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.windDragonForm.ready_delay" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.windDragonForm.ready_delay" @update:value="v => store.windDragonForm.ready_delay = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -832,7 +832,7 @@
               <div class="form-row">
                 <div class="f-label">施放确认<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>按键后需观察到图标变灰才算生效；超时判吞键重按。必须大于技能最大变灰延迟（实测约2s）</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.windDragonForm.cast_confirm_time" :min="0" :step="0.5" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.windDragonForm.cast_confirm_time" @update:value="v => store.windDragonForm.cast_confirm_time = v ?? 0" :min="0" :step="0.5" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -840,7 +840,7 @@
               <div class="form-row">
                 <div class="f-label">重选英雄间隔<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>连续无技能就绪超过该秒数按一次F1，防选中丢失卡死</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.windDragonForm.reselect_idle_time" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.windDragonForm.reselect_idle_time" @update:value="v => store.windDragonForm.reselect_idle_time = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -848,7 +848,7 @@
               <div class="form-row">
                 <div class="f-label">BOSS开启超时</div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.windDragonForm.boss_open_timeout" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.windDragonForm.boss_open_timeout" @update:value="v => store.windDragonForm.boss_open_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -856,7 +856,7 @@
               <div class="form-row">
                 <div class="f-label">图标相似度<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>技能图标找图相似度（0~1），冷却时图标变灰与就绪态不匹配</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.windDragonForm.icon_sim" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
+                  <n-input-number :value="store.windDragonForm.icon_sim" @update:value="v => store.windDragonForm.icon_sim = v ?? 0" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
             </template>
@@ -885,7 +885,7 @@
               <div class="form-row">
                 <div class="f-label">读图等待上限<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>帧流停滞（读图）时等待进游戏/结算页标志的上限秒数，超时存诊断截图跳过</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.timedQuitForm.in_game_wait" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.timedQuitForm.in_game_wait" @update:value="v => store.timedQuitForm.in_game_wait = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -910,19 +910,19 @@
               <div class="form-row">
                 <div class="f-label">黑石城目标声望<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日声望上限150，达到即停</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.reputationForm.blackstone_target" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_blackstone" />
+                  <n-input-number :value="store.reputationForm.blackstone_target" @update:value="v => store.reputationForm.blackstone_target = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_blackstone" />
                 </div>
               </div>
               <div class="form-row">
                 <div class="f-label">森之城目标声望<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>每日声望上限150，达到即停</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.reputationForm.forest_target" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_forest" />
+                  <n-input-number :value="store.reputationForm.forest_target" @update:value="v => store.reputationForm.forest_target = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_forest" />
                 </div>
               </div>
               <div class="form-row">
                 <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.reputationForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                  <n-input-number :value="store.reputationForm.clear_nearby_probability" @update:value="v => store.reputationForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
               <div class="form-row">
@@ -941,7 +941,7 @@
               <div class="form-row">
                 <div class="f-label">路线兜底超时<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>路线走完仍未全部完成的兜底超时</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.personalForm.route_complete_timeout" :min="0" size="medium" :show-button="false" style="width:100%">
+                  <n-input-number :value="store.personalForm.route_complete_timeout" @update:value="v => store.personalForm.route_complete_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
@@ -949,7 +949,7 @@
               <div class="form-row">
                 <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.personalForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                  <n-input-number :value="store.personalForm.clear_nearby_probability" @update:value="v => store.personalForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
               <div class="form-row">
@@ -968,7 +968,7 @@
               <div class="form-row">
                 <div class="f-label">清理地面<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>数字越大清理越频繁（0~1），0=不清理</n-tooltip></div>
                 <div class="f-ctrl">
-                  <n-input-number v-model:value="store.stigmataForm.clear_nearby_probability" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                  <n-input-number :value="store.stigmataForm.clear_nearby_probability" @update:value="v => store.stigmataForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
                 </div>
               </div>
             </template>
@@ -1031,6 +1031,12 @@ const heroFreeNote = computed(() => ({
   timed_quit: '定时退出不依赖英雄与技能配置，到点退出 war3 回 KK 房间。',
   patrol: '巡逻拾荒不依赖英雄与技能配置，按预设路线巡走拾取即可。'
 } as Record<string, string>)[ptype.value] ?? '')
+
+// 物品栏提示：基础版全类型常驻；刷装备附加宠物食物说明
+const invHint = computed(() =>
+  '物品可选，部分路线动作依赖特定物品，缺失时该路线无法使用！'
+  + (ptype.value === 'patrol' ? '携带宠物食物可自动喂食，以免逃亡！' : '')
+)
 
 // 任务使用说明：各类型一句启动方法+流程要点（非通用说明，随任务类型切换）
 const usageText = computed(() => ({
@@ -1159,18 +1165,11 @@ const ownerColor = computed(() => {
 const advOpen = ref(false)
 // 路线/动作配置卡默认折叠（节点多占位大，用户按需展开）
 const routeOpen = ref(false)
-// 目标装备校验态：保存时触发的空名标记（驱动红框）
-const equipInvalid = ref(false)
+// 目标装备校验态：实时检测空名行（驱动红框+内联提示）
+const equipInvalid = computed(() => ptype.value === 'patrol' && store.patrolTargets.some(x => !x.name?.trim()))
 const message = useMessage()
 // 手动保存：成功后顶部弹出提示
 function onSave() {
-  // 表单校验：目标装备行必须填装备名（空名行阻止保存）
-  if (ptype.value === 'patrol' && store.patrolTargets.some(x => !x.name?.trim())) {
-    equipInvalid.value = true
-    message.error('目标装备存在未填写装备名的行，请补全或删除后再保存')
-    return
-  }
-  equipInvalid.value = false
   store.saveAll()
   message.success('配置已保存')
 }
@@ -1212,6 +1211,11 @@ function cardHas(row: number, col: number) {
 // ============ 路线节点卡片流 ============
 // patrol 只读预览预设节点；stigmata 暂只读预览真实节点（专用编辑器设计待与用户迭代）；endless 可编辑
 const routeReadonly = computed(() => ptype.value === 'stigmata')
+// 实时依赖检测：当前路线的物品/技能缺失明细（空=满足），驱动路线卡内联警示
+const routeMissingDeps = computed(() => {
+  if (!ROUTE_TYPES.has(ptype.value) || routeReadonly.value) return []
+  return findMissingDeps(store.routePoints)
+})
 const routeCardPoints = computed<RoutePoint[]>(() => {
   if (ptype.value === 'stigmata') return store.stigmataRoutePoints
   return store.routePoints
@@ -1238,15 +1242,6 @@ function findMissingDeps(points: RoutePoint[]): string[] {
   return parts
 }
 
-// 切换巡逻预设守卫：先检测候选路线依赖，不通过则拒绝切换并提示补配置
-function onSchemeSwitch(key: string) {
-  const missing = findMissingDeps(store.routeSchemes[key] ?? [])
-  if (missing.length) {
-    message.error(`该路线的动作依赖未满足，无法切换——${missing.join('；')}，请先在英雄配置中补齐`, { duration: 6000 })
-    return
-  }
-  store.applyPatrolScheme(key)
-}
 
 // 坐标双框输入：单轴更新；两轴皆空即 null（未设置），否则 [x, y]（空轴补 0）
 function onPairInput(pt: RoutePoint, field: 'mini_coords' | 'coords', axis: 0 | 1, v: number | null) {
@@ -2008,10 +2003,9 @@ function confirmAddAction(index: number) {
   background: #e06a6a;
   box-shadow: 0 0 0 2px rgba(26,22,17,.9);
 }
-.save-wrap { position: relative; flex: none; }
+.save-wrap { display: flex; align-items: center; flex: none; }
 .dirty-hint {
-  position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%);
-  font-size: 11px; color: #e06a6a; white-space: nowrap; pointer-events: none;
+  font-size: 12px; color: #e06a6a; white-space: nowrap; margin-left: 6px; align-self: center;
 }
 </style>
 

@@ -104,3 +104,6 @@ body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
 /* tooltip 限宽换行：长提示自动折行不撑出屏幕 */
 .n-tooltip { max-width: 300px; }
 .n-tooltip .n-tooltip__content, .n-tooltip > div { white-space: normal; word-break: break-all; }
+
+/* 路线依赖缺失内联警示 */
+.route-deps-warn { font-size: 12px; color: #e06a6a; margin-left: 12px; font-weight: 400; }
