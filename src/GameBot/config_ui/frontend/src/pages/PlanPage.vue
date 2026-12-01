@@ -89,8 +89,10 @@
                     <n-input-number :value="store.form.min_level" @update:value="v => store.form.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
                     <span class="level-dash">-</span>
                     <n-input-number :value="store.form.max_level" @update:value="v => store.form.max_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelError }" />
-                    <span v-if="levelError" class="field-error">起始层不能大于结束层！</span>
+                    
                   </div>
+                
+                  <div v-if="levelError" class="cell-error">起始层不能大于结束层！</div>
                 </div>
                 <div class="grid-cell">
                   <div class="g-label">读档代码<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>英雄存档读取代令：进局后聊天框输入此指令读取存档进度（如 -load3）</n-tooltip></div>
@@ -123,8 +125,10 @@
                     <n-input-number :value="store.endlessSingleForm.min_level" @update:value="v => store.endlessSingleForm.min_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
                     <span class="level-dash">-</span>
                     <n-input-number :value="store.endlessSingleForm.max_level" @update:value="v => store.endlessSingleForm.max_level = v ?? 0" :min="1" size="medium" :show-button="false" :class="{ 'input-invalid': levelErrorSingle }" />
-                    <span v-if="levelErrorSingle" class="field-error">起始层不能大于结束层！</span>
+                    
                   </div>
+                
+                  <div v-if="levelErrorSingle" class="cell-error">起始层不能大于结束层！</div>
                 </div>
               </div>
             </template>
@@ -1656,7 +1660,7 @@ function confirmAddAction(index: number) {
   column-gap: 24px;
 }
 .grid-cell {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   min-height: 40px; padding: 3px 0;
   border-bottom: 1px solid rgba(255,255,255,.05);
 }
@@ -1667,8 +1671,8 @@ function confirmAddAction(index: number) {
 }
 .g-ctrl { width: 150px; flex: none; }
 /* 层数范围：两个数字框加短横线 */
-.level-range { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: auto; }
-.level-range .field-error { flex-basis: 100%; margin-left: 0; }
+.level-range { display: flex; align-items: center; gap: 6px; width: 150px; }
+.cell-error { flex-basis: 100%; font-size: 12px; color: #e06a6a; margin-top: 2px; white-space: nowrap; }
 .level-range :deep(.n-input-number) { flex: 1 1 0; min-width: 0; }
 .level-dash { color: #7a7468; font-size: 13px; }
 /* 表单校验：非法输入红框 + 行内错误提示 */
