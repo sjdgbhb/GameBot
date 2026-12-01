@@ -41,6 +41,7 @@ docs/
 │   ├── exe-packaging.md   #   EXE 打包规范与踩坑
 │   └── troubleshooting.md #   常见问题与踩坑
 │
+├── templates/             # 跨项目复用模板（universal-project-governance.md 通用治理母版）
 ├── tasks/                 # 任务详细文档（已有，保留）
 ├── change_logs/           # 变更日志（已有，保留）
 ├── review_reports/        # 评审报告（已有，保留）
