@@ -39,7 +39,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - 了解架构 → [架构总览](docs/architecture/overview.md)
 - 开发某模块 → [模块卡片](docs/modules/) 中找到对应模块，阅读其职责/依赖/禁忌
 - 理解游戏背景 → [游戏机制](docs/domain/game-mechanics.md)
-- 配置 UI 设计约定 → [src/GameBot/config_ui/DESIGN.md](src/GameBot/config_ui/DESIGN.md)（活文档，改 UI 前必读，变更须同步更新）
+- 配置 UI 设计约定 → [docs/guides/config-ui-design.md](docs/guides/config-ui-design.md)（活文档，改 UI 前必读，变更须同步更新）
 - 新增功能 → [开发指南](docs/guides/)
 
 ---
