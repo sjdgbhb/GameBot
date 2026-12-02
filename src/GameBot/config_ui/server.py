@@ -30,13 +30,15 @@ from GameBot.config.store import (
     list_orphaned_overrides,
     list_overrides_for,
     list_profiles,
+    update_account,
     update_profile_hero,
     upsert_override,
 )
 from GameBot.config.store.repo import get_profile
 from GameBot.config.system.core import config as cfg_singleton
 from GameBot.config.schema_gen import generate_schema
-from GameBot.config_ui.snapshot import build_snapshot
+from GameBot.config_ui.snapshot import build_snapshot, _find_hero_key
+from GameBot.config import get_task_view
 from GameBot.config.store.backup import export_data, import_data
 from GameBot.config_ui.launcher import process_manager
 from GameBot.utils.file_io import load_toml
@@ -168,6 +170,17 @@ def api_create_account(body: AccountIn):
     return {"ok": True}
 
 
+class AccountUpdateIn(BaseModel):
+    float_y: int = 100
+    note: str = ""
+
+
+@app.put("/api/accounts/{nickname}")
+def api_update_account(nickname: str, body: AccountUpdateIn):
+    update_account(db(), nickname, body.float_y, body.note)
+    return {"ok": True}
+
+
 @app.delete("/api/accounts/{nickname}")
 def api_delete_account(nickname: str):
     delete_account(db(), nickname)
@@ -275,6 +288,269 @@ def api_tree(task: str, profile_id: int | None = None):
         "heroes": scan_heroes(),
         "hero_selected": (profile.get("hero") or "") if profile else "",
     }
+
+
+# ------------------------------ 方案编辑视图（5.1 前端数据源） ------------------------------
+
+def _global_fields(tree: dict) -> dict:
+    """编辑器关心的全局字段（补丁可写）：绑定模式/默认难度。"""
+    return {
+        "war3_bind_mode": tree.get("war3", {}).get("bind_mode"),
+        "kk_bind_mode": tree.get("kk", {}).get("bind_mode"),
+        "default_difficulty": tree.get("war3", {}).get("jiubing2", {}).get("game", {}).get("default_difficulty"),
+    }
+
+
+@app.get("/api/planview")
+def api_planview(profile_id: int):
+    """方案编辑视图：任务视图/英雄段/全局字段的**含补丁**与**无补丁基线**双份。
+
+    双份设计服务保存语义：保存 = 草稿相对无补丁基线的 diff——
+    有差异写字段补丁、与基线一致则删除补丁（还原继承），草稿与含补丁视图
+    的差异即 dirty。hero_key 为解析后的生效英雄（方案指定或继承链天然）。
+    """
+    profile = get_profile(db(), profile_id)
+    if profile is None:
+        raise HTTPException(404, f"方案不存在: {profile_id}")
+    task_name = full_task_name(profile["task"])
+    try:
+        merged, prov, events = load_task_with_profile(task_name, profile, conn=db(), cfg=cfg_singleton)
+        base, _bp, _be = load_task_with_profile(task_name, profile, conn=None, cfg=cfg_singleton)
+    except Exception as e:
+        raise HTTPException(400, f"加载方案配置失败: {e}")
+
+    hero_key = profile.get("hero") or (_find_hero_key(merged, task_name) or "")
+    view = get_task_view(merged, task_name)
+    base_view = get_task_view(base, task_name)
+
+    account = profile.get("account")
+    conn = db()
+    overrides = list_overrides_for(
+        conn, task=task_key_of(task_name), account=account, profile_id=profile_id,
+    )
+    # 上次修改：方案行创建时间与方案级补丁最近写入的较晚者
+    row = conn.execute(
+        "SELECT MAX(updated_at) FROM overrides WHERE scope = ?",
+        ("profile:" + str(profile_id),),
+    ).fetchone()
+    last_modified = (row[0] if row and row[0] else None) or profile.get("created_at")
+    conn.close()
+    return {
+        "profile": profile,
+        "task_key": profile["task"],
+        "last_modified": last_modified,
+        "hero_key": hero_key,
+        "view": strip_meta(view),
+        "base_view": strip_meta(base_view),
+        "hero": strip_meta(merged.get("hero", {})),
+        "base_hero": strip_meta(base.get("hero", {})),
+        "globals": _global_fields(merged),
+        "base_globals": _global_fields(base),
+        "prov": prov,
+        "overrides": [o for o in overrides if o["status"] == "active"],
+        "orphans": [o for o in overrides if o["status"] == "orphaned"],
+        "events": [
+            {"path": epath, "source": esource, "value": evalue}
+            for epath, esource, evalue in events
+        ],
+    }
+
+
+# ------------------------------ 方案保存（5.1 核心：草稿 diff → 补丁） ------------------------------
+
+def _diff_values(edited, base, prefix=""):
+    """递归 diff 编辑值与基线值，产出 {点路径: (新值, 基线值)}。
+
+    语义对齐补丁模型：dict 逐键递归；list/标量整体比较——
+    结构化子树（list）不同即整体替换（编辑粒度即整条路线/整个物品栏）。
+    """
+    out = {}
+    if isinstance(edited, dict) and isinstance(base, dict):
+        for k, ev in edited.items():
+            path = prefix + "." + k if prefix else k
+            bv = base.get(k, _MISSING)
+            if bv is _MISSING:
+                out[path] = (ev, None)
+            elif isinstance(ev, dict) and isinstance(bv, dict):
+                out.update(_diff_values(ev, bv, path))
+            elif ev != bv:
+                out[path] = (ev, bv)
+        return out
+    if edited != base:
+        out[prefix] = (edited, base if base is not _MISSING else None)
+    return out
+
+
+class _Missing:
+    pass
+
+
+_MISSING = _Missing()
+
+
+def _extends_chain_nodes(cfg: dict, task_name: str) -> list:
+    """任务 extends 闭包链（依赖在前自身在后），只含 tasks 节点——与 get_task_view 同序。"""
+    extends_map = cfg.get("_extends", {})
+    chain: list = []
+    seen = set()
+
+    def walk(node: str):
+        if node in seen:
+            return
+        seen.add(node)
+        for dep in extends_map.get(node, []):
+            walk(dep)
+        chain.append(node)
+
+    walk(task_name)
+    return [n for n in chain if n.startswith("war3.jiubing2.tasks.")]
+
+
+def _path_exists(tree: dict, path: str) -> bool:
+    node = tree
+    for seg in path.split("."):
+        if not isinstance(node, dict) or seg not in node:
+            return False
+        node = node[seg]
+    return True
+
+
+def resolve_task_patch_path(base_tree: dict, chain: list, key_path: str) -> str:
+    """视图键路径 → 补丁全路径：取**原生持有该键的最深链节点**（叶优先）。
+
+    与迁移工具语义一致：补丁打在键所属的节点上，视图沿链合并后生效；
+    链上都不存在（新增键）时兜底叶节点——校验会按类型兼容性把关。
+    """
+    for node in reversed(chain):
+        if _path_exists(base_tree, node + "." + key_path):
+            return node + "." + key_path
+    return chain[-1] + "." + key_path
+
+
+class PlanSaveIn(BaseModel):
+    profile_id: int
+    view: dict
+    hero: dict
+    globals: dict
+
+
+# 编辑器管理的英雄段键（其余英雄数据不属编辑职责，diff 跳过）
+_HERO_EDIT_KEYS = ("inventory", "stigmata", "shard", "card", "load_save")
+
+
+@app.post("/api/planview/save")
+def api_planview_save(body: PlanSaveIn):
+    """方案保存：编辑视图相对**无补丁基线** diff，按语义落补丁或删补丁。
+
+    - 有差异 → upsert（scope=profile:<id>），视图键解析到原生持有键的链节点；
+    - 与基线一致 → 删除既有补丁（还原继承）；
+    - 返回写入/删除计数与危险字段命中清单，前端据危险清单弹确认后果。
+    """
+    profile = get_profile(db(), body.profile_id)
+    if profile is None:
+        raise HTTPException(404, f"方案不存在: {body.profile_id}")
+    task_name = full_task_name(profile["task"])
+    try:
+        base, _bp, _be = load_task_with_profile(task_name, profile, conn=None, cfg=cfg_singleton)
+    except Exception as e:
+        raise HTTPException(400, f"加载基线配置失败: {e}")
+
+    base_view = get_task_view(base, task_name)
+    base_hero = base.get("hero", {})
+    base_globals = _global_fields(base)
+    chain = _extends_chain_nodes(base, task_name)
+    scope = "profile:" + str(body.profile_id)
+    conn = db()
+
+    # 收集 (path, new_value, base_value) 三元组
+    ops = []
+
+    # 1) 任务视图字段
+    for key_path, (ev, bv) in _diff_values(body.view, base_view).items():
+        ops.append((resolve_task_patch_path(base, chain, key_path), ev, bv))
+
+    # 2) 英雄段（仅编辑器管理的键）：粒度化 diff——dict 递归到叶子、list 整体替换，
+    # 与迁移工具产出的补丁粒度一致（hero.shard.use_index 而非整树 hero.shard）
+    for k in _HERO_EDIT_KEYS:
+        ev = body.hero.get(k, _MISSING)
+        if ev is _MISSING:
+            continue
+        bv = base_hero.get(k)
+        if isinstance(ev, dict) and isinstance(bv, dict):
+            for key_path, (v2, b2) in _diff_values(ev, bv).items():
+                ops.append(("hero." + k + "." + key_path, v2, b2))
+        elif ev != bv:
+            ops.append(("hero." + k, ev, bv))
+
+    # 3) 全局字段
+    _GLOBAL_PATHS = {
+        "war3_bind_mode": "war3.bind_mode",
+        "kk_bind_mode": "kk.bind_mode",
+        "default_difficulty": "war3.jiubing2.game.default_difficulty",
+    }
+    for k, path in _GLOBAL_PATHS.items():
+        ev = body.globals.get(k, _MISSING)
+        if ev is _MISSING or ev is None:
+            continue
+        if ev != base_globals.get(k):
+            ops.append((path, ev, base_globals.get(k)))
+
+    # 还原检测：编辑器视图与基线一致的既有补丁须删除——
+    # 汇集全部相关路径后统一判定：ops 中无差异记录的既有补丁即还原对象
+    existing = {
+        o["path"]: o for o in list_overrides_for(
+            conn, task=task_key_of(task_name), account=profile.get("account"),
+            profile_id=body.profile_id,
+        )
+        if o["scope"] == scope and o["status"] == "active"
+    }
+    op_paths = {p for p, _ev, _bv in ops}
+
+    written, deleted, dangerous = [], [], []
+    import json as _json
+    for path, ev, _bv in ops:
+        # 与基线一致不该出现在 ops（diff 已过滤）；既有补丁同值则跳过（真幂等，不计写入）
+        ex = existing.get(path)
+        if ex is not None and ex["value"] == ev:
+            continue
+        upsert_override(conn, scope, path, ev)
+        written.append(path)
+        if is_dangerous(path):
+            dangerous.append(path)
+
+    # 编辑视图未覆盖（值已还原为基线）的既有补丁 → 删除
+    # 判定范围：编辑器管理面——视图键解析路径集 + 英雄键 + 全局键
+    managed = set(op_paths)
+    for key_path in _diff_keys(base_view):
+        managed.add(resolve_task_patch_path(base, chain, key_path))
+    for k in _HERO_EDIT_KEYS:
+        bv = base_hero.get(k)
+        if isinstance(bv, dict):
+            for kp in _diff_keys(bv):
+                managed.add("hero." + k + "." + kp)
+        else:
+            managed.add("hero." + k)
+    managed.update(_GLOBAL_PATHS.values())
+    for path, row in existing.items():
+        if path in managed and path not in op_paths:
+            delete_override(conn, scope, path)
+            deleted.append(path)
+
+    conn.close()
+    return {"ok": True, "written": written, "deleted": deleted, "dangerous": dangerous}
+
+
+def _diff_keys(node, prefix=""):
+    """收集 dict 全部叶子键路径（还原判定的管理面枚举）。"""
+    keys = []
+    if isinstance(node, dict):
+        for k, v in node.items():
+            path = prefix + "." + k if prefix else k
+            if isinstance(v, dict):
+                keys.extend(_diff_keys(v, path))
+            else:
+                keys.append(path)
+    return keys
 
 
 # ------------------------------ schema 自动生成（4.1） ------------------------------

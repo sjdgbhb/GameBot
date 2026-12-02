@@ -1,312 +1,242 @@
 <template>
-  <aside class="sidebar">
-    <!-- Logo 区 -->
-    <div class="brand">
-      <div class="brand-mark">G</div>
-      <div>
-        <div class="brand-name">GameBot 控制台</div>
-        <div class="brand-sub">九种兵器2 · 自动化</div>
-      </div>
-    </div>
-
-    <!-- 主导航 -->
-    <nav class="nav">
+  <aside
+    class="sidebar-dual"
+    @mouseenter="hovering = true"
+    @mouseleave="hovering = false"
+  >
+    <!-- 一级图标轨：图标+文字标签（pure-admin 风），常驻，不随任务数量膨胀 -->
+    <div class="rail">
+      <div class="rail-brand" title="GameBot 控制台 · 九种兵器2">G</div>
       <div
-        v-for="item in navItems"
-        :key="item.route"
-        class="nav-item"
-        :class="{ active: currentRoute === item.route }"
-        @click="go(item.route)"
+        v-for="m in menuModules"
+        :key="m.key"
+        class="rail-item"
+        :class="{ active: currentModule === m.key }"
+        @click="goModule(m)"
       >
-        <n-icon class="nav-ico" :size="17"><component :is="item.icon" /></n-icon>
-        {{ item.label }}
+        <n-icon :size="19"><component :is="m.icon" /></n-icon>
+        <span class="rail-label">{{ m.title }}</span>
       </div>
-    </nav>
-
-    <!-- 方案面板（仅方案页显示） -->
-    <div class="plan-pane" v-show="currentRoute === 'plan'">
-      <!-- 新建入口常驻面板顶部，不随树内容/滚动变化 -->
-      <div class="newtask-bar">
-        <button class="btn-new" @click="showNewTask = true">
-          <n-icon :size="14" style="vertical-align:-2px;margin-right:4px"><AddOutline /></n-icon>新建任务
-        </button>
-      </div>
-      <div class="search-box">
-        <n-input v-model:value="keyword" placeholder="搜索任务…" size="medium" clearable>
-          <template #prefix>
-            <n-icon :size="15"><SearchOutline /></n-icon>
-          </template>
-        </n-input>
-      </div>
-
-      <div class="plan-list">
-        <div
-          v-for="group in filteredGroups"
-          :key="group.id"
-          class="plan-group"
-          :class="{ collapsed: group.collapsed }"
-        >
-          <div class="group-head" @click="store.toggleGroup(group.id)">
-            <ChevronToggle :open="!group.collapsed" />
-            <span class="group-name">{{ group.name }}</span>
-            <span class="group-count">{{ group.plans.length }}</span>
-            <span
-              class="group-add"
-              :title="`以「${group.name}」为模板新建任务`"
-              @click.stop="newTaskFrom(group.id)"
-            ><n-icon :size="14"><AddOutline /></n-icon></span>
-          </div>
-          <div class="group-items" v-show="!group.collapsed">
-            <div
-              v-for="plan in group.plans"
-              :key="plan.id"
-              class="plan-row"
-              :class="{ active: store.activePlanId === plan.id }"
-              @click="store.selectPlan(plan.id)"
-            >
-              <div class="plan-line1">
-                <span class="plan-name" :title="plan.name">{{ plan.name }}</span>
-                <span class="plan-owner" :title="plan.account" :style="ownerStyle(plan.account)">{{ plan.account }}</span>
-                <span v-if="plan.running" class="run-status"><span class="dot"></span>运行中</span>
-                <n-popconfirm @positive-click="store.removePlan(plan.id)" positive-text="删除" negative-text="取消">
-                  <template #trigger>
-                    <span class="plan-del" title="删除任务" @click.stop><n-icon :size="13"><CloseOutline /></n-icon></span>
-                  </template>
-                  删除任务「{{ plan.name }}」？
-                </n-popconfirm>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 空状态：一个任务都没有时引导创建 -->
-        <div v-if="isEmpty" class="plan-empty">
-          <div class="empty-title">还没有任务</div>
-          <div class="empty-desc">从模板任务创建你的第一个任务，<br>模板自带全部默认参数，改完就能跑</div>
-        </div>
-      </div>
-
     </div>
 
-    <NewTaskDialog v-model:show="showNewTask" :initial-template="initialTemplate" />
+    <!-- 二级面板：折叠态收缩为 54px 窄条（内容裁切露首字，pure-admin 式），无子项模块下隐藏 -->
+    <div v-show="activeModule?.panel" class="panel" :class="{ collapsed }">
+      <div class="panel-inner">
+        <div class="panel-head">
+          <span class="panel-title">{{ activeModule?.title }}</span>
+        </div>
+        <PlanPanel v-if="activeModule?.panel === 'plans'" />
+      </div>
+    </div>
+
+    <!-- pure-admin 双控件：骑缝悬浮钮（hover/折叠态可见） + 轨底全宽条 -->
+    <div
+      v-if="activeModule?.panel && (hovering || collapsed)"
+      class="center-collapse"
+      :class="{ 'is-collapsed': collapsed }"
+      :title="collapsed ? '展开面板' : '收起面板'"
+      @click="setCollapsed(!collapsed)"
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" :style="{ transform: collapsed ? 'rotateY(180deg)' : 'none' }">
+        <path fill="currentColor" :d="ARROW_LEFT_DOUBLE" />
+      </svg>
+    </div>
+    <div
+      v-if="activeModule?.panel"
+      class="left-collapse"
+      :title="collapsed ? '展开面板' : '收起面板'"
+      @click="setCollapsed(!collapsed)"
+    >
+      <svg viewBox="0 0 24 24" width="15" height="15" :style="{ transform: collapsed ? 'rotateY(180deg)' : 'none' }">
+        <path fill="currentColor" :d="MENU_FOLD" />
+      </svg>
+    </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NInput, NPopconfirm } from 'naive-ui'
-import {
-  GridOutline,
-  PeopleOutline,
-  HelpCircleOutline,
-  SettingsOutline,
-  SearchOutline,
-  AddOutline,
-  CloseOutline
-} from '@vicons/ionicons5'
-import { useMockStore } from '../store/mock'
-import ChevronToggle from './ChevronToggle.vue'
-import NewTaskDialog from './NewTaskDialog.vue'
+import { NIcon } from 'naive-ui'
+import { menuModules, type MenuModule } from '../menus'
+import PlanPanel from './panels/PlanPanel.vue'
 
-const store = useMockStore()
 const route = useRoute()
 const router = useRouter()
-const keyword = ref('')
-const showNewTask = ref(false)
-const initialTemplate = ref<string | null>(null)
 
-// 组头 + 号：以该组模板为起点新建（跳过模板选择一步）
-function newTaskFrom(groupId: string) {
-  initialTemplate.value = groupId
-  showNewTask.value = true
+// 折叠状态会话间记忆
+const COLLAPSE_KEY = 'gb-nav-panel-collapsed'
+const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1')
+const hovering = ref(false)
+
+// remix 图标路径（与 pure-admin 同款）：双箭头 / 折叠菜单
+const ARROW_LEFT_DOUBLE = 'M4.83582 12L11.0429 18.2071L12.4571 16.7929L7.66424 12L12.4571 7.20712L11.0429 5.79291L4.83582 12ZM10.4857 12L16.6928 18.2071L18.107 16.7929L13.3141 12L18.107 7.20712L16.6928 5.79291L10.4857 12Z'
+const MENU_FOLD = 'M21 18v2H3v-2zM7 3.5v10l-5-5zM21 11v2h-9v-2zm0-7v2h-9V4z'
+watch(collapsed, v => localStorage.setItem(COLLAPSE_KEY, v ? '1' : '0'))
+
+const currentModule = computed(() => (route.name as string) || 'plan')
+const activeModule = computed(() => menuModules.find(m => m.key === currentModule.value))
+
+function setCollapsed(v: boolean) {
+  collapsed.value = v
 }
 
-const navItems = [
-  { route: 'plan', label: '任务', icon: GridOutline },
-  { route: 'account', label: '账号管理', icon: PeopleOutline },
-  { route: 'guide', label: '使用说明', icon: HelpCircleOutline },
-  { route: 'setting', label: '系统设置', icon: SettingsOutline }
-]
-
-const currentRoute = computed(() => (route.name as string) || 'plan')
-
-function go(name: string) {
-  router.push({ name })
-}
-
-const filteredGroups = computed(() => {
-  const kw = keyword.value.trim()
-  if (!kw) return store.planGroups
-  return store.planGroups
-    .map(g => ({ ...g, plans: g.plans.filter(p => p.name.includes(kw) || p.account.includes(kw)) }))
-    .filter(g => g.plans.length > 0)
-})
-
-// 空状态：过滤后无结果且确实没有任何任务（搜索无匹配时tree为空但不算初始空态）
-const isEmpty = computed(() => {
-  const total = store.planGroups.reduce((n, g) => n + g.plans.length, 0)
-  return total === 0
-})
-
-// 账号专属色：纯彩色文字（无底色，密集列表不噪），多开一眼辨号
-function ownerStyle(account: string) {
-  const color = store.accounts.find(a => a.nickname === account)?.color ?? '#b0a99c'
-  return { color }
+function goModule(m: MenuModule) {
+  // 有子项的模块：折叠态下点击一级图标重新展开面板（spec：再次操作或点击一级图标可重新展开）
+  if (m.panel && collapsed.value) collapsed.value = false
+  if (currentModule.value !== m.key) router.push({ name: m.key })
 }
 </script>
 
 <style scoped>
-.sidebar {
-  width: 250px;
+.sidebar-dual {
   flex: none;
+  display: flex;
+  position: relative;
   background: #1b1b19;
   border-right: 1px solid rgba(255,255,255,.05);
+}
+
+/* ---- 一级图标轨：图标 + 文字标签（pure-admin 风） ---- */
+.rail {
+  width: 64px;
+  flex: none;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  padding: 12px 0 48px;  /* 底部留给 left-collapse 条 */
+  gap: 4px;
+  border-right: 1px solid rgba(255,255,255,.05);
 }
-
-/* logo 区 */
-.brand { padding: 16px 18px 12px; display: flex; align-items: center; gap: 10px; }
-.brand-mark {
-  width: 26px; height: 26px; border-radius: 7px; flex: none;
+.rail-brand {
+  width: 28px; height: 28px; border-radius: 7px;
   background: linear-gradient(135deg,#e8a33d,#4f6ddb);
   display: flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 700; color: #fff;
+  font-size: 14px; font-weight: 700; color: #fff;
+  margin-bottom: 12px; cursor: default;
+  flex: none;
 }
-.brand-name { font-size: 14px; font-weight: 600; letter-spacing: .3px; }
-.brand-sub { font-size: 11px; color: #7a7468; margin-top: 1px; }
-
-/* 主导航 */
-.nav { padding: 2px 10px 10px; border-bottom: 1px solid rgba(255,255,255,.05); }
-.nav-item {
-  position: relative;
-  display: flex; align-items: center; gap: 11px;
-  height: 42px; padding: 0 13px 0 15px;
-  border-radius: 7px;
-  font-size: 15px; color: #b0a99c;
-  cursor: pointer; margin-bottom: 2px;
-  transition: background .12s;
-}
-.nav-item:hover { background: rgba(255,255,255,.04); color: #eae6dc; }
-.nav-item.active { background: rgba(232,163,61,.12); color: #eae6dc; font-weight: 600; }
-.nav-item.active::before {
-  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
-  background: #e8a33d; border-radius: 0 3px 3px 0;
-}
-.nav-ico { width: 22px; flex: none; display: flex; align-items: center; justify-content: center; color: #7a7468; }
-.nav-item.active .nav-ico { color: #e8a33d; }
-
-/* 方案面板 */
-.plan-pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.newtask-bar { padding: 12px 14px 2px; }
-.search-box { margin: 10px 14px 10px; }
-
-/* 空状态引导 */
-.plan-empty {
-  padding: 40px 20px; text-align: center;
-}
-.empty-title { font-size: 13.5px; font-weight: 600; color: #b0a99c; }
-.empty-desc { font-size: 12px; color: #7a7468; line-height: 1.7; margin-top: 8px; }
-.plan-list { flex: 1; overflow-y: auto; padding: 0 10px 10px; }
-
-/* 组间距拉大（变体 C 极简线框风） */
-.plan-group { margin-bottom: 16px; }
-.plan-group:last-child { margin-bottom: 0; }
-
-.group-head {
-  display: flex; align-items: center; gap: 6px;
-  padding: 2px 6px 5px; cursor: pointer; user-select: none;
-}
-.group-head:hover :deep(.chevron-toggle) { color: #eae6dc; }
-.group-name { font-size: 13px; color: #cfc9bc; font-weight: 600; letter-spacing: .3px; }
-.group-count {
-  font-size: 11px; color: #7a7468;
-  margin-left: auto; padding-right: 2px;
-}
-/* 组内快速新建：悬停组头才显现，平时不占位添乱 */
-.group-add {
-  display: flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; border-radius: 4px;
-  color: #8a8478; opacity: 0; cursor: pointer;
-  transition: opacity .12s, background .12s;
-}
-.group-head:hover .group-add { opacity: 1; }
-.group-add:hover { background: rgba(232,163,61,.18); color: #e8a33d; }
-
-/* 组内缩进竖线：贯穿组内所有项，建立层级 */
-.group-items {
-  position: relative;
-  margin-left: 13px;
-  padding-bottom: 2px;
-}
-.group-items::before {
-  content: "";
-  position: absolute; left: 0; top: 1px; bottom: 8px;
-  width: 1px;
-  background: rgba(255,255,255,.14);
-}
-
-/* 方案项：干净文字行，无卡片底色 */
-.plan-row {
-  position: relative;
-  padding: 6px 8px 6px 13px;
-  margin-bottom: 1px;
-  border-radius: 0 6px 6px 0;
+.rail-item {
+  width: 56px; height: 46px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px;
+  border-radius: 8px;
+  color: #7a7468;
   cursor: pointer;
-  transition: background .12s;
+  position: relative;
+  transition: background .12s, color .12s;
 }
-.plan-row:hover { background: rgba(255,255,255,.04); }
-.plan-row.active { background: rgba(232,163,61,.12); }
-/* 选中左侧粗竖条（压在缩进线上） */
-.plan-row.active::before {
-  content: ""; position: absolute; left: -1px; top: 4px; bottom: 4px; width: 3px;
+.rail-label {
+  font-size: 10.5px; line-height: 1; letter-spacing: .2px;
+  white-space: nowrap; user-select: none;
+}
+.rail-item:hover { background: rgba(255,255,255,.05); color: #eae6dc; }
+.rail-item.active { color: #e8a33d; background: rgba(232,163,61,.12); }
+/* 选中左侧指示条（VS Code 风） */
+.rail-item.active::before {
+  content: ""; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 2px;
+  background: #e8a33d; border-radius: 0 2px 2px 0;
+}
+
+/* ---- 二级面板：折叠时收缩为 54px 窄条，内容定宽裁切而非重排 ---- */
+.panel {
+  width: 220px;
+  overflow: hidden;
+  transition: width .18s ease;
+}
+.panel.collapsed { width: 54px; }
+.panel-inner {
+  width: 220px;   /* 内容始终按展开宽度排布，窄条态下自然裁切露首字 */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.panel-head {
+  display: flex; align-items: center;
+  padding: 14px 14px 8px;
+}
+.panel-title {
+  font-size: 13px; font-weight: 700; color: #cfc9bc;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+/* 窄条态：inner 跟随收缩，文本限宽出省略号（一字+…，不多不少） */
+.panel.collapsed .panel-inner { width: 54px; }
+.panel.collapsed .panel-head { padding: 14px 6px 8px; }
+.panel.collapsed .panel-title {
+  display: block; width: 100%;
+  overflow: hidden; text-overflow: ellipsis;
+}
+/* 隐藏操作控件与次要信息，只留名称提示 */
+.panel.collapsed :deep(.newtask-bar),
+.panel.collapsed :deep(.search-box),
+.panel.collapsed :deep(.chevron-toggle),
+.panel.collapsed :deep(.group-count),
+.panel.collapsed :deep(.group-add),
+.panel.collapsed :deep(.plan-owner),
+.panel.collapsed :deep(.run-status),
+.panel.collapsed :deep(.plan-del) { display: none; }
+/* 窄条态子菜单（组内方案项）无意义，整组隐藏只留分组层 */
+.panel.collapsed :deep(.group-items) { display: none; }
+.panel.collapsed :deep(.group-head) { padding: 2px 4px 5px; }
+.panel.collapsed :deep(.plan-row) { padding: 6px 4px; }
+.panel.collapsed :deep(.plan-line1) { gap: 0; }
+/* 窄条态选中组可见：橙字 + 淡橙底 + 左缘橙条 */
+.panel.collapsed :deep(.group-head.has-active) {
+  background: rgba(232,163,61,.12);
+  border-radius: 6px;
+  position: relative;
+}
+.panel.collapsed :deep(.group-head.has-active .group-name) { color: #e8a33d; }
+.panel.collapsed :deep(.group-head.has-active)::before {
+  content: ""; position: absolute; left: -4px; top: 3px; bottom: 3px; width: 2px;
   background: #e8a33d; border-radius: 2px;
 }
-
-.plan-line1 { display: flex; align-items: center; gap: 8px; }
-.plan-name {
-  font-size: 13.5px; font-weight: 600; line-height: 1.4; flex: none; max-width: 60%;
+/* 名称限宽一字+省略号：max-width = 单字宽 + 省略号宽 */
+.panel.collapsed :deep(.group-name),
+.panel.collapsed :deep(.plan-name) {
+  flex: none; min-width: 0; max-width: 25px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* 账号后缀：纯彩色文字（颜色由内联 style 按账号色注入），次级但可辨 */
-.plan-owner {
-  font-size: 11.5px; font-weight: 600; line-height: 1.4;
-  flex: none; max-width: 45%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* 运行状态永远靠右 */
-.run-status { margin-left: auto; }
 
-/* 删除入口：悬停行才显现，钉在行右缘 */
-.plan-del {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-  display: flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; border-radius: 4px;
-  color: #8a8478; opacity: 0; cursor: pointer;
-  transition: opacity .12s, background .12s;
+/* ---- pure-admin 式折叠控件 ---- */
+/* 骑缝悬浮钮：垂直居中骑面板右缘，translate 半出；展开态随 hover 显现、折叠态常驻 */
+.center-collapse {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 34px;
+  cursor: pointer;
+  background: #26251f;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 4px;
+  color: #b0a99c;
+  transform: translate(12px, -50%);
+  transition: background .12s, color .12s;
 }
-.plan-row:hover .plan-del { opacity: 1; }
-.plan-del:hover { background: rgba(224,106,138,.18); color: #e06a8a; }
-/* 悬停时给右侧腾出删除图标的位置 */
-.plan-row:hover .run-status { margin-right: 18px; }
+.center-collapse:hover { background: rgba(232,163,61,.18); color: #e8a33d; }
+.center-collapse.is-collapsed { color: #e8a33d; }
 
-/* 运行中：绿点 + 小号绿字 */
-.run-status {
-  flex: none;
-  display: flex; align-items: center; gap: 4px;
-  font-size: 11px; color: #4cc38a;
+/* 轨底全宽折叠条：图标 + 微阴影分隔 */
+.left-collapse {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 64px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #7a7468;
+  box-shadow: 0 0 6px -3px rgba(232,163,61,.5);
+  transition: background .12s, color .12s;
 }
-.dot { width: 6px; height: 6px; border-radius: 50%; background: #4cc38a; box-shadow: 0 0 6px rgba(76,195,138,.6); }
-
-.sidebar-footer { margin-top: auto; padding: 12px 14px; border-top: 1px solid rgba(255,255,255,.05); }
-.btn-new {
-  width: 100%; height: 38px;
-  background: rgba(232,163,61,.14);
-  border: 1px solid rgba(232,163,61,.35);
-  border-radius: 7px;
-  color: #e8a33d; font-size: 13.5px; font-weight: 600; cursor: pointer;
-  transition: all .15s; font-family: inherit;
-}
-.btn-new:hover { background: rgba(232,163,61,.24); color: #f5c877; border-color: rgba(232,163,61,.55); }
+.left-collapse:hover { background: rgba(232,163,61,.12); color: #e8a33d; }
 </style>

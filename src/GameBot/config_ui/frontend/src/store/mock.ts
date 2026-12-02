@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
-// 真实配置快照：由 `uv run python -m GameBot.config_ui.snapshot` 从 TOML 继承链导出，
-// 重新生成后本 store 自动跟随——禁止手抄配置数据进本文件（手抄会与真实配置漂移）
-import snapshotJson from './snapshot.json'
+// 真实配置快照：启动时由 main.ts 从 /api/snapshot 实时拉取（与 TOML 继承链同源），
+// 经 boot 模块注入——禁止手抄配置数据进本文件（手抄会与真实配置漂移）
+import { boot } from './boot'
+import { api } from '../api'
+const snapshotJson = boot.snapshot as any
 
 // ============ 类型 ============
 export interface Plan {
@@ -464,6 +466,399 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
   }
 }
 
+// ============ 任务类型注册表 ============
+// 前端类型键（PlanPage 模板分支用） ↔ 后端 task_key（组.任务） ↔ 快照键（TOML 文件主名）
+const TYPE_DEFS: { type: string; taskKey: string; snapKey: string }[] = [
+  { type: 'endless', taskKey: 'endless.endless', snapKey: 'endless' },
+  { type: 'endless_single', taskKey: 'endless.endless_single', snapKey: 'endless_single' },
+  { type: 'fishing', taskKey: 'others.fishing', snapKey: 'fishing' },
+  { type: 'patrol', taskKey: 'others.patrol_loot', snapKey: 'patrol_loot' },
+  { type: 'stigmata', taskKey: 'others.upgrade_stigmata', snapKey: 'upgrade_stigmata' },
+  { type: 'game_count', taskKey: 'others.game_count', snapKey: 'game_count' },
+  { type: 'timed_quit', taskKey: 'others.timed_quit', snapKey: 'timed_quit' },
+  { type: 'reputation', taskKey: 'reputation.daily_reputation', snapKey: 'daily_reputation' },
+  { type: 'personal', taskKey: 'achievements.personal', snapKey: 'personal' },
+  { type: 'ingame_special', taskKey: 'festival.ingame_special', snapKey: 'ingame_special' },
+  { type: 'wind_dragon', taskKey: 'wind_dragon.paladin_wind_dragon', snapKey: 'paladin_wind_dragon' },
+]
+function typeOfTaskKey(tk: string): string {
+  return TYPE_DEFS.find(d => d.taskKey === tk)?.type ?? 'endless'
+}
+function snapKeyOfType(t: string): string {
+  return TYPE_DEFS.find(d => d.type === t)?.snapKey ?? t
+}
+
+// 运行中方案 id 集（启动时快照；启停动作后本地维护）
+function runningIds(): Set<string> {
+  return new Set((boot.processes ?? []).map((p: any) => String(p.profile_id ?? '')))
+}
+
+// 分组骨架恒含全部任务类型：空分组折叠、有方案的展开——
+// 新建对话框的模板选项与组头 + 号依赖全量类型在位
+function buildPlanGroups(): (PlanGroup & { type: string })[] {
+  const running = runningIds()
+  const groups = TYPE_DEFS.map(d => ({
+    id: d.taskKey,
+    type: d.type,
+    name: (snap.tasks[d.snapKey] as any)?.view?.name ?? d.type,
+    collapsed: true,
+    plans: [] as Plan[]
+  }))
+  for (const p of boot.profiles) {
+    const g = groups.find(x => x.id === p.task)
+    if (!g) continue
+    g.plans.push({
+      id: String(p.id),
+      name: p.name,
+      account: p.account,
+      hero: p.hero ? (heroNames[p.hero] ?? p.hero) : undefined,
+      running: running.has(String(p.id))
+    })
+  }
+  for (const g of groups) g.collapsed = g.plans.length === 0
+  return groups
+}
+
+// 账号色板：后端不存展示色，按列表序稳定分配
+const ACCOUNT_PALETTE = ['#5b8def', '#e0a75a', '#b06ae0', '#4cc38a', '#e06a8a', '#6ab8e0']
+function buildAccounts(): Account[] {
+  return (boot.accounts ?? []).map((a: any, i: number) => ({
+    nickname: a.nickname,
+    floatY: a.float_y ?? 100,
+    running: false,
+    note: a.note ?? '',
+    color: ACCOUNT_PALETTE[i % ACCOUNT_PALETTE.length]
+  }))
+}
+
+function typeOfPlan(groups: any[], planId: string): string {
+  for (const g of groups) {
+    if (g.plans.some((p: any) => p.id === planId)) return g.type ?? 'endless'
+  }
+  return 'endless'
+}
+
+// ============ 方案编辑视图 → 草稿映射（5.1 核心） ============
+// 真实合并数据初始化草稿：先铺类型基线（未知字段兜底），再用 planview 逐字段覆写。
+// 只有本类型的表单需要真实值——草稿按方案私有，跨类型表单永远不会被该方案展示。
+function draftFromPlanData(type: string, pv: any): Record<string, any> {
+  const view = pv.view ?? {}
+  const hero = pv.hero ?? {}
+  const gl = pv.globals ?? {}
+  const heroKey = pv.hero_key ?? ''
+  const account = pv.profile?.account ?? ''
+  const d = buildBaselineDraft(heroKey, type)
+
+  d.heroKey = heroKey
+  // 各类型表单：账户统一取方案行；数值/枚举字段取合并视图（含补丁）
+  const bind = gl.war3_bind_mode ?? 'background'
+  if (type === 'endless') {
+    Object.assign(d.form, {
+      account,
+      games: view.games, wait_time: view.wait_time,
+      min_level: view.min_level, max_level: view.max_level,
+      use_shard_floor: view.use_shard_floor, drink_floor: view.drink_floor,
+      pet_feed_interval: view.pet_feed_interval, refresh_timer: view.refresh_timer,
+      difficulty: view.difficulty,
+      load_save: hero.load_save ?? '',
+      bind_mode: bind,
+      loop_interval_time: view.loop_interval_time
+    })
+  } else if (type === 'endless_single') {
+    Object.assign(d.endlessSingleForm, {
+      account,
+      min_level: view.min_level, max_level: view.max_level,
+      refresh_timer: view.refresh_timer,
+      use_shard_floor: view.use_shard_floor, drink_floor: view.drink_floor,
+      pet_feed_interval: view.pet_feed_interval,
+      loop_interval_time: view.loop_interval_time,
+      bind_mode: bind
+    })
+  } else if (type === 'patrol') {
+    Object.assign(d.patrolForm, {
+      account,
+      route_scheme: view.route_scheme,
+      feed_only_interval: view.feed_only_interval
+    })
+    d.patrolTargets = (view.desired_items ?? []).map((x: any) => ({ name: x.name, count: x.count }))
+  } else if (type === 'fishing') {
+    Object.assign(d.fishingForm, {
+      account,
+      max_times: view.max_times,
+      fishing_interval_time: view.fishing_interval_time,
+      clear_nearby_probability: view.clear_nearby_probability
+    })
+  } else if (type === 'stigmata') {
+    Object.assign(d.stigmataForm, {
+      account,
+      combat_mode: view.combat_mode,
+      clear_nearby_probability: view.clear_nearby_probability
+    })
+  } else if (type === 'wind_dragon') {
+    Object.assign(d.windDragonForm, {
+      account,
+      open_boss: view.open_boss,
+      max_times: view.max_times,
+      pet_feed_interval: view.pet_feed_interval,
+      cast_target_coords: (view.cast_target_coords ?? [0, 0]).join(','),
+      poll_interval: view.poll_interval,
+      ready_delay: view.ready_delay,
+      cast_settle: view.cast_settle,
+      cast_confirm_time: view.cast_confirm_time,
+      reselect_idle_time: view.reselect_idle_time,
+      f1_min_interval: view.f1_min_interval,
+      boss_open_timeout: view.boss_open_timeout,
+      boss_reopen_timeout: view.boss_reopen_timeout,
+      boss_alive_timeout: view.boss_alive_timeout,
+      boss_alive_interval: view.boss_alive_interval,
+      icon_sim: view.icon_sim
+    })
+    d.wdSkills = (view.skills ?? []).map((s: any) => ({ skill: s.skill }))
+  } else if (type === 'game_count') {
+    Object.assign(d.gameCountForm, {
+      account,
+      games: view.games,
+      idle_time: view.idle_time,
+      difficulty: view.difficulty,
+      bind_mode: bind
+    })
+  } else if (type === 'timed_quit') {
+    Object.assign(d.timedQuitForm, {
+      account,
+      quit_time: view.quit_time ?? null,
+      in_game_wait: view.in_game_wait
+    })
+  } else if (type === 'ingame_special') {
+    Object.assign(d.specialForm, {
+      account,
+      enable_reputation: view.enable_reputation ?? true,
+      enable_fishing: view.enable_fishing ?? true,
+      fish_max_times: view.max_times ?? 50,
+      bind_mode: bind
+    })
+  } else if (type === 'reputation') {
+    Object.assign(d.reputationForm, {
+      account,
+      enable_blackstone: view.enable_blackstone ?? true,
+      enable_forest: view.enable_forest ?? true,
+      blackstone_target: view.blackstone?.target_reputation ?? 150,
+      forest_target: view.forest?.target_reputation ?? 150,
+      clear_nearby_probability: view.clear_nearby_probability,
+      bind_mode: bind
+    })
+  } else if (type === 'personal') {
+    Object.assign(d.personalForm, {
+      account,
+      task_times: view.task_times,
+      clear_nearby_probability: view.clear_nearby_probability,
+      route_complete_timeout: view.route_complete_timeout,
+      bind_mode: bind
+    })
+  }
+
+  // 英雄段：物品栏/圣痕/神碎/卡牌取合并结果（含方案补丁与任务级覆盖）
+  d.invSlots = adaptInventory(hero.inventory)
+  d.stigmataSet = hero.stigmata?.is_open ? hero.stigmata.use_index : null
+  d.shardPages = {
+    use_index: (hero.shard?.use_index ?? []).map((x: number[]) => [...x]),
+    absorb_index: deepClone(hero.shard?.absorb_index ?? null)
+  }
+  d.cardGrid = { use_index: (hero.card?.use_index ?? []).map((x: number[]) => [...x]) }
+  d.skillKeys = defaultSkillKeys(heroPools[heroKey] ?? [], (view.skills ?? []).map((s: any) => s.skill))
+
+  // 路线：巡逻取预设副本，其余取合并视图 points
+  if (type === 'patrol') {
+    const presets: Record<string, RoutePoint[]> = {}
+    for (const preset of view.route_presets ?? []) presets[preset.name] = adaptPoints(preset.points)
+    d.routePoints = deepClone(presets[view.route_scheme] ?? adaptPoints(view.points) ?? [])
+  } else {
+    d.routePoints = adaptPoints(view.points)
+  }
+  return d
+}
+
+// ============ 草稿 → 编辑视图序列化（保存逆映射） ============
+// 叠加式构造：克隆装载时的原始 view/hero/globals，仅覆写编辑器管理的字段——
+// 未编辑键自然保持原值，后端 diff 只对真实变化产出补丁。
+const itemIdByKey: Record<string, number> = Object.fromEntries(itemCatalog.map(i => [i.key, i.id]))
+
+function invItemId(key: string | null): number | null {
+  if (!key) return null
+  if (itemIdByKey[key] != null) return itemIdByKey[key]
+  const n = Number(key)
+  return Number.isFinite(n) ? n : null
+}
+
+function inverseAction(a: RouteAction): any {
+  if (a.type === 'item') {
+    const out: any = { type: 'item', item_id: invItemId(a.item ?? null) }
+    if (a.coords) out.coords = a.coords
+    return out
+  }
+  if (a.type === 'skill') {
+    const out: any = { type: 'skill', skill: a.skill }
+    if (a.key) out.key = a.key
+    if (a.target_coords) out.target_coords = a.target_coords
+    return out
+  }
+  return { type: 'msg', content: a.content ?? '' }
+}
+
+function inversePoints(points: RoutePoint[]): any[] {
+  return points.map(p => {
+    const out: any = { ...p }
+    delete out.index        // UI 编号不入库（真实配置按数组顺序）
+    if (out.scene == null) delete out.scene   // scene 为原型编辑维度，空值不产出
+    // 空动作序列不产出 actions 键——基线中无动作的点本就缺省该键，
+    // 恒产出空数组会造成幻影 diff（与缺省语义等价：运行时按空序列迭代）
+    if (p.actions?.length) out.actions = p.actions.map(inverseAction)
+    else delete out.actions
+    return out
+  })
+}
+
+function serializeDraft(type: string, d: any, ctx: any): { view: any; hero: any; globals: any } {
+  const view = deepClone(ctx.view ?? {})
+  const hero = deepClone(ctx.hero ?? {})
+  const gl = deepClone(ctx.globals ?? {})
+  const bind = (v: string | undefined) => {
+    if (v) { gl.war3_bind_mode = v; gl.kk_bind_mode = v }
+  }
+
+  if (type === 'endless') {
+    const f = d.form
+    Object.assign(view, {
+      games: f.games, wait_time: f.wait_time,
+      min_level: f.min_level, max_level: f.max_level,
+      use_shard_floor: f.use_shard_floor, drink_floor: f.drink_floor,
+      pet_feed_interval: f.pet_feed_interval, refresh_timer: f.refresh_timer,
+      difficulty: f.difficulty,
+      loop_interval_time: f.loop_interval_time
+    })
+    hero.load_save = f.load_save ?? ''
+    bind(f.bind_mode)
+  } else if (type === 'endless_single') {
+    const f = d.endlessSingleForm
+    Object.assign(view, {
+      min_level: f.min_level, max_level: f.max_level,
+      refresh_timer: f.refresh_timer,
+      use_shard_floor: f.use_shard_floor, drink_floor: f.drink_floor,
+      pet_feed_interval: f.pet_feed_interval,
+      loop_interval_time: f.loop_interval_time
+    })
+    bind(f.bind_mode)
+  } else if (type === 'patrol') {
+    const f = d.patrolForm
+    Object.assign(view, {
+      route_scheme: f.route_scheme,
+      feed_only_interval: f.feed_only_interval,
+      desired_items: (d.patrolTargets ?? []).filter((t: any) => t.name?.trim()).map((t: any) => ({ name: t.name.trim(), count: t.count }))
+    })
+  } else if (type === 'fishing') {
+    const f = d.fishingForm
+    Object.assign(view, {
+      max_times: f.max_times,
+      fishing_interval_time: f.fishing_interval_time,
+      clear_nearby_probability: f.clear_nearby_probability
+    })
+  } else if (type === 'stigmata') {
+    const f = d.stigmataForm
+    Object.assign(view, {
+      combat_mode: f.combat_mode,
+      clear_nearby_probability: f.clear_nearby_probability
+    })
+  } else if (type === 'wind_dragon') {
+    const f = d.windDragonForm
+    Object.assign(view, {
+      open_boss: f.open_boss,
+      max_times: f.max_times,
+      pet_feed_interval: f.pet_feed_interval,
+      cast_target_coords: String(f.cast_target_coords ?? '').split(',').map((x: string) => Number(x.trim()) || 0),
+      poll_interval: f.poll_interval,
+      ready_delay: f.ready_delay,
+      cast_settle: f.cast_settle,
+      cast_confirm_time: f.cast_confirm_time,
+      reselect_idle_time: f.reselect_idle_time,
+      f1_min_interval: f.f1_min_interval,
+      boss_open_timeout: f.boss_open_timeout,
+      boss_reopen_timeout: f.boss_reopen_timeout,
+      boss_alive_timeout: f.boss_alive_timeout,
+      boss_alive_interval: f.boss_alive_interval,
+      icon_sim: f.icon_sim,
+      skills: (d.wdSkills ?? []).map((s: any) => ({ skill: s.skill }))
+    })
+  } else if (type === 'game_count') {
+    const f = d.gameCountForm
+    Object.assign(view, { games: f.games, idle_time: f.idle_time, difficulty: f.difficulty })
+    bind(f.bind_mode)
+  } else if (type === 'timed_quit') {
+    const f = d.timedQuitForm
+    Object.assign(view, { quit_time: f.quit_time, in_game_wait: f.in_game_wait })
+  } else if (type === 'ingame_special') {
+    const f = d.specialForm
+    Object.assign(view, {
+      enable_reputation: f.enable_reputation,
+      enable_fishing: f.enable_fishing,
+      max_times: f.fish_max_times
+    })
+    bind(f.bind_mode)
+  } else if (type === 'reputation') {
+    const f = d.reputationForm
+    if (!view.blackstone) view.blackstone = {}
+    if (!view.forest) view.forest = {}
+    Object.assign(view, {
+      enable_blackstone: f.enable_blackstone,
+      enable_forest: f.enable_forest,
+      clear_nearby_probability: f.clear_nearby_probability
+    })
+    view.blackstone.target_reputation = f.blackstone_target
+    view.forest.target_reputation = f.forest_target
+    bind(f.bind_mode)
+  } else if (type === 'personal') {
+    const f = d.personalForm
+    Object.assign(view, {
+      task_times: f.task_times,
+      clear_nearby_probability: f.clear_nearby_probability,
+      route_complete_timeout: f.route_complete_timeout
+    })
+    bind(f.bind_mode)
+  }
+
+  // 英雄段：物品栏（key→item_id 逆变换，空格位不产出条目）
+  hero.inventory = (d.invSlots ?? [])
+    .filter((s: any) => s.item)
+    .map((s: any) => ({ slot: s.slot, item_id: invItemId(s.item) }))
+    .filter((e: any) => e.item_id != null)
+  // 圣痕：null = 关闭（is_open=false 且不留 use_index 补丁）；选中 = 开启+序号
+  if (!hero.stigmata) hero.stigmata = {}
+  hero.stigmata.is_open = d.stigmataSet != null
+  if (d.stigmataSet != null) hero.stigmata.use_index = d.stigmataSet
+  // 神碎/卡牌：矩阵选择直写
+  if (!hero.shard) hero.shard = {}
+  hero.shard.use_index = deepClone(d.shardPages?.use_index ?? [])
+  hero.shard.absorb_index = deepClone(d.shardPages?.absorb_index ?? null)
+  if (!hero.card) hero.card = {}
+  hero.card.use_index = deepClone(d.cardGrid?.use_index ?? [])
+
+  // 技能格五格 → 学习列表（Q/W/E/R/T 顺序，空位不产出）
+  const learned = (['Q', 'W', 'E', 'R', 'T'] as const)
+    .map(k => d.skillKeys?.[k])
+    .filter((x: string | null | undefined) => !!x)
+  if (type !== 'wind_dragon' && learned.length) {
+    view.skills = learned.map((s: string) => ({ skill: s }))
+  }
+
+  // 路线：巡逻/无尽系/个人等路线类型整体写回 points
+  if (['endless', 'endless_single', 'patrol', 'stigmata', 'personal'].includes(type)) {
+    view.points = inversePoints(d.routePoints ?? [])
+  }
+
+  return { view, hero, globals: gl }
+}
+
+// 首访方案的异步装载竞态守卫（快速连点只认最后一次）
+let selectToken = 0
+
 // ============ Store ============
 export const useMockStore = defineStore('mock', {
   state: () => ({
@@ -472,82 +867,15 @@ export const useMockStore = defineStore('mock', {
     // planSnapshots — 各方案保存点快照（dirty = 当前草稿与保存点不一致，按方案独立追踪）
     planDrafts: {} as Record<string, Record<string, any>>,
     planSnapshots: {} as Record<string, string>,
-    activePlanId: 'p1',
-    planGroups: [
-      {
-        id: 'g1',
-        name: '多局无尽',
-        collapsed: false,
-        plans: [
-          { id: 'p1', name: '无尽刷分', account: '善木木', hero: heroNames[endlessHeroKey], running: true },
-          { id: 'p2', name: '无尽刷分', account: '善木木', hero: '月骑' },
-          { id: 'p2b', name: '无尽刷分', account: '风之语', hero: '炎魔' }
-        ]
-      },
-      {
-        id: 'g6',
-        name: '局内无尽',
-        collapsed: false,
-        plans: [{ id: 'p7', name: '局内无尽刷分', account: '善木木', hero: heroNames[endlessHeroKey] }]
-      },
-      {
-        id: 'g2',
-        name: '钓鱼',
-        collapsed: false,
-        plans: [{ id: 'p3', name: '钓鱼', account: '山大王' }]
-      },
-      {
-        id: 'g3',
-        name: '刷装备',
-        collapsed: false,
-        plans: [{ id: 'p4', name: '刷装备', account: '山大王', hero: '圣骑士' }]
-      },
-      {
-        id: 'g4',
-        name: '圣痕强化',
-        collapsed: true,
-        plans: [{ id: 'p5', name: '圣痕升级·主力', account: '善木木', hero: '萨满' }]
-      },
-      {
-        id: 'g7',
-        name: '刷局数',
-        collapsed: true,
-        plans: [{ id: 'p8', name: '刷局数', account: '善木木' }]
-      },
-      {
-        id: 'g8',
-        name: '定时退出',
-        collapsed: true,
-        plans: [{ id: 'p9', name: '每日定时退出', account: '善木木' }]
-      },
-      {
-        id: 'g10',
-        name: '每日声望',
-        collapsed: true,
-        plans: [{ id: 'p11', name: '每日声望', account: '善木木', hero: heroNames[endlessHeroKey] }]
-      },
-      {
-        id: 'g11',
-        name: '个人成就',
-        collapsed: true,
-        plans: [{ id: 'p12', name: '村民任务成就', account: '善木木', hero: heroNames[endlessHeroKey] }]
-      },
-      {
-        id: 'g5',
-        name: '圣骑士风龙',
-        collapsed: true,
-        plans: [{ id: 'p6', name: '圣骑士风龙', account: '善木木', hero: '圣骑士' }]
-      }
-    ] as PlanGroup[],
+    // 方案装载上下文（原始 view/hero/globals/hero_key）：保存序列化的叠加底版
+    planContexts: {} as Record<string, any>,
+    activePlanId: '',
+    planGroups: buildPlanGroups() as PlanGroup[],
 
-    accounts: [
-      { nickname: '善木木', floatY: 0, running: true, note: '主力号，无尽刷分', color: '#5b8def' },
-      { nickname: '山大王', floatY: 120, running: false, note: '小号，钓鱼与拾荒', color: '#e0a75a' },
-      { nickname: '风之语', floatY: 240, running: false, note: '备用号', color: '#b06ae0' }
-    ] as Account[],
+    accounts: buildAccounts() as Account[],
 
     // 选项
-    accountOptions: ['善木木', '山大王', '风之语'].map(v => ({ label: v, value: v })),
+    accountOptions: (boot.accounts ?? []).map((a: any) => ({ label: a.nickname, value: a.nickname })),
     // 英雄选项：value = 英雄 key（稳定标识），label = 中文名；全部真实英雄（含空池 stub）
     heroOptions: Object.entries(heroNames).map(([key, name]) => ({ label: name, value: key }))
       .sort((a, b) => a.label.localeCompare(b.label, 'zh-Hans-CN')),
@@ -732,24 +1060,13 @@ export const useMockStore = defineStore('mock', {
       if (!base) return false
       return snapOf(this) !== base
     },
+    // 当前方案上次修改时间（服务端派生：方案创建与补丁写入的较晚者）
+    activeLastModified(): string {
+      return this.planContexts[this.activePlanId]?.last_modified ?? ''
+    },
     // 当前选中任务的类型
     activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' | 'personal' {
-      for (const g of this.planGroups) {
-        if (g.plans.some(p => p.id === this.activePlanId)) {
-          if (g.id === 'g2') return 'fishing'
-          if (g.id === 'g3') return 'patrol'
-          if (g.id === 'g4') return 'stigmata'
-          if (g.id === 'g5') return 'wind_dragon'
-          if (g.id === 'g6') return 'endless_single'
-          if (g.id === 'g7') return 'game_count'
-          if (g.id === 'g8') return 'timed_quit'
-          if (g.id === 'g9') return 'ingame_special'
-          if (g.id === 'g10') return 'reputation'
-          if (g.id === 'g11') return 'personal'
-          return 'endless'
-        }
-      }
-      return 'endless'
+      return typeOfPlan(this.planGroups, this.activePlanId) as any
     },
     // 当前巡逻预设的节点预览（真实 route_presets）
     patrolSchemePoints(): RoutePoint[] {
@@ -852,7 +1169,7 @@ export const useMockStore = defineStore('mock', {
       this.patrolForm.route_scheme = key
       this.routePoints = deepClone(routeSchemes[key] ?? [])
     },
-    selectPlan(id: string) {
+    async selectPlan(id: string) {
       if (!id || id === this.activePlanId) return
       // 当前草稿连未保存修改一起stash——每方案独立草稿，切换不丢
       // （activePlanId 为空 = 来源方案已删除，其草稿随方案销毁不再stash）
@@ -860,13 +1177,24 @@ export const useMockStore = defineStore('mock', {
       const stashed = this.planDrafts[id]
       if (stashed) {
         applyDraft(this, stashed)
-      } else {
-        // 首访方案：从系统基线深拷贝初始化（拷贝而非引用，各方案独立演化）
-        const type = planTypeOfGroup(this.planGroups, id)
+        this.activePlanId = id
+        this._ensureSnapshot()
+        return
+      }
+      // 首访方案：拉取真实编辑视图（合并+补丁），从实际配置初始化草稿
+      const token = ++selectToken
+      try {
+        const pv = await api.planview(id)
+        if (token !== selectToken) return  // 竞态：期间又切换了方案，丢弃过期结果
+        this.planContexts[id] = { view: pv.view, hero: pv.hero, globals: pv.globals, hero_key: pv.hero_key, task_key: pv.task_key, last_modified: pv.last_modified }
+        applyDraft(this, draftFromPlanData(typeOfTaskKey(pv.task_key), pv))
+      } catch (e) {
+        console.error('加载方案配置失败，回退类型基线', e)
+        const type = typeOfPlan(this.planGroups, id)
         applyDraft(this, buildBaselineDraft(TYPE_HERO[type] ?? endlessHeroKey, type))
       }
       this.activePlanId = id
-      this._ensureSnapshot()
+      this.planSnapshots[id] = snapOf(this)
     },
     // 首访/初始化时建立保存点基线：未动过的方案是干净的
     _ensureSnapshot() {
@@ -874,11 +1202,70 @@ export const useMockStore = defineStore('mock', {
         this.planSnapshots[this.activePlanId] = snapOf(this)
       }
     },
-    saveAll() {
-      // 保存当前方案草稿：未来落地为补丁写盘；原型阶段更新保存点
-      this.planSnapshots[this.activePlanId] = snapOf(this)
-      // stash 同步——避免切走后切回读到保存前的旧草稿
-      this.planDrafts[this.activePlanId] = captureDraft(this)
+    // 启动引导：首屏方案草稿从预取的 planview 初始化（挂载前调用，无闪烁）
+    bootInit() {
+      if (boot.firstPlanview && boot.profiles.length) {
+        const fid = String(boot.profiles[0].id)
+        this.planContexts[fid] = { view: boot.firstPlanview.view, hero: boot.firstPlanview.hero, globals: boot.firstPlanview.globals, hero_key: boot.firstPlanview.hero_key, task_key: boot.firstPlanview.task_key, last_modified: boot.firstPlanview.last_modified }
+        applyDraft(this, draftFromPlanData(typeOfTaskKey(boot.firstPlanview.task_key), boot.firstPlanview))
+      }
+      if (boot.profiles.length) this.activePlanId = String(boot.profiles[0].id)
+      this._ensureSnapshot()
+    },
+    // 复制任务：后端复制方案行+全部方案级补丁，名称自动加后缀防重
+    async copyActivePlan() {
+      const cur = this.activePlanId
+      if (!cur) return
+      let baseName = ''
+      for (const g of this.planGroups) {
+        const pl = g.plans.find(x => x.id === cur)
+        if (pl) { baseName = pl.name; break }
+      }
+      try {
+        const r = await api.copyProfile(cur, baseName + ' 副本')
+        // 刷新分组列表数据（重新拉方案清单代价小、逻辑简单）
+        const profiles = await api.profiles()
+        const np = profiles.find((x: any) => String(x.id) === String(r.id))
+        if (np) {
+          const g = this.planGroups.find(x => x.id === np.task)
+          if (g) {
+            g.plans.push({ id: String(np.id), name: np.name, account: np.account, hero: np.hero ? (heroNames[np.hero] ?? np.hero) : undefined })
+            g.collapsed = false
+          }
+          this.selectPlan(String(np.id))
+        }
+      } catch (e) {
+        console.error('复制任务失败', e)
+      }
+    },
+    async saveAll() {
+      const id = this.activePlanId
+      const ctx = this.planContexts[id]
+      if (!ctx) {
+        // 无上下文（异常态）——兜底内存保存点，不阻塞交互
+        this.planSnapshots[id] = snapOf(this)
+        this.planDrafts[id] = captureDraft(this)
+        return null
+      }
+      const type = typeOfPlan(this.planGroups, id)
+      const payload = serializeDraft(type, captureDraft(this), ctx)
+      // 英雄变更同步到方案行（hero 是方案属性而非补丁）
+      if ((this.heroKey ?? '') !== (ctx.hero_key ?? '')) {
+        await api.updateProfileHero(id, this.heroKey ?? '')
+      }
+      const r = await api.savePlanview({ profile_id: Number(id), ...payload })
+      // 保存后重载真实视图：草稿与落库结果对齐（服务端规范化即真相），重置保存点
+      const pv = await api.planview(id)
+      this.planContexts[id] = { view: pv.view, hero: pv.hero, globals: pv.globals, hero_key: pv.hero_key, task_key: pv.task_key, last_modified: pv.last_modified }
+      applyDraft(this, draftFromPlanData(typeOfTaskKey(pv.task_key), pv))
+      // 侧栏英雄显示同步
+      for (const g of this.planGroups) {
+        const pl = g.plans.find(x => x.id === id)
+        if (pl) { pl.hero = pv.hero_key ? (heroNames[pv.hero_key] ?? pv.hero_key) : undefined; break }
+      }
+      this.planSnapshots[id] = snapOf(this)
+      this.planDrafts[id] = captureDraft(this)
+      return r
     },
     initSnapshot() {
       this._ensureSnapshot()
@@ -957,7 +1344,52 @@ export const useMockStore = defineStore('mock', {
         if (pl) { pl.running = true; return }
       }
     },
-    removePlan(id: string) {
+    // ============ 账号 CRUD（真实 API） ============
+    async addAccount(a: { nickname: string; floatY: number; note: string }) {
+      await api.createAccount({ nickname: a.nickname, float_y: a.floatY, note: a.note })
+      const color = ACCOUNT_PALETTE[this.accounts.length % ACCOUNT_PALETTE.length]
+      this.accounts.push({ nickname: a.nickname, floatY: a.floatY, running: false, note: a.note, color })
+      this.accountOptions.push({ label: a.nickname, value: a.nickname })
+    },
+    async updateAccount(nickname: string, a: { floatY: number; note: string }) {
+      await api.updateAccount(nickname, { float_y: a.floatY, note: a.note })
+      const acc = this.accounts.find(x => x.nickname === nickname)
+      if (acc) { acc.floatY = a.floatY; acc.note = a.note }
+    },
+    async removeAccount(nickname: string) {
+      await api.deleteAccount(nickname)
+      const i = this.accounts.findIndex(x => x.nickname === nickname)
+      if (i >= 0) this.accounts.splice(i, 1)
+      const oi = this.accountOptions.findIndex((x: any) => x.value === nickname)
+      if (oi >= 0) this.accountOptions.splice(oi, 1)
+    },
+
+    // 真实启动/停止（4.5 启动集成）：后端子进程管理，running 标记本地同步
+    async launchActive() {
+      const id = this.activePlanId
+      if (!id) return
+      await api.launch(id)
+      for (const g of this.planGroups) {
+        const pl = g.plans.find((x: any) => x.id === id)
+        if (pl) { pl.running = true; break }
+      }
+    },
+    async stopActive() {
+      const id = this.activePlanId
+      if (!id) return
+      await api.stop(id)
+      for (const g of this.planGroups) {
+        const pl = g.plans.find((x: any) => x.id === id)
+        if (pl) { pl.running = false; break }
+      }
+    },
+    async removePlan(id: string) {
+      try {
+        await api.deleteProfile(id)
+      } catch (e) {
+        console.error('删除任务失败', e)
+        return
+      }
       for (const g of this.planGroups) {
         const idx = g.plans.findIndex(p => p.id === id)
         if (idx === -1) continue
@@ -974,13 +1406,18 @@ export const useMockStore = defineStore('mock', {
         return
       }
     },
-    addPlan(groupId: string, plan: { name: string; account: string; hero?: string }) {
+    async addPlan(groupId: string, plan: { name: string; account: string; heroKey?: string }) {
       const g = this.planGroups.find(x => x.id === groupId)
       if (!g) return
-      const id = 'p' + Math.random().toString(36).slice(2, 8)
-      g.plans.push({ id, ...plan })
-      g.collapsed = false
-      this.selectPlan(id)
+      try {
+        const r = await api.createProfile({ name: plan.name, task: groupId, account: plan.account, hero: plan.heroKey ?? '' })
+        const id = String(r.id)
+        g.plans.push({ id, name: plan.name, account: plan.account, hero: plan.heroKey ? (heroNames[plan.heroKey] ?? plan.heroKey) : undefined })
+        g.collapsed = false
+        this.selectPlan(id)
+      } catch (e) {
+        console.error('创建任务失败', e)
+      }
     }
   }
 })

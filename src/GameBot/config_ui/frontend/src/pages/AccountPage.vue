@@ -6,7 +6,7 @@
         <div class="main-crumb">KK 平台游戏账号，多开时每个账号独立窗口与配置</div>
       </div>
       <div class="head-actions">
-        <n-button type="primary">
+        <n-button type="primary" @click="openAdd">
           <template #icon><n-icon :size="14"><AddOutline /></n-icon></template>
           新增账号
         </n-button>
@@ -38,8 +38,13 @@
             </td>
             <td>{{ acc.note }}</td>
             <td>
-              <n-button size="tiny" tertiary style="margin-right:6px">编辑</n-button>
-              <n-button size="tiny" tertiary>删除</n-button>
+              <n-button size="tiny" tertiary style="margin-right:6px" @click="openEdit(acc)">编辑</n-button>
+              <n-popconfirm positive-text="删除" negative-text="取消" @positive-click="doDelete(acc)">
+                <template #trigger>
+                  <n-button size="tiny" tertiary>删除</n-button>
+                </template>
+                删除账号「{{ acc.nickname }}」？其名下全部方案与补丁将一并删除
+              </n-popconfirm>
             </td>
           </tr>
         </tbody>
@@ -54,20 +59,84 @@
         多开场景下请确保各 KK 客户端未使用过「切换账号」功能；切换过账号须重启该客户端，否则脚本会错认窗口归属。
       </n-alert>
     </n-card>
+    <n-modal v-model:show="showDlg" preset="card" :title="editing ? '编辑账号' : '新增账号'" style="width:420px" :bordered="false">
+      <div class="dlg-form">
+        <div class="dlg-row">
+          <div class="dlg-label">昵称<span class="req">*</span></div>
+          <n-input v-model:value="form.nickname" :disabled="!!editing" placeholder="KK 平台昵称" />
+        </div>
+        <div class="dlg-row">
+          <div class="dlg-label">浮窗 Y 偏移</div>
+          <n-input-number v-model:value="form.floatY" :min="0" :max="2000" style="width:100%" />
+        </div>
+        <div class="dlg-row">
+          <div class="dlg-label">备注</div>
+          <n-input v-model:value="form.note" placeholder="选填" />
+        </div>
+      </div>
+      <template #footer>
+        <div class="dlg-footer">
+          <n-button @click="showDlg = false">取消</n-button>
+          <n-button type="primary" :disabled="!form.nickname.trim()" @click="doSave">确定</n-button>
+        </div>
+      </template>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { NCard, NButton, NIcon, NTable, NTag, NAlert } from 'naive-ui'
+import { reactive, ref } from 'vue'
+import { NCard, NButton, NIcon, NTable, NTag, NAlert, NModal, NInput, NInputNumber, NPopconfirm, useMessage } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import { useMockStore } from '../store/mock'
 
 const store = useMockStore()
+const message = useMessage()
+
+const showDlg = ref(false)
+const editing = ref<string | null>(null)
+const form = reactive({ nickname: '', floatY: 100, note: '' })
+
+function openAdd() {
+  editing.value = null
+  form.nickname = ''; form.floatY = 100; form.note = ''
+  showDlg.value = true
+}
+function openEdit(acc: any) {
+  editing.value = acc.nickname
+  form.nickname = acc.nickname; form.floatY = acc.floatY; form.note = acc.note
+  showDlg.value = true
+}
+async function doSave() {
+  try {
+    if (editing.value) {
+      await store.updateAccount(editing.value, { floatY: form.floatY, note: form.note })
+    } else {
+      await store.addAccount({ nickname: form.nickname.trim(), floatY: form.floatY, note: form.note })
+    }
+    showDlg.value = false
+    message.success('已保存')
+  } catch (e: any) {
+    message.error('保存失败：' + (e?.message ?? e))
+  }
+}
+async function doDelete(acc: any) {
+  try {
+    await store.removeAccount(acc.nickname)
+    message.success('已删除')
+  } catch (e: any) {
+    message.error('删除失败：' + (e?.message ?? e))
+  }
+}
 </script>
 
 <style scoped>
 .td-first { color: #eae6dc; }
 .tag-running { background: rgba(76,195,138,.12) !important; color: #4cc38a !important; }
+.dlg-form { display: flex; flex-direction: column; gap: 16px; }
+.dlg-label { font-size: 13px; font-weight: 600; color: #d2d7e0; margin-bottom: 6px; }
+.req { color: #e06a8a; margin-left: 3px; }
+.dlg-footer { display: flex; justify-content: flex-end; gap: 10px; }
 .multi-alert {
   background: rgba(232,163,61,.12);
   border-left: 3px solid rgba(232,163,61,.35);

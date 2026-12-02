@@ -64,7 +64,7 @@
   {
    "id": 8,
    "key": "crystal",
-   "name": "水晶",
+   "name": "水晶（黄）",
    "cd": 62,
    "need_target": false
   },
@@ -798,7 +798,7 @@
     },
     {
      "slot": 1,
-     "item_id": 8
+     "item": "水晶"
     },
     {
      "slot": 2,
@@ -1409,6 +1409,7 @@
       "skill": "舰队信标"
      }
     ],
+    "route": "endless_main",
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
@@ -1740,7 +1741,7 @@
       "actions": [
        {
         "type": "item",
-        "item_id": 8
+        "item": "水晶"
        },
        {
         "type": "msg",
@@ -1825,7 +1826,7 @@
      },
      {
       "slot": 1,
-      "item_id": 8
+      "item": "水晶"
      },
      {
       "slot": 2,
@@ -2050,6 +2051,7 @@
       "skill": "舰队信标"
      }
     ],
+    "route": "endless_main",
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
@@ -2381,7 +2383,7 @@
       "actions": [
        {
         "type": "item",
-        "item_id": 8
+        "item": "水晶"
        },
        {
         "type": "msg",
@@ -2463,7 +2465,7 @@
      },
      {
       "slot": 1,
-      "item_id": 8
+      "item": "水晶"
      },
      {
       "slot": 2,
@@ -2692,7 +2694,7 @@
       "count": 1
      }
     ],
-    "route_scheme": "strange_land_right",
+    "route": "patrol_strange_land_right",
     "mouse_avoid_pos": [
      200,
      200
@@ -2701,265 +2703,123 @@
     "patrol": {
      "rounds": 0
     },
-    "route_presets": [
+    "points": [
      {
-      "name": "strange_land_right",
-      "points": [
-       {
-        "desc": "裂隙上方第一个鱼人",
-        "mini_coords": [
-         121,
-         928
-        ],
-        "coords": [
-         1459,
-         396
-        ],
-        "time": 3,
-        "walk_mode": 1
-       },
-       {
-        "desc": "鱼人沙滩右侧房子",
-        "mini_coords": [
-         136,
-         920
-        ],
-        "coords": [
-         693,
-         606
-        ],
-        "time": 5,
-        "walk_mode": 1
-       },
-       {
-        "desc": "鱼人沙滩下方房子右侧",
-        "mini_coords": [
-         114,
-         925
-        ],
-        "coords": [
-         1274,
-         495
-        ],
-        "time": 4,
-        "walk_mode": 1
-       },
-       {
-        "desc": "鱼人沙滩下方房子左侧",
-        "mini_coords": [
-         114,
-         922
-        ],
-        "coords": [
-         993,
-         617
-        ],
-        "time": 3,
-        "walk_mode": 1
-       },
-       {
-        "desc": "鱼人沙滩中间房子",
-        "mini_coords": [
-         114,
-         922
-        ],
-        "coords": [
-         999,
-         301
-        ],
-        "time": 6,
-        "walk_mode": 1
-       },
-       {
-        "desc": "鱼人沙滩左边房子",
-        "mini_coords": [
-         114,
-         922
-        ],
-        "coords": [
-         677,
-         441
-        ],
-        "time": 5,
-        "walk_mode": 1
-       },
-       {
-        "desc": "中间走廊上方树人",
-        "mini_coords": [
-         114,
-         933
-        ],
-        "coords": [
-         580,
-         455
-        ],
-        "time": 8,
-        "walk_mode": 1
-       },
-       {
-        "desc": "回到走廊（避免引怪）",
-        "mini_coords": [
-         114,
-         933
-        ],
-        "coords": [
-         1112,
-         629
-        ],
-        "time": 5,
-        "walk_mode": 0
-       },
-       {
-        "desc": "裂隙旁石笋",
-        "mini_coords": [
-         114,
-         933
-        ],
-        "coords": [
-         1733,
-         458
-        ],
-        "time": 7,
-        "walk_mode": 0
-       }
-      ]
+      "desc": "裂隙上方第一个鱼人",
+      "mini_coords": [
+       121,
+       928
+      ],
+      "coords": [
+       1459,
+       396
+      ],
+      "time": 3,
+      "walk_mode": 1
      },
      {
-      "name": "strange_land_left",
-      "points": [
-       {
-        "desc": "走廊左侧出口树人",
-        "mini_coords": [
-         78,
-         933
-        ],
-        "coords": [
-         1500,
-         482
-        ],
-        "time": 3,
-        "walk_mode": 0
-       },
-       {
-        "desc": "左侧小鹿",
-        "mini_coords": [
-         78,
-         933
-        ],
-        "coords": [
-         938,
-         514
-        ],
-        "time": 12,
-        "walk_mode": 1
-       },
-       {
-        "desc": "上方鱼人",
-        "mini_coords": [
-         78,
-         923
-        ],
-        "coords": [
-         1550,
-         520
-        ],
-        "time": 14,
-        "walk_mode": 0
-       },
-       {
-        "desc": "遗忘龙入口小鹿（起点）",
-        "mini_coords": [
-         83,
-         942
-        ],
-        "coords": [
-         1516,
-         427
-        ],
-        "time": 18,
-        "walk_mode": 0
-       }
-      ]
+      "desc": "鱼人沙滩右侧房子",
+      "mini_coords": [
+       136,
+       920
+      ],
+      "coords": [
+       693,
+       606
+      ],
+      "time": 5,
+      "walk_mode": 1
      },
      {
-      "name": "shattered_desert",
-      "points": [
-       {
-        "desc": "6点入口",
-        "mini_coords": [
-         197,
-         946
-        ],
-        "coords": [
-         910,
-         557
-        ],
-        "time": 30,
-        "walk_mode": 1
-       },
-       {
-        "desc": "7点（第1处怪聚集点）",
-        "mini_coords": [
-         138,
-         935
-        ],
-        "coords": [
-         891,
-         499
-        ],
-        "time": 10,
-        "walk_mode": 0
-       },
-       {
-        "desc": "9点",
-        "mini_coords": [
-         68,
-         865
-        ],
-        "coords": [
-         873,
-         582
-        ],
-        "time": 32,
-        "walk_mode": 0
-       },
-       {
-        "desc": "10点",
-        "mini_coords": [
-         92,
-         824
-        ],
-        "coords": [
-         1007,
-         398
-        ],
-        "time": 12,
-        "walk_mode": 1
-       },
-       {
-        "desc": "boss区域下方（准备使用跳刀回到起点）",
-        "mini_coords": [
-         194,
-         936
-        ],
-        "coords": [
-         1101,
-         445
-        ],
-        "time": 13,
-        "walk_mode": 0,
-        "actions": [
-         {
-          "type": "item",
-          "coords": [
-           1126,
-           646
-          ],
-          "item_id": 6
-         }
-        ]
-       }
-      ]
+      "desc": "鱼人沙滩下方房子右侧",
+      "mini_coords": [
+       114,
+       925
+      ],
+      "coords": [
+       1274,
+       495
+      ],
+      "time": 4,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩下方房子左侧",
+      "mini_coords": [
+       114,
+       922
+      ],
+      "coords": [
+       993,
+       617
+      ],
+      "time": 3,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩中间房子",
+      "mini_coords": [
+       114,
+       922
+      ],
+      "coords": [
+       999,
+       301
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩左边房子",
+      "mini_coords": [
+       114,
+       922
+      ],
+      "coords": [
+       677,
+       441
+      ],
+      "time": 5,
+      "walk_mode": 1
+     },
+     {
+      "desc": "中间走廊上方树人",
+      "mini_coords": [
+       114,
+       933
+      ],
+      "coords": [
+       580,
+       455
+      ],
+      "time": 8,
+      "walk_mode": 1
+     },
+     {
+      "desc": "回到走廊（避免引怪）",
+      "mini_coords": [
+       114,
+       933
+      ],
+      "coords": [
+       1112,
+       629
+      ],
+      "time": 5,
+      "walk_mode": 0
+     },
+     {
+      "desc": "裂隙旁石笋",
+      "mini_coords": [
+       114,
+       933
+      ],
+      "coords": [
+       1733,
+       458
+      ],
+      "time": 7,
+      "walk_mode": 0
      }
     ]
    },
@@ -2998,7 +2858,7 @@
    "hero_name": "",
    "view": {
     "name": "钓鱼",
-    "max_times": 10000,
+    "max_times": 50,
     "fishing_interval_time": 0.1,
     "clear_nearby_probability": 0,
     "hook_coords": [
@@ -3053,6 +2913,7 @@
     "accept_timeout": 8,
     "route_complete_timeout": 120,
     "combat_mode": "auto_attack",
+    "route": "upgrade_stigmata",
     "points": [
      {
       "desc": "走到圣痕NPC",
@@ -3319,6 +3180,7 @@
     "accept_timeout": 8,
     "route_complete_timeout": 120,
     "combat_mode": "auto_attack",
+    "route": "swift_beast",
     "points": [
      {
       "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
@@ -3397,6 +3259,7 @@
     "accept_timeout": 8,
     "route_complete_timeout": 120,
     "combat_mode": "auto_attack",
+    "route": "swift_beast",
     "points": [
      {
       "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
@@ -3504,6 +3367,10 @@
     "cooldown_start": "kill",
     "accept_timeout": 8,
     "route_complete_timeout": 50,
+    "route": "personal",
+    "hero_skills": {
+     "hxd": {}
+    },
     "points": [
      {
       "desc": "农场上部",
@@ -3694,9 +3561,6 @@
       "time": 4
      }
     ],
-    "hero_skills": {
-     "hxd": {}
-    },
     "task_times": 4150,
     "loop_interval_time": 1.5,
     "clear_nearby_probability": 0.15,
@@ -3730,7 +3594,7 @@
      },
      {
       "slot": 1,
-      "item_id": 8
+      "item": "水晶"
      },
      {
       "slot": 2,

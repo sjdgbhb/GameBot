@@ -21,8 +21,9 @@ body {
 /* 页面公共 */
 .scroll-page {
   flex: 1; min-height: 0; overflow-y: auto;
-  padding: 20px 28px 40px;
-  max-width: 1060px; width: 100%; margin: 0 auto;
+  /* 与任务页 .main-inner 同一几何：全宽 + 相同内边距，各菜单内容页布局统一 */
+  padding: 16px 10px 20px;
+  width: 100%;
 }
 .main-head { display: flex; align-items: center; justify-content: space-between; flex: none; margin-bottom: 14px; }
 .main-title { font-size: 19px; font-weight: 600; letter-spacing: .3px; }

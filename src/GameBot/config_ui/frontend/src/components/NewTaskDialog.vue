@@ -54,7 +54,7 @@ const accountOptions = computed(() => store.accounts.map(a => ({ label: a.nickna
 const heroOptions = computed(() => store.heroOptions)
 
 // 英雄是否需要由模板任务类型决定（原型：钓鱼挂机英雄无关，其余相关）
-const heroRelevant = computed(() => form.template !== null && form.template !== 'g2')
+const heroRelevant = computed(() => form.template !== null && form.template !== 'others.fishing')
 
 // 未手动改过名字时，跟随模板自动填默认名
 watch(() => form.template, tpl => {
@@ -90,7 +90,7 @@ function create() {
   store.addPlan(form.template, {
     name: form.name.trim(),
     account: form.account!,
-    hero: form.hero ? (store.heroNames[form.hero] ?? form.hero) : undefined
+    heroKey: form.hero ?? undefined
   })
   close()
 }

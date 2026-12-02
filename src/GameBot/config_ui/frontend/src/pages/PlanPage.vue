@@ -4,7 +4,7 @@
       <div class="main-head">
         <div>
           <div class="main-title">{{ activePlanName }}<span class="title-owner" v-if="activePlanAccount" :style="ownerColor">{{ activePlanAccount }}</span></div>
-          <div class="main-crumb">任务类型「{{ typeLabel }}」 · 上次修改于 2026-11-25 21:14</div>
+          <div class="main-crumb">任务类型「{{ typeLabel }}」 · 上次修改于 {{ store.activeLastModified || '—' }}</div>
         </div>
         <div class="head-actions">
           <n-tooltip trigger="hover" :width="320">
@@ -27,7 +27,7 @@
           </div>
           <n-tooltip trigger="hover">
             <template #trigger>
-              <n-button class="hd-btn">复制任务</n-button>
+              <n-button class="hd-btn" @click="store.copyActivePlan()">复制任务</n-button>
             </template>
             以当前任务的配置创建一个新任务
           </n-tooltip>
@@ -1187,7 +1187,7 @@ const quitTimeInvalid = computed(() => ptype.value === 'timed_quit' && store.tim
 const equipInvalid = computed(() => ptype.value === 'patrol' && store.patrolTargets.some(x => !x.name?.trim()))
 const message = useMessage()
 // 手动保存：成功后顶部弹出提示
-function onSave() {
+async function onSave() {
   // 保存底线：硬校验不过不允许保存（实时提示是即时反馈，保存拦截是最后防线）
   if (equipInvalid.value) {
     message.error('目标装备存在未填写装备名的行，请补全或删除后再保存！')
@@ -1214,11 +1214,19 @@ function onSave() {
     message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能保存！`, { duration: 6000 })
     return
   }
-  store.saveAll()
-  message.success('配置已保存')
+  try {
+    const r = await store.saveAll()
+    if (r?.dangerous?.length) {
+      message.warning('已保存，但包含危险字段修改：' + r.dangerous.join('、'), { duration: 6000 })
+    } else {
+      message.success('配置已保存')
+    }
+  } catch (e: any) {
+    message.error('保存失败：' + (e?.message ?? e), { duration: 6000 })
+  }
 }
 // 启动脚本：有未保存修改时先自动保存再启动（mock：置运行标记）
-function onStart() {
+async function onStart() {
   // 启动前同样守校验底线：无效配置不启动也不自动保存
   if (equipInvalid.value) {
     message.error('目标装备存在未填写装备名的行，请补全或删除后再启动！')
@@ -1244,8 +1252,21 @@ function onStart() {
     message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能启动！`, { duration: 6000 })
     return
   }
-  if (store.dirty) { store.saveAll(); message.success('配置已自动保存') }
-  store.startActive()
+  if (store.dirty) {
+    try {
+      await store.saveAll()
+      message.success('配置已自动保存')
+    } catch (e: any) {
+      message.error('自动保存失败，未启动：' + (e?.message ?? e), { duration: 6000 })
+      return
+    }
+  }
+  try {
+    await store.launchActive()
+    message.success('已启动')
+  } catch (e: any) {
+    message.error('启动失败：' + (e?.message ?? e), { duration: 6000 })
+  }
 }
 
 // 神碎互斥校验接线：激活/吸收同位置互斥，违反即提示不执行
