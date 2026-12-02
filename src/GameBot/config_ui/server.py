@@ -37,10 +37,26 @@ from GameBot.config.store import (
 )
 from GameBot.config.store.repo import get_profile
 from GameBot.config.system.core import config as cfg_singleton
+from GameBot.config.schema_gen import generate_schema
+from GameBot.config.store.backup import export_data, import_data
+from GameBot.config_ui.launcher import process_manager
+from GameBot.utils.file_io import load_toml
 
 TASKS_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "tasks"
 HEROES_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "heroes"
 STATIC_DIR = Path(__file__).parent / "static"
+
+# 危险字段清单走 TOML 配置而非硬编码（4.3）
+_UI_CONFIG = (load_toml(Path(__file__).parent / "config_ui.toml") or {}).get("this", {})
+DANGEROUS_FIELDS: list = _UI_CONFIG.get("dangerous_fields", [])
+
+
+def is_dangerous(path: str) -> bool:
+    """叶子路径命中危险清单（精确或前缀）。"""
+    for d in DANGEROUS_FIELDS:
+        if path == d or (d.endswith(".") and path.startswith(d)):
+            return True
+    return False
 
 
 # ------------------------------ 请求模型 ------------------------------
@@ -197,7 +213,7 @@ def api_delete_profile(profile_id: int):
 @app.put("/api/override")
 def api_put_override(body: OverrideIn):
     upsert_override(db(), body.scope, body.path, body.value)
-    return {"ok": True}
+    return {"ok": True, "dangerous": is_dangerous(body.path)}
 
 
 @app.delete("/api/override")
@@ -228,7 +244,7 @@ def api_tree(task: str, profile_id: int | None = None):
         if profile is None:
             raise HTTPException(404, f"方案不存在: {profile_id}")
     try:
-        result, prov = load_task_with_profile(task_name, profile, conn=db(), cfg=cfg_singleton)
+        result, prov, _events = load_task_with_profile(task_name, profile, conn=db(), cfg=cfg_singleton)
     except Exception as e:
         raise HTTPException(400, f"加载任务配置失败: {e}")
 
@@ -252,6 +268,10 @@ def api_tree(task: str, profile_id: int | None = None):
         "profile_id": profile_id,
         "tree": strip_meta(result),
         "prov": prov,
+        "events": [
+            {"path": epath, "source": esource, "value": evalue}
+            for epath, esource, evalue in _events
+        ],
         "overrides": active,
         "orphans": orphans,
         "heroes": scan_heroes(),
@@ -259,14 +279,100 @@ def api_tree(task: str, profile_id: int | None = None):
     }
 
 
+# ------------------------------ schema 自动生成（4.1） ------------------------------
+
+@app.get("/api/schema/{task_id}")
+def api_schema(task_id: str):
+    schema = generate_schema(task_id)
+    if schema is None:
+        raise HTTPException(404, f"任务不存在: {task_id}")
+    return schema
+
+
+# ------------------------------ 元数据（危险字段等，4.3） ------------------------------
+
+@app.get("/api/meta")
+def api_meta():
+    return {"dangerous_fields": DANGEROUS_FIELDS, "heroes": scan_heroes(), "tasks": scan_tasks()}
+
+
+# ------------------------------ 导出导入（4.4） ------------------------------
+
+@app.get("/api/export")
+def api_export():
+    return export_data(db())
+
+
+class ImportIn(BaseModel):
+    data: dict
+    conflict: str = "keep"  # keep=保留现有 / overwrite=导入覆盖
+
+
+@app.post("/api/import")
+def api_import(body: ImportIn):
+    if body.conflict not in ("keep", "overwrite"):
+        raise HTTPException(400, "conflict 仅支持 keep/overwrite")
+    want = "keep" if body.conflict == "keep" else "import"
+    stats = import_data(db(), body.data, on_conflict=lambda _k, _key, _e, _i: want)
+    return {"ok": True, "stats": stats}
+
+
+# ------------------------------ 启动集成（4.5） ------------------------------
+
+class LaunchIn(BaseModel):
+    profile_id: int
+
+
+@app.post("/api/launch")
+def api_launch(body: LaunchIn):
+    conn = db()
+    profile = get_profile(conn, body.profile_id)
+    if profile is None:
+        raise HTTPException(404, f"方案不存在: {body.profile_id}")
+    task_key = profile.get("task", "")
+    try:
+        return process_manager.launch(body.profile_id, profile["name"], task_key)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/processes")
+def api_processes():
+    return process_manager.status_all()
+
+
+@app.get("/api/processes/{profile_id}")
+def api_process_status(profile_id: int):
+    s = process_manager.status(profile_id)
+    if s is None:
+        raise HTTPException(404, "无运行记录")
+    return s
+
+
+@app.post("/api/stop/{profile_id}")
+def api_stop(profile_id: int):
+    try:
+        return process_manager.stop(profile_id)
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+
+
 # ------------------------------ 静态页面 ------------------------------
+
+DIST_DIR = Path(__file__).parent / "frontend" / "dist"
+
 
 @app.get("/")
 def index():
+    """优先服务 Vue 构建产物；未构建时回退原型静态页。"""
+    if (DIST_DIR / "index.html").exists():
+        return FileResponse(DIST_DIR / "index.html")
     return FileResponse(STATIC_DIR / "index.html")
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+if (DIST_DIR / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=DIST_DIR / "assets"), name="assets")
 
 
 def main():

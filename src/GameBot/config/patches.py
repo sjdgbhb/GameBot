@@ -7,7 +7,9 @@
 - 叶子值直接替换；结构化子树（dict/list）整树替换，不做逐元素合并——
   与编辑粒度一致（用户编辑的就是整条路线/整个物品栏）；
 - 每个被覆盖的路径在 provenance 追加 "<补丁:{scope}>" 来源；
-- 校验失败（类型与默认值不兼容）的补丁跳过并标记 orphaned，不中断加载。
+- 校验失败（路径不存在于配置树 / 类型与默认值不兼容）的补丁跳过并标记
+  orphaned，不中断加载；orphaned 补丁每次加载重新校验——若配置树恢复
+  该路径（如版本回退）则自动复活为 active，绝不静默删除补丁记录。
 """
 
 import copy
@@ -74,33 +76,55 @@ def apply_patches(
     patches: List[dict],
     prov: Optional[Dict[str, List[str]]] = None,
     conn: Optional[sqlite3.Connection] = None,
+    events: Optional[list] = None,
 ) -> Tuple[List[dict], List[dict]]:
     """把补丁应用到合并结果（原地修改），返回 (生效补丁, 失效补丁)。
+
+    校验规则（spec config-resolution）：
+    - 路径必须存在于配置树——不存在即失效（版本升级删字段的典型场景）；
+    - 补丁值类型须与同路径默认值兼容。
+    失效补丁跳过并（有 conn 时）标记 orphaned 写回库，不中断加载；
+    orphaned 补丁每次加载重新校验，重新有效则复活回 active（记录永不静默删除）。
 
     :param result: TOML 继承链合并后的配置树
     :param patches: list_overrides_for 返回的补丁行（含 scope/path/value/status/id）
     :param prov: provenance 字典，生效补丁追加 "<补丁:{scope}>" 来源
-    :param conn: 提供时把失效补丁标记回库（orphaned）
+    :param conn: 提供时把失效/复活状态写回库
+    :param events: 可选写入事件日志（builder 同款），生效补丁追加
+        (path, "<补丁:{scope}>", value) 供逐层来源链查询
     """
     applied: List[dict] = []
     invalid: List[dict] = []
     for p in sort_patches(patches):
-        if p.get("status") == "orphaned":
-            invalid.append(p)
-            continue
         path, value = p["path"], p["value"]
         exists, default = _get_path(result, path)
-        if exists and not _type_compatible(default, value):
+        if not exists or not _type_compatible(default, value):
             invalid.append(p)
-            if conn is not None:
+            if conn is not None and p.get("status") != "orphaned":
                 mark_orphaned(conn, p["id"], True)
             continue
-        # 路径不存在 = 新增键（配置树扩展），放行——类型无从比对
         _set_path(result, path, value)
+        if conn is not None and p.get("status") == "orphaned":
+            mark_orphaned(conn, p["id"], False)  # 重新有效，复活
         if prov is not None:
             prov.setdefault(path, []).append(f"<补丁:{p['scope']}>")
+        if events is not None:
+            events.append((path, f"<补丁:{p['scope']}>", copy.deepcopy(value)))
         applied.append(p)
     return applied, invalid
+
+
+def build_layer_chain(events: List[tuple], path: str) -> List[dict]:
+    """从写入事件日志提取某路径的逐层来源链（含各层原始值）。
+
+    返回按写入顺序的 [{"source": 来源, "value": 该层写入值}, ...]——
+    末位为生效层；TOML 继承层在前，补丁层在后。
+    """
+    return [
+        {"source": source, "value": copy.deepcopy(value)}
+        for p, source, value in (events or [])
+        if p == path
+    ]
 
 
 def collect_patches(

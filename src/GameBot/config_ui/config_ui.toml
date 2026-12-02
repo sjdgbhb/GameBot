@@ -1,0 +1,10 @@
+# 配置器（config_ui）自身配置 —— 危险字段清单等不走硬编码
+extends = []
+[this]
+# 危险字段：编辑时需确认拦截的叶子路径（精确匹配或前缀匹配以 . 结尾）
+dangerous_fields = [
+    "war3.bind_mode",
+    "kk.bind_mode",
+    "war3.path",
+    "kk.path",
+]

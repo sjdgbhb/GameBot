@@ -27,9 +27,37 @@ def list_accounts(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def get_account(conn: sqlite3.Connection, nickname: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT nickname, float_y, note FROM accounts WHERE nickname = ?", (nickname,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def update_account(
+    conn: sqlite3.Connection,
+    nickname: str,
+    float_y: Optional[int] = None,
+    note: Optional[str] = None,
+) -> None:
+    """更新账号属性（None 字段不动）。"""
+    if float_y is not None:
+        conn.execute("UPDATE accounts SET float_y = ? WHERE nickname = ?", (float_y, nickname))
+    if note is not None:
+        conn.execute("UPDATE accounts SET note = ? WHERE nickname = ?", (note, nickname))
+    conn.commit()
+
+
 def delete_account(conn: sqlite3.Connection, nickname: str) -> None:
+    # 方案靠外键级联删除，但方案级补丁是字符串 scope 引用、无级联——
+    # 须先按该账号全部方案 id 显式清理，否则残留无主补丁
+    profile_ids = [
+        r[0] for r in conn.execute("SELECT id FROM profiles WHERE account = ?", (nickname,)).fetchall()
+    ]
+    for pid in profile_ids:
+        conn.execute("DELETE FROM overrides WHERE scope = ?", (f"profile:{pid}",))
     conn.execute("DELETE FROM accounts WHERE nickname = ?", (nickname,))
-    # 账号级补丁一并清理（方案靠外键级联）
+    # 账号级补丁一并清理
     conn.execute("DELETE FROM overrides WHERE scope = ?", (f"account:{nickname}",))
     conn.commit()
 
@@ -81,9 +109,28 @@ def get_profile(conn: sqlite3.Connection, profile_id: int) -> Optional[dict]:
     return dict(row) if row else None
 
 
-def update_profile_hero(conn: sqlite3.Connection, profile_id: int, hero: str) -> None:
-    conn.execute("UPDATE profiles SET hero = ? WHERE id = ?", (hero, profile_id))
+def update_profile(
+    conn: sqlite3.Connection,
+    profile_id: int,
+    name: Optional[str] = None,
+    hero: Optional[str] = None,
+    account: Optional[str] = None,
+    enabled: Optional[bool] = None,
+) -> None:
+    """更新方案字段（None 字段不动）。"""
+    if name is not None:
+        conn.execute("UPDATE profiles SET name = ? WHERE id = ?", (name, profile_id))
+    if hero is not None:
+        conn.execute("UPDATE profiles SET hero = ? WHERE id = ?", (hero, profile_id))
+    if account is not None:
+        conn.execute("UPDATE profiles SET account = ? WHERE id = ?", (account, profile_id))
+    if enabled is not None:
+        conn.execute("UPDATE profiles SET enabled = ? WHERE id = ?", (1 if enabled else 0, profile_id))
     conn.commit()
+
+
+def update_profile_hero(conn: sqlite3.Connection, profile_id: int, hero: str) -> None:
+    update_profile(conn, profile_id, hero=hero)
 
 
 def delete_profile(conn: sqlite3.Connection, profile_id: int) -> None:

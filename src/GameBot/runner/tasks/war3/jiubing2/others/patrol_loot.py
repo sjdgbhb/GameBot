@@ -63,10 +63,9 @@ class PatrolLootTask:
         self.patrol_cfg = self.cfg.get("patrol", {})
         self.combat_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("combat_status", {})
 
-        # 路线点解析：优先使用用户自定义 points，否则从 route_presets 按 route_scheme 选取
-        self.route_scheme = self.cfg.get("route_scheme", "")
-        self.route_presets = self.cfg.get("route_presets", [])
-        self.points = self._resolve_points()
+        # 路线点：配置构建期已按 route 引用注入任务视图（含用户自定义 points 覆盖）
+        self.points = self.cfg.get("points", [])
+        self.route_id = self.cfg.get("route", "")
 
         self.hwnd = None
         self.pet_feed_time = time.time()
@@ -103,29 +102,11 @@ class PatrolLootTask:
 
     # ── 主流程 ──────────────────────────────────────────
 
-    def _resolve_points(self) -> list:
-        """解析路线点：优先使用用户自定义 points，否则从 route_presets 按 route_scheme 选取。
-
-        :return: 路线点列表
-        """
-        # 用户自定义 points 优先（通过 user_configs.json 覆盖）
-        user_points = self.cfg.get("points")
-        if user_points:
-            return user_points
-        # 按 route_scheme 从 route_presets 中选取
-        if self.route_scheme and self.route_presets:
-            for preset in self.route_presets:
-                if preset.get("name") == self.route_scheme:
-                    return preset.get("points", [])
-            logger.warning(f"路线方案「{self.route_scheme}」未在 route_presets 中找到匹配项")
-        # 兜底：空列表
-        return []
-
     def run(self):
         rounds = self.patrol_cfg.get("rounds", 0)
         points = self.points
         logger.info(
-            f"刷装备任务开始：路线方案「{self.route_scheme}」，路线点 {len(points)} 个，轮数 {'无限' if rounds == 0 else rounds}"
+            f"刷装备任务开始：路线「{self.route_id}」，路线点 {len(points)} 个，轮数 {'无限' if rounds == 0 else rounds}"
         )
 
         # 校验必须携带宠物食物（key=pet_food），否则宠物会逃亡
@@ -624,16 +605,20 @@ def main():
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.others.patrol_loot patrol_loot_善木木
     base_task_name = "war3.jiubing2.tasks.others.patrol_loot"
     task_name = base_task_name
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.others.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.patrol_loot --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.patrol_loot")
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名
     task_view = get_task_view(cfg, task_name)
-    route_scheme = task_view.get("route_scheme", "")
+    route_id = task_view.get("route", "")
     target_player = task_view.get("target_player", "")
-    title = f"刷装备-{target_player}" if target_player else (f"刷装备（{route_scheme}）" if route_scheme else "刷装备")
+    title = f"刷装备-{target_player}" if target_player else (f"刷装备（{route_id}）" if route_id else "刷装备")
 
     setup_log_file(title)
     logger.info(f"############################# {title} #############################")

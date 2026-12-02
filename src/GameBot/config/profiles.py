@@ -1,19 +1,18 @@
-"""方案化配置加载 — 在 TOML 继承链之上应用方案上下文，产出运行时配置快照。
+"""方案化配置加载 — 配置器路径：按方案上下文产出新鲜合并配置（不走缓存）。
 
-流程（与 Config.load_task 同构，差异在覆盖层）：
-1. DFS 解析 extends 依赖 → 线性加载顺序
-2. 方案 hero 字段替换加载顺序中的 heroes.* 依赖（沿用 user_configs hero 替换语义）
-3. _build 深度合并 + provenance
-4. 应用四级作用域补丁（global→task→account→profile），失效补丁标记 orphaned
-5. target_player 派生注入（取方案账号 = KK 平台昵称）
-6. 派生步骤：inventory_slots 注入、物品名→item_id 解析
+与任务进程路径的分工：
+- 任务进程：`config.set_user_context(...)` 一次设定 → `load_task` 缓存快照，
+  运行期间不回读数据库（只读快照语义）；
+- 配置器（本模块）：每次调用重新收集补丁、重新合并，校验结果（orphaned/复活）
+  写回库——配置器是用户库的唯一写入口。
 
-返回的 dict 是只读快照：任务运行期间不回读数据库。
+两条路径共用 `Config._load_merged` 管线（依赖解析/英雄替换/合并/补丁/派生），
+无逻辑分叉。
 """
 
 from typing import Dict, List, Optional, Tuple
 
-from .patches import apply_patches, collect_patches
+from .patches import collect_patches
 from .system.core import Config
 
 
@@ -22,12 +21,13 @@ def load_task_with_profile(
     profile: Optional[dict],
     conn=None,
     cfg: Optional[Config] = None,
-) -> Tuple[dict, Dict[str, List[str]]]:
-    """按方案加载任务配置，返回 (合并配置快照, provenance)。
+) -> Tuple[dict, Dict[str, List[str]], list]:
+    """按方案加载任务配置，返回 (合并配置, provenance, 写入事件日志)。
 
     :param task_name: 完整配置名，如 "war3.jiubing2.tasks.endless.endless"
     :param profile: 方案行（含 id/name/task/account/hero）；None 表示无方案纯继承链
-    :param conn: 用户配置库连接；None 或 profile 为 None 时不应用任何补丁
+    :param conn: 用户配置库连接；提供时收集补丁应用并写回校验结果，
+        None 则不应用任何补丁
     :param cfg: Config 实例（默认取全局单例）
     """
     if cfg is None:
@@ -39,27 +39,7 @@ def load_task_with_profile(
     # 任务标识取末两段（组.任务，如 endless.endless），与 overrides 的 task scope 编码一致
     task_key = ".".join(task_name.split(".")[-2:])
 
-    # 第一步：DFS 解析依赖
-    order: List[str] = []
-    cfg._resolve_order(task_name, order, [], set())
-
-    # 第二步：方案英雄替换继承链中的 heroes.* 依赖
-    if hero:
-        hero_config_name = f"war3.jiubing2.heroes.{hero}"
-        if cfg._file_path_for(hero_config_name).exists():
-            order = [
-                hero_config_name if name.startswith("war3.jiubing2.heroes.") else name
-                for name in order
-            ]
-            if hero_config_name not in cfg._loaded_files:
-                cfg._load_file(hero_config_name)
-
-    # 第三步：TOML 继承链合并 + provenance
-    prov: Dict[str, List[str]] = {}
-    result = cfg._build(order, prov)
-
-    # 第四步：应用用户层补丁（仅当有方案上下文且有库连接）
-    invalid = []
+    patches = []
     if conn is not None:
         patches = collect_patches(
             conn,
@@ -67,26 +47,111 @@ def load_task_with_profile(
             account=account or None,
             profile_id=profile_id,
         )
-        _applied, invalid = apply_patches(result, patches, prov=prov, conn=conn)
 
-    # 第五步：target_player 派生注入（方案账号即 KK 平台昵称）
-    if account:
-        node = result
-        for seg in task_name.split("."):
-            node = node.setdefault(seg, {}) if isinstance(node, dict) else {}
-        if isinstance(node, dict):
-            node["target_player"] = account
-            prov.setdefault(f"{task_name}.target_player", []).append("<派生:profile.account>")
-
-    # 第六步：派生步骤（与 load_task 一致）
-    cfg._inject_inventory_slots(result, prov)
-    cfg._resolve_inventory_item_names(result, prov)
-
-    # 失效补丁列表挂在返回值外——调用方（API 层）需要时另行查询，
-    # 这里通过 conn 参数已写回 orphaned 标记
-    return result, prov
+    return cfg._load_merged(
+        task_name,
+        hero=hero,
+        patches=patches,
+        account=account or None,
+        conn=conn,
+    )
 
 
 def task_key_of(task_name: str) -> str:
     """完整配置名 → 任务标识（组.任务），与 task scope 编码一致。"""
     return ".".join(task_name.split(".")[-2:])
+
+
+# ------------------------------ 任务入口集成（--profile） ------------------------------
+
+import sys
+from typing import Any
+
+
+def split_entry_args(argv: list) -> Tuple[Optional[str], list]:
+    """解析任务入口命令行参数，分离 --profile 与位置参数。
+
+    用法：
+    （--profile 与变体位置参数互斥——方案已内含全部用户层配置）。
+
+    :return: (profile_ref 或 None, 剩余位置参数列表)
+    """
+    profile_ref = None
+    positional: list = []
+    it = iter(range(len(argv)))
+    skip = False
+    for i, arg in enumerate(argv):
+        if skip:
+            skip = False
+            continue
+        if arg == "--profile" and i + 1 < len(argv):
+            profile_ref = argv[i + 1]
+            skip = True
+        elif arg.startswith("--profile="):
+            profile_ref = arg.split("=", 1)[1]
+        elif arg in ("-h", "--help"):
+            positional.append(arg)  # 留给调用方打印用法
+        else:
+            positional.append(arg)
+    return profile_ref, positional
+
+
+def find_profile(conn, ref: str) -> Optional[dict]:
+    """按 id（纯数字）或名称查找方案。名称多个匹配时取 id 最小者。"""
+    from .store.repo import get_profile, list_profiles
+
+    if str(ref).isdigit():
+        return get_profile(conn, int(ref))
+    matches = [p for p in list_profiles(conn) if p["name"] == ref]
+    return matches[0] if matches else None
+
+
+def activate_profile(cfg, conn, profile: dict) -> None:
+    """把方案上下文安装到 Config——任务进程启动时调用一次。
+
+    安装后所有 load_task 自动合并该方案的四级作用域补丁快照、
+    英雄替换与 target_player 注入（快照固化，运行期间不回读库）。
+    """
+    cfg.set_user_context(
+        conn=conn,
+        task=profile.get("task"),
+        account=profile.get("account"),
+        profile_id=profile.get("id"),
+        hero=profile.get("hero", ""),
+    )
+
+
+def entry_profile_setup(cfg, argv: list, task_key: str, conn=None) -> Tuple[Optional[dict], list]:
+    """任务入口一站式 --profile 处理：解析参数 → 查库 → 安装上下文。
+
+    :param cfg: Config 实例
+    :param argv: sys.argv[1:]
+    :param task_key: 任务标识（组.任务），用于错误提示
+    :param conn: 可选注入库连接（测试用）；缺省自行打开默认库
+    :return: (方案行 或 None, 剩余位置参数)
+    :raises SystemExit: --profile 指定但方案不存在/库不可用时退出并提示
+    """
+    profile_ref, positional = split_entry_args(argv)
+    if profile_ref is None:
+        return None, positional
+    from .store import connect
+
+    own_conn = conn is None
+    if own_conn:
+        conn = connect()
+    try:
+        profile = find_profile(conn, profile_ref)
+        if profile is None:
+            print(f"错误：方案「{profile_ref}」不存在于用户配置库——请先在配置器中创建方案", file=sys.stderr)
+            raise SystemExit(2)
+        if profile.get("task") != task_key:
+            print(
+                f"警告：方案「{profile['name']}」绑定任务为 {profile.get('task')}，"
+                f"与当前入口任务 {task_key} 不一致——仍按当前入口任务加载",
+                file=sys.stderr,
+            )
+        activate_profile(cfg, conn, profile)  # 快照固化进上下文后即可断开（只读语义）
+    finally:
+        if own_conn:
+            conn.close()
+    return profile, positional

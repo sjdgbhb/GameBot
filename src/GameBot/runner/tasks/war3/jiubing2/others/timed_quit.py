@@ -214,10 +214,14 @@ def main():
     # 命令行参数可指定变体配置名（如 timed_quit_善木木 认领指定玩家窗口）
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.others.timed_quit timed_quit_善木木
     task_name = "war3.jiubing2.tasks.others.timed_quit"
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.others.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.timed_quit --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.timed_quit")
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名
     target_player = get_task_view(cfg, task_name).get("target_player", "")

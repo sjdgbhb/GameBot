@@ -211,13 +211,20 @@ class EndlessTask:
 
 def main():
     setup_global_exception_hook()
-    # 命令行参数可指定变体配置名（如 endless_善木木 认领指定玩家窗口）
-    # 用法：python -m GameBot.runner.tasks.war3.jiubing2.endless.endless endless_善木木
+    # 用法：python -m GameBot.runner.tasks.war3.jiubing2.endless.endless --profile <方案名或id>
+    # 方案（profile）为唯一用户层配置入口：账号/英雄/差异参数全部来自用户配置库；
+    # 旧变体 TOML 机制已废弃（变体位置参数不再解析）。
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print(__doc__ or "")
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.endless.endless --profile <方案名或id>")
+        sys.exit(0)
     task_name = "war3.jiubing2.tasks.endless.endless"
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.endless.{leaf_arg}"
+    from GameBot.config.profiles import entry_profile_setup
+
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "endless.endless")
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名
     target_player = get_task_view(cfg, task_name).get("target_player", "")

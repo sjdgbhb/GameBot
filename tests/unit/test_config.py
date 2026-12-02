@@ -257,227 +257,76 @@ class TestMissingFile(TestConfigBase):
         self.assertIn("配置文件不存在", str(ctx.exception))
 
 
-class TestUserConfig(TestConfigBase):
-    """测试 user_config.json 用户覆盖。"""
+class TestUserContextPatches(TestConfigBase):
+    """用户层补丁上下文（set_user_context）覆盖测试——替代旧 user_configs.json 机制。
 
-    def test_user_config_hero_override(self):
-        """user_configs.json 中 hero 字段替换英雄依赖。"""
-        # 写入 user_configs.json，指定 hero=lancer
-        user_cfg_path = self.cfg.project_root / "user_configs.json"
-        # project_root 是 config_dir 上上上一级，需要调整
-        # 实际 project_root = config_path.parent.parent.parent
-        # 对于临时目录，project_root = tmp.parent.parent
-        # 但这不准确，我们需要直接在正确位置写文件
-        # _load_user_config 用 self.project_root / "user_configs.json"
-        # project_root = config_path.parent.parent.parent
-        # config_path = tmp, parent = parent, parent.parent = parent.parent
-        # 所以 project_root = tmp.parent.parent
-        # 这不太可靠，我们直接 mock project_root
-        # 创建一个假的 project_root
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_user_"))
-        try:
-            # 覆盖 project_root 属性
-            self.cfg.config_path = self.config_dir
-            # project_root 是 property，依赖 config_path
-            # config_path 上溯 4 级 = project_root
-            # fake_root / "a" / "b" / "c" / "config" → parent.parent.parent.parent = fake_root
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            # 复制所有测试 TOML 到 fake_config_dir
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    新机制语义：补丁按配置树 dot-path 寻址，路径必须存在于继承链合并结果；
+    hero 替换与 target_player 注入来自方案上下文。
+    """
 
-            # 写入 user_configs.json
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"hero": "lancer"}), encoding="utf-8")
+    def tearDown(self):
+        self.cfg.clear_user_context()
+        super().tearDown()
 
-            # 加载 fishing（原本依赖 heroes.mk），应被替换为 heroes.lancer
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_context_hero_override(self):
+        """方案 hero 替换继承链英雄依赖（fishing 原依赖 mk，替换为 lancer）。"""
+        self.cfg.set_user_context(hero="lancer")
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
 
-    def test_user_config_inventory_override(self):
-        """user_configs.json 中 inventory 覆盖英雄背包。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_inv_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_patch_inventory_override(self):
+        """hero.inventory 补丁整树替换英雄背包。"""
+        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory",
+                 "value": ["X", "Y", "Z"], "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory"], ["X", "Y", "Z"])
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"inventory": ["X", "Y", "Z"]}), encoding="utf-8")
+    def test_patch_task_param_override(self):
+        """任务参数叶子补丁生效（patrol_rounds 10 → 20）。"""
+        patch = {"id": 1, "scope": "profile:1",
+                 "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+                 "value": 20, "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertEqual(
+            result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20
+        )
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result["hero"]["inventory"], ["X", "Y", "Z"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_patch_nonexistent_path_skipped(self):
+        """不存在于配置树的补丁路径被跳过（失效语义），加载不中断。"""
+        patch = {"id": 1, "scope": "profile:1", "path": "war3.jiubing2.nonexistent.deep",
+                 "value": 1, "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertNotIn("nonexistent", result["war3"]["jiubing2"])
 
-    def test_user_config_desired_items_override(self):
-        """user_configs.json 中 desired_items 合并到任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_items_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_target_player_injected_from_account(self):
+        """方案账号派生注入 target_player。"""
+        self.cfg.set_user_context(account="测试玩家")
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertEqual(
+            result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["target_player"],
+            "测试玩家",
+        )
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"desired_items": ["item1", "item2"]}), encoding="utf-8")
+    def test_no_context_pure_toml_chain(self):
+        """无用户层上下文时返回纯 TOML 继承链结果。"""
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory"], ["D", "E", "F"])  # mk 原始背包
+        task_node = result["war3"]["jiubing2"]["tasks"]["others"]["fishing"]
+        self.assertNotIn("target_player", task_node)
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(
-                result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["desired_items"], ["item1", "item2"]
-            )
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_snapshot_frozen_within_process(self):
+        """快照语义：上下文设定后补丁固化，运行期间不改上下文则结果不变。"""
+        patch = {"id": 1, "scope": "profile:1",
+                 "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+                 "value": 20, "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        r1 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        r2 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertIs(r1, r2)  # 缓存同一快照对象
 
-    def test_user_config_patrol_rounds_override(self):
-        """user_configs.json 中 patrol_rounds 写入 patrol.rounds。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_rounds_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"patrol_rounds": 20}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol"]["rounds"], 20)
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_chest_override(self):
-        """user_configs.json 中 chest 深度合并到顶层 [chest]。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_chest_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"chest": {"enable": True, "items": ["gem"]}}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertTrue(result["war3"]["jiubing2"]["chest"]["enable"])
-            self.assertEqual(result["war3"]["jiubing2"]["chest"]["items"], ["gem"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_points_override(self):
-        """user_configs.json 中 points 写入任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_points_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"points": [[100, 200], [300, 400]]}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(
-                result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["points"], [[100, 200], [300, 400]]
-            )
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_nested_task_key(self):
-        """user_configs.json 嵌套结构按任务名匹配。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_nested_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"others.patrol_loot": {"patrol_rounds": 15}}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol"]["rounds"], 15)
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_short_task_name(self):
-        """user_configs.json 用短任务名匹配。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_short_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"patrol_loot": {"patrol_rounds": 8}}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol"]["rounds"], 8)
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_hero_configs_applied(self):
-        """施法模式下，当前英雄的 hero_configs 中的 points/inventory 应被应用。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_hero_cfgs_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps(
-                    {
-                        "combat_mode": "cast_skills",
-                        "hero": "lancer",
-                        "hero_configs": {"lancer": {"points": [[1, 2], [3, 4]], "inventory": ["U", "V", "W"]}},
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["hero"]["inventory"], ["U", "V", "W"])
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["points"], [[1, 2], [3, 4]])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_hero_configs_isolation(self):
-        """施法模式下，当前英雄不在 hero_configs 中时不应回退到顶层 points/inventory（防止串英雄）。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_hero_iso_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps(
-                    {
-                        "combat_mode": "cast_skills",
-                        "hero": "lancer",
-                        "hero_configs": {"mk": {"points": [[999, 999]], "inventory": ["X", "Y", "Z"]}},
-                        "points": [[111, 222]],
-                        "inventory": ["A", "B", "C"],
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            # 应使用 lancer 默认物品栏，而不是顶层或 mk 的物品栏
-            self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
-            # 顶层 points 不应回退到任务命名空间
-            self.assertIsNone(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"].get("points"))
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
 
 
 class TestFilePathMapping(TestConfigBase):

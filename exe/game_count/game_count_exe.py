@@ -30,6 +30,7 @@ else:
 
 # ===== 2. 初始化配置系统（必须在导入其他 GameBot 模块之前）=====
 from GameBot.config import config
+from GameBot.config.system.remap import deep_merge, remap_user_cfg
 
 # 指向打包在 _internal 内的 TOML 配置文件
 config.config_path = BUNDLED_DIR
@@ -85,43 +86,15 @@ def _load_user_config(cfg_path: Path | None) -> dict:
         logger.warning(f"未找到用户配置文件: {base_path}，将使用默认配置")
         return {}
     for p in paths:
-        _deep_merge(merged, _read_toml(p))
+        deep_merge(merged, _read_toml(p))
     logger.info(f"已加载用户配置: {', '.join(p.name for p in paths)}")
     return merged
 
 
-def _deep_merge(base: dict, override: dict):
-    """深度合并 override 到 base（原地修改）。"""
-    for key, value in override.items():
-        if key in base and isinstance(base[key], dict) and isinstance(value, dict):
-            _deep_merge(base[key], value)
-        else:
-            base[key] = value
 
 
 # 用户配置顶层键 → 命名空间映射：war3/kk/base/web/hero 本就是顶层键；
 # dm/paths/inference/float_window 归属 base；其余（tasks/game/command/pet/chest/…）归属 war3.jiubing2
-_NS_TOP_KEYS = {"war3", "kk", "base", "web", "hero"}
-_BASE_USER_KEYS = {"dm", "paths", "inference", "float_window"}
-
-
-def _remap_user_cfg(user_cfg: dict) -> dict:
-    """把用户配置里的简写顶层键重映射到命名空间路径（如 [tasks.x] → war3.jiubing2.tasks.x）。"""
-    remapped = {}
-    for key, value in user_cfg.items():
-        if key in _NS_TOP_KEYS:
-            if isinstance(value, dict):
-                # NS 顶层键必须合并而非整表赋值（否则 [war3] 段会吞掉排在它前面的 [tasks.*] 段）
-                _deep_merge(remapped.setdefault(key, {}), value)
-            else:
-                remapped[key] = value
-        elif key in _BASE_USER_KEYS:
-            remapped.setdefault("base", {})[key] = value
-        else:
-            remapped.setdefault("war3", {}).setdefault("jiubing2", {})[key] = value
-    return remapped
-
-
 # exe 环境路径覆盖：dm_bridge 子进程与 resources 均在 exe 同级目录
 _EXE_PATH_OVERRIDES = {
     "base": {
@@ -140,13 +113,13 @@ def _apply_overrides(task_cfg: dict, user_cfg: dict):
     获取，此处对这些常用闭包同步打补丁，使其读到 exe 环境路径。
     """
     # 0. 用户配置的简写顶层键重映射到新命名空间
-    user_cfg = _remap_user_cfg(user_cfg)
+    user_cfg = remap_user_cfg(user_cfg)
 
     # 1. 覆盖任务配置中的用户可调参数
-    _deep_merge(task_cfg, user_cfg)
+    deep_merge(task_cfg, user_cfg)
 
     # 2. 覆盖 exe 环境的路径配置（与开发环境不同；dm/paths/inference 归属 base 命名空间）
-    _deep_merge(task_cfg, _EXE_PATH_OVERRIDES)
+    deep_merge(task_cfg, _EXE_PATH_OVERRIDES)
 
     # 3. 用户覆盖后补一次物品名 → item_id 解析（业务侧只读 item_id，无 id 兜底）
     _j2 = task_cfg.get("war3", {}).get("jiubing2", {})
@@ -156,8 +129,8 @@ def _apply_overrides(task_cfg: dict, user_cfg: dict):
     # 4. 同步补丁到各自加载闭包的缓存（仅覆盖其中已存在的顶层键）
     for name in ("base", "kk", "war3.jiubing2"):
         other = config.load_task(name)
-        _deep_merge(other, {k: v for k, v in user_cfg.items() if k in other})
-        _deep_merge(other, {k: v for k, v in _EXE_PATH_OVERRIDES.items() if k in other})
+        deep_merge(other, {k: v for k, v in user_cfg.items() if k in other})
+        deep_merge(other, {k: v for k, v in _EXE_PATH_OVERRIDES.items() if k in other})
 
 
 def main():

@@ -36,7 +36,7 @@ import threading
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .base import CONTROL_KEYS, EXCLUSIVE_NAMESPACES
+from .base import CONTROL_KEYS, EXCLUSIVE_NAMESPACES, ConfigurationError
 from .builder import ConfigBuilderMixin
 from .derive import resolve_action_item_names, resolve_item_names
 from .loader import ConfigLoaderMixin
@@ -66,8 +66,8 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
     _instance_lock = threading.Lock()  # 单例创建锁，保证多线程下只创建一个实例
     _loaded_files: Dict[str, dict]  # 配置名 -> 原始 TOML 解析结果（缓存）
     _task_configs: Dict[
-        str, Tuple[dict, float, Dict[str, List[str]]]
-    ]  # 任务名 -> (合并后配置, user_configs.json 的 mtime, provenance)
+        str, Tuple[dict, Dict[str, List[str]], list]
+    ]  # 任务名 -> (合并后配置快照, provenance, 写入事件日志)
 
     def __new__(cls, config_path: Optional[str] = None):
         # 双重检查锁：第一次检查避免已创建后每次加锁的开销，
@@ -80,6 +80,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
                     cls._instance._task_configs = {}
                     cls._instance._ns_roots = None
                     cls._instance._project_root_override = None
+                    cls._instance._user_ctx = None  # 进程级用户层上下文（set_user_context）
                     if config_path is not None:
                         cls._instance.config_path = Path(config_path)
                     else:
@@ -107,56 +108,125 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         path = Path(value)
         return path if path.is_absolute() else self.project_root / path
 
+    def set_user_context(
+        self,
+        *,
+        conn=None,
+        task: Optional[str] = None,
+        account: Optional[str] = None,
+        profile_id: Optional[int] = None,
+        hero: str = "",
+        patches: Optional[list] = None,
+    ) -> None:
+        """设置进程级用户层上下文——任务进程启动时调用一次，随后所有
+        load_task 自动合并四级作用域补丁快照。
+
+        快照语义（spec config-resolution）：补丁在设置上下文时一次性收集固化，
+        任务运行期间不回读用户配置库；校验失效标记不写回（任务进程对库只读，
+        写回是配置器路径 load_task_with_profile 的职责）。
+
+        :param patches: 测试/工具可直接注入补丁列表；缺省从 conn 收集
+        """
+        if patches is None and conn is not None:
+            from ..patches import collect_patches  # 延迟导入避免循环依赖
+            patches = collect_patches(conn, task=task, account=account, profile_id=profile_id)
+        self._user_ctx = {
+            "task": task,
+            "account": account,
+            "profile_id": profile_id,
+            "hero": hero or "",
+            "patches": list(patches or []),
+        }
+        self._task_configs.clear()  # 上下文变更，缓存全部失效
+
+    def clear_user_context(self) -> None:
+        """清除用户层上下文（恢复纯 TOML 继承链加载）。"""
+        self._user_ctx = None
+        self._task_configs.clear()
+
     def load_task(self, task_name: str) -> dict:
         """按需加载配置及其依赖，返回该配置依赖闭包的合并结果（缓存）。
 
         入参是任意配置名（任务、命名空间均可，如 "kk"、"base"）；返回的字典
         是唯一真相——调用方自行持有并分发命名空间子树，无全局"当前配置"。
 
-        若项目根目录存在 user_config.json，会先加载并应用用户覆盖：
-        - hero 字段替换英雄依赖（如 "lancer" → heroes.lancer）
-        - inventory / desired_items / patrol_rounds / chest 等字段深度合并到结果
+        用户层补丁：进程经 set_user_context 设置上下文后，合并链末尾自动
+        应用四级作用域补丁快照（global→task→account→profile）并注入
+        target_player/英雄替换；无上下文时返回纯 TOML 继承链结果。
         """
-        # 命中缓存直接返回，避免重复解析依赖链
-        # 但需检查 user_configs.json 是否被修改（mtime 变化则缓存失效）
-        user_cfg_path = self.project_root / "user_configs.json"
-        old_user_path = self.project_root / "user_config.json"
-        current_mtime = 0.0
-        for p in (user_cfg_path, old_user_path):
-            if p.exists():
-                current_mtime = max(current_mtime, os.path.getmtime(p))
         if task_name in self._task_configs:
-            cached_result, cached_mtime, _cached_prov = self._task_configs[task_name]
-            if cached_mtime == current_mtime:
-                return cached_result
-            # user_configs.json 已修改，清除该任务的缓存
-            del self._task_configs[task_name]
+            return self._task_configs[task_name][0]
 
+        ctx = self._user_ctx or {}
+        result, prov, events = self._load_merged(
+            task_name,
+            hero=ctx.get("hero", ""),
+            patches=ctx.get("patches") or [],
+            account=ctx.get("account"),
+            conn=None,  # 任务进程对库只读——失效校验执行但不写回 orphaned
+        )
+        # 缓存任务结果（含 provenance 与写入事件日志，供 explain/来源链查询）
+        self._task_configs[task_name] = (result, prov, events)
+        return result
+
+    def _load_merged(
+        self,
+        task_name: str,
+        *,
+        hero: str = "",
+        patches: Optional[list] = None,
+        account: Optional[str] = None,
+        conn=None,
+    ) -> Tuple[dict, Dict[str, List[str]], list]:
+        """合并管线（load_task 与配置器 load_task_with_profile 共用的唯一真相）：
+
+        DFS 依赖解析 → 英雄替换 → TOML 合并（provenance+事件）→ route 引用注入
+        → 用户层补丁（含失效校验）→ target_player 派生 → 派生步骤。
+
+        :param conn: 提供时补丁校验结果（orphaned/复活）写回库——仅配置器路径；
+            任务进程传 None 保持只读
+        :return: (合并配置, provenance, 写入事件日志)
+        """
         # 第一步：DFS 解析依赖，得到线性加载顺序
         order: List[str] = []
         self._resolve_order(task_name, order, [], set())
 
-        # 第二步：应用 user_configs.json 中的英雄替换
-        # 用户指定的英雄覆盖任务配置中声明的 heroes.* 依赖
-        user_cfg = self._load_user_config(task_name)
-        if user_cfg and "hero" in user_cfg:
-            hero_name = user_cfg["hero"]
-            hero_config_name = f"war3.jiubing2.heroes.{hero_name}"
+        # 第二步：用户层英雄替换——方案 hero 覆盖任务配置中声明的 heroes.* 依赖
+        if hero:
+            hero_config_name = f"war3.jiubing2.heroes.{hero}"
             hero_path = self._file_path_for(hero_config_name)
             if hero_path.exists():
-                # 将加载顺序中所有 war3.jiubing2.heroes.* 替换为用户指定的英雄
+                # 将加载顺序中所有 war3.jiubing2.heroes.* 替换为方案指定的英雄
                 order = [hero_config_name if name.startswith("war3.jiubing2.heroes.") else name for name in order]
-                # 预加载用户英雄配置到缓存
                 if hero_config_name not in self._loaded_files:
                     self._load_file(hero_config_name)
 
-        # 第三步：按加载顺序合并配置（同时记录 provenance：dot_path -> 来源链）
+        # 第三步：按加载顺序合并配置（同时记录 provenance 与写入事件日志）
         prov: Dict[str, List[str]] = {}
-        result = self._build(order, prov)
+        events: list = []
+        result = self._build(order, prov, events)
 
-        # 第四步：应用 user_configs.json 中的其他覆盖（inventory/desired_items 等）
-        if user_cfg:
-            self._apply_user_overrides(result, user_cfg, task_name, prov=prov)
+        # 第三步半：解析任务节点的 route 路线引用，注入路线 points
+        self._resolve_route_references(result, prov)
+
+        # 第四步：应用用户层补丁（global→task→account→profile）
+        if patches:
+            from ..patches import apply_patches  # 延迟导入避免循环依赖
+            apply_patches(result, patches, prov=prov, conn=conn, events=events)
+
+        # 第五步：target_player 派生注入（方案账号即 KK 平台昵称）
+        if account:
+            node = result
+            for seg in task_name.split("."):
+                nxt = node.get(seg) if isinstance(node, dict) else None
+                if not isinstance(nxt, dict):
+                    nxt = {}
+                    if isinstance(node, dict):
+                        node[seg] = nxt
+                node = nxt
+            if isinstance(node, dict):
+                node["target_player"] = account
+                prov.setdefault(f"{task_name}.target_player", []).append("<派生:profile.account>")
 
         # 将 kk.inventory_slots 注入 hero_cfg，供 get_inventory_hotkey(s) 查找快捷键
         self._inject_inventory_slots(result, prov)
@@ -165,9 +235,65 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         # 神碎互斥规则校验：激活与吸收覆盖同位置非法（非法配置直接拒绝加载）
         self._validate_shard_rules(result)
 
-        # 缓存任务结果（含 user_configs.json 的 mtime 与 provenance，用于缓存失效检测与 explain）
-        self._task_configs[task_name] = (result, current_mtime, prov)
-        return result
+        return result, prov, events
+
+    def _resolve_route_references(self, config: dict, prov=None):
+        """将任务节点的 route 路线引用解析为路线 points 注入（原地修改）。
+
+        路线是一等实体：系统路线定义在 war3/jiubing2/routes/<id>.toml（纯数据文件，
+        不参与 extends 合并闭包，按引用按需加载）。任务以 route = "<id>" 引用，
+        禁止再内联 points。变体覆盖 route 键时各自节点注入各自路线的 points，
+        get_task_view 沿链合并后末位节点生效——与现有标量覆盖语义一致。
+        """
+        tasks = config.get("war3", {}).get("jiubing2", {}).get("tasks")
+        if not isinstance(tasks, dict):
+            return
+
+        def walk(node, path: str):
+            if not isinstance(node, dict):
+                return
+            route_id = node.get("route")
+            if route_id is not None:
+                if not isinstance(route_id, str) or not route_id or "." in route_id:
+                    raise ConfigurationError(f"{path}: route 引用须为单段路线 id，实际: {route_id!r}")
+                if "points" in node:
+                    raise ConfigurationError(
+                        f"{path}: 同时存在 route 引用与内联 points——内联 points 已废弃，"
+                        "路线内容请编辑 routes/ 下的路线文件"
+                    )
+                node["points"] = self._load_execution_route(route_id, path)
+                self._prov_mark(prov, f"{path}.points", "<派生:route引用>")
+            for key, value in node.items():
+                if key != "points":
+                    walk(value, f"{path}.{key}")
+
+        walk(tasks, "war3.jiubing2.tasks")
+
+    def _load_execution_route(self, route_id: str, task_path: str) -> list:
+        """加载系统执行路线文件，返回 points 深拷贝。
+
+        路线文件为纯数据：禁止 extends（不进入合并闭包，extends 不会生效）；
+        任务只能引用执行路线（type = execution），导航路线由 EntityRegistry 消费。
+        """
+        cfg_name = f"war3.jiubing2.routes.{route_id}"
+        try:
+            raw = self._load_file(cfg_name)
+        except ConfigurationError:
+            raise ConfigurationError(
+                f"任务 {task_path} 引用的路线 '{route_id}' 不存在"
+                f"（预期文件：{self._file_path_for(cfg_name)}）"
+            ) from None
+        if raw.get("extends"):
+            raise ConfigurationError(f"路线 {cfg_name} 禁止非空 extends：路线是纯数据实体，不参与继承")
+        node = raw.get("war3", {}).get("jiubing2", {}).get("routes", {}).get(route_id)
+        if not isinstance(node, dict) or "points" not in node:
+            raise ConfigurationError(f"路线 {cfg_name} 缺少 points 定义")
+        rtype = node.get("type", "execution")
+        if rtype != "execution":
+            raise ConfigurationError(
+                f"任务 {task_path} 引用的路线 '{route_id}' 类型为 {rtype}，任务只能引用执行路线（execution）"
+            )
+        return copy.deepcopy(node["points"])
 
     @staticmethod
     def _validate_shard_rules(config: dict):
@@ -233,7 +359,17 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         :param task_name: 任务/配置名，返回其依赖闭包的 provenance（须先 load_task）
         """
         entry = self._task_configs.get(task_name)
-        return entry[2] if entry else {}
+        return entry[1] if entry else {}
+
+    def get_write_events(self, task_name: str) -> list:
+        """返回写入事件日志：[(dot_path, 来源, 写入值快照), ...]（按写入顺序）。
+
+        TOML 继承层在前、补丁层在后——供 UI 查询逐层来源链（含各层原始值）。
+
+        :param task_name: 任务/配置名（须先 load_task）
+        """
+        entry = self._task_configs.get(task_name)
+        return list(entry[2]) if entry else []
 
     @staticmethod
     def reset():

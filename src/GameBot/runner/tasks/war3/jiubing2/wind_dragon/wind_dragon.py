@@ -463,11 +463,16 @@ def run_task_entry(task_cls):
     """
     setup_global_exception_hook()
     task_name = task_cls.DEFAULT_TASK_NAME
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        prefix = task_cls.DEFAULT_TASK_NAME.rsplit(".", 1)[0]
-        task_name = leaf_arg if "." in leaf_arg else f"{prefix}.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m <任务模块> --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+
+    task_key = ".".join(task_cls.DEFAULT_TASK_NAME.split(".")[-2:])
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], task_key)
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     display_name = task_cls.DISPLAY_NAME
     setup_log_file(display_name)
