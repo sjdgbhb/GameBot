@@ -480,6 +480,7 @@ const TYPE_DEFS: { type: string; taskKey: string; snapKey: string }[] = [
   { type: 'personal', taskKey: 'achievements.personal', snapKey: 'personal' },
   { type: 'ingame_special', taskKey: 'festival.ingame_special', snapKey: 'ingame_special' },
   { type: 'wind_dragon', taskKey: 'wind_dragon.paladin_wind_dragon', snapKey: 'paladin_wind_dragon' },
+  { type: 'wind_dragon', taskKey: 'wind_dragon.wind_dragon', snapKey: 'wind_dragon' },
 ]
 function typeOfTaskKey(tk: string): string {
   return TYPE_DEFS.find(d => d.taskKey === tk)?.type ?? 'endless'
@@ -1067,6 +1068,10 @@ export const useMockStore = defineStore('mock', {
     // 当前方案的失效补丁（含并入提示的全局失效补丁）
     activeOrphans(): any[] {
       return this.planContexts[this.activePlanId]?.orphans ?? []
+    },
+    // 当前方案任务的中文名：取任务 TOML 自身 name（萨满风龙/圣骑士风龙可区分）
+    activeTaskName(): string {
+      return this.planContexts[this.activePlanId]?.view?.name ?? ''
     },
     // 当前选中任务的类型
     activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' | 'personal' {

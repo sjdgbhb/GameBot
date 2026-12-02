@@ -1172,7 +1172,8 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const typeLabel = computed(() => ({ endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望', personal: '个人成就' }[ptype.value]))
+const TYPE_LABELS: Record<string, string> = { endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望', personal: '个人成就' }
+const typeLabel = computed(() => store.activeTaskName || TYPE_LABELS[ptype.value] || ptype.value)
 
 const activePlan = computed(() => {
   for (const g of store.planGroups) {
