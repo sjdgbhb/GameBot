@@ -58,7 +58,28 @@
         <div class="cards">
         <div class="col-left">
           <!-- 任务配置 -->
-          <n-card class="gb-card card-basic" :bordered="true">
+          <!-- 失效补丁置顶提示：补丁路径在继承链中已失效（如键被移除/改名），需人工处理 -->
+      <div v-if="store.activeOrphans.length" class="orphan-banner">
+        <div class="orphan-head">
+          <n-icon :size="16"><HintIcon /></n-icon>
+          <span>检测到 {{ store.activeOrphans.length }} 条失效补丁——其配置路径在当前继承链中已不存在，补丁不生效，请处理：</span>
+        </div>
+        <div v-for="o in store.activeOrphans" :key="o.id" class="orphan-row">
+          <code class="orphan-path">{{ o.path }}</code>
+          <span class="orphan-val" :title="o.value">{{ shortVal(o.value) }}</span>
+          <span class="orphan-scope">原属 {{ o.scope }}</span>
+          <n-popconfirm positive-text="删除" negative-text="取消" @positive-click="store.deleteOrphan(o.id)">
+            <template #trigger><n-button size="tiny" type="error" quaternary>删除</n-button></template>
+            删除该失效补丁？删除后不可恢复
+          </n-popconfirm>
+          <n-select
+            size="tiny" class="orphan-reassign" placeholder="重新指定到…"
+            :options="reassignOptions" @update:value="s => store.reassignOrphan(o.id, s)"
+          />
+        </div>
+      </div>
+
+      <n-card class="gb-card card-basic" :bordered="true">
             <template #header>
               <div class="gb-card-title">常用配置</div>
             </template>
@@ -752,7 +773,7 @@
               <div class="form-row">
                 <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
-                  <n-select v-model:value="store.form.bind_mode" :options="[
+                  <n-select :value="store.form.bind_mode" @update:value="v => confirmDangerous(store.form, v)" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
@@ -795,7 +816,7 @@
               <div class="form-row">
                 <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
-                  <n-select v-model:value="store.endlessSingleForm.bind_mode" :options="[
+                  <n-select :value="store.endlessSingleForm.bind_mode" @update:value="v => confirmDangerous(store.endlessSingleForm, v)" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
@@ -878,7 +899,7 @@
               <div class="form-row">
                 <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
-                  <n-select v-model:value="store.gameCountForm.bind_mode" :options="[
+                  <n-select :value="store.gameCountForm.bind_mode" @update:value="v => confirmDangerous(store.gameCountForm, v)" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
@@ -903,7 +924,7 @@
               <div class="form-row">
                 <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
-                  <n-select v-model:value="store.specialForm.bind_mode" :options="[
+                  <n-select :value="store.specialForm.bind_mode" @update:value="v => confirmDangerous(store.specialForm, v)" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
@@ -934,7 +955,7 @@
               <div class="form-row">
                 <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
-                  <n-select v-model:value="store.reputationForm.bind_mode" :options="[
+                  <n-select :value="store.reputationForm.bind_mode" @update:value="v => confirmDangerous(store.reputationForm, v)" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
@@ -961,7 +982,7 @@
               <div class="form-row">
                 <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
                 <div class="f-ctrl">
-                  <n-select v-model:value="store.personalForm.bind_mode" :options="[
+                  <n-select :value="store.personalForm.bind_mode" @update:value="v => confirmDangerous(store.personalForm, v)" :options="[
                     { label: '前台', value: 'foreground' },
                     { label: '后台', value: 'background' }
                   ]" size="medium" />
@@ -989,7 +1010,7 @@
 </template>
 
 <script setup lang="ts">
-import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, useMessage } from 'naive-ui'
+import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, useDialog, useMessage } from 'naive-ui'
 import ChevronToggle from '../components/ChevronToggle.vue'
 import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon } from '@vicons/ionicons5'
 import { computed, ref, watch } from 'vue'
@@ -1186,6 +1207,36 @@ const quitTimeInvalid = computed(() => ptype.value === 'timed_quit' && store.tim
 // 目标装备校验态：实时检测空名行（驱动红框+内联提示）
 const equipInvalid = computed(() => ptype.value === 'patrol' && store.patrolTargets.some(x => !x.name?.trim()))
 const message = useMessage()
+const dialog = useDialog()
+
+// 危险字段（绑定模式）修改确认：取消则不变更（select 不走 v-model，未确认即不生效）
+function confirmDangerous(formObj: any, val: any) {
+  dialog.warning({
+    title: '危险配置修改确认',
+    content: '绑定模式影响窗口输入注入方式，错误设置会导致脚本无法操作游戏窗口，甚至干扰其他窗口。确认修改？',
+    positiveText: '确认修改',
+    negativeText: '取消',
+    onPositiveClick: () => { formObj.bind_mode = val },
+  })
+}
+
+// 失效补丁重指定的作用域选项：全局 + 全部方案
+const reassignOptions = computed(() => {
+  const opts = [{ label: '全局（所有任务）', value: 'global' }]
+  for (const g of store.planGroups) {
+    for (const pl of g.plans) {
+      if (String(pl.id) !== String(store.activePlanId)) {
+        opts.push({ label: '方案：' + pl.name, value: 'profile:' + pl.id })
+      }
+    }
+  }
+  return opts
+})
+
+function shortVal(v: any): string {
+  const s = typeof v === 'string' ? v : JSON.stringify(v)
+  return s.length > 40 ? s.slice(0, 40) + '…' : s
+}
 // 手动保存：成功后顶部弹出提示
 async function onSave() {
   // 保存底线：硬校验不过不允许保存（实时提示是即时反馈，保存拦截是最后防线）
@@ -2105,6 +2156,27 @@ function confirmAddAction(index: number) {
 .dirty-hint {
   font-size: 12px; color: #e06a6a; white-space: nowrap; margin-left: 6px; align-self: center;
 }
+
+/* 失效补丁置顶横幅 */
+.orphan-banner {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(224, 160, 60, 0.5);
+  border-radius: 8px;
+  background: rgba(224, 160, 60, 0.08);
+}
+.orphan-head {
+  display: flex; align-items: center; gap: 6px;
+  color: #d8a04a; font-size: 13px; margin-bottom: 6px;
+}
+.orphan-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 0; font-size: 12px;
+}
+.orphan-path { color: #cfd3dc; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 4px; }
+.orphan-val { color: #8a8f99; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orphan-scope { color: #6a6f79; }
+.orphan-reassign { width: 170px; }
 </style>
 
 <!-- 自绘拖拽影像与拖拽态全局样式：影像挂载在 body 下，scoped 样式不可达，必须用全局块 -->
@@ -2139,4 +2211,25 @@ body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
 .rt-drag-ghost .rtg-scene {
   font-size: 11px; color: #9a9284; white-space: nowrap; flex: none;
 }
+
+/* 失效补丁置顶横幅 */
+.orphan-banner {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(224, 160, 60, 0.5);
+  border-radius: 8px;
+  background: rgba(224, 160, 60, 0.08);
+}
+.orphan-head {
+  display: flex; align-items: center; gap: 6px;
+  color: #d8a04a; font-size: 13px; margin-bottom: 6px;
+}
+.orphan-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 0; font-size: 12px;
+}
+.orphan-path { color: #cfd3dc; background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 4px; }
+.orphan-val { color: #8a8f99; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orphan-scope { color: #6a6f79; }
+.orphan-reassign { width: 170px; }
 </style>

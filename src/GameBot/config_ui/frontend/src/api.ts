@@ -32,6 +32,8 @@ export const api = {
   updateAccount: (nickname: string, a: { float_y?: number; note?: string }) => req('PUT', '/accounts/' + encodeURIComponent(nickname), a),
   putOverride: (scope: string, path: string, value: any) => req('PUT', '/override', { scope, path, value }),
   deleteOverride: (scope: string, path: string) => req('DELETE', '/override', { scope, path }),
+  deleteOverrideById: (id: number) => req('DELETE', '/override/' + id),
+  reassignOverride: (id: number, scope: string) => req('POST', '/override/' + id + '/reassign', { scope }),
   launch: (profileId: number | string) => req('POST', '/launch', { profile_id: Number(profileId) }),
   stop: (profileId: number | string) => req('POST', '/stop/' + profileId),
 }

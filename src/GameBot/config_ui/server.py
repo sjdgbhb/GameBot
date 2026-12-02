@@ -239,6 +239,25 @@ def api_delete_override_by_id(override_id: int):
     return {"ok": True}
 
 
+class OverrideReassign(BaseModel):
+    scope: str
+
+
+@app.post("/api/override/{override_id}/reassign")
+def api_reassign_override(override_id: int, body: OverrideReassign):
+    # 失效补丁重指定：把补丁改挂到别的方案/全局作用域（path 与值不变）
+    conn = db()
+    row = conn.execute("SELECT id FROM overrides WHERE id=?", (override_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "补丁不存在")
+    conn.execute(
+        "UPDATE overrides SET scope=?, status='active', updated_at=datetime('now','localtime') WHERE id=?",
+        (body.scope, override_id),
+    )
+    conn.commit()
+    return {"ok": True}
+
+
 @app.get("/api/overrides/orphans")
 def api_orphans():
     return list_orphaned_overrides(db())

@@ -1064,6 +1064,10 @@ export const useMockStore = defineStore('mock', {
     activeLastModified(): string {
       return this.planContexts[this.activePlanId]?.last_modified ?? ''
     },
+    // 当前方案的失效补丁（含并入提示的全局失效补丁）
+    activeOrphans(): any[] {
+      return this.planContexts[this.activePlanId]?.orphans ?? []
+    },
     // 当前选中任务的类型
     activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' | 'personal' {
       return typeOfPlan(this.planGroups, this.activePlanId) as any
@@ -1186,7 +1190,7 @@ export const useMockStore = defineStore('mock', {
       try {
         const pv = await api.planview(id)
         if (token !== selectToken) return  // 竞态：期间又切换了方案，丢弃过期结果
-        this.planContexts[id] = { view: pv.view, hero: pv.hero, globals: pv.globals, hero_key: pv.hero_key, task_key: pv.task_key, last_modified: pv.last_modified }
+        this.planContexts[id] = { view: pv.view, hero: pv.hero, globals: pv.globals, hero_key: pv.hero_key, task_key: pv.task_key, last_modified: pv.last_modified, orphans: pv.orphans ?? [] }
         applyDraft(this, draftFromPlanData(typeOfTaskKey(pv.task_key), pv))
       } catch (e) {
         console.error('加载方案配置失败，回退类型基线', e)
@@ -1206,7 +1210,7 @@ export const useMockStore = defineStore('mock', {
     bootInit() {
       if (boot.firstPlanview && boot.profiles.length) {
         const fid = String(boot.profiles[0].id)
-        this.planContexts[fid] = { view: boot.firstPlanview.view, hero: boot.firstPlanview.hero, globals: boot.firstPlanview.globals, hero_key: boot.firstPlanview.hero_key, task_key: boot.firstPlanview.task_key, last_modified: boot.firstPlanview.last_modified }
+        this.planContexts[fid] = { view: boot.firstPlanview.view, hero: boot.firstPlanview.hero, globals: boot.firstPlanview.globals, hero_key: boot.firstPlanview.hero_key, task_key: boot.firstPlanview.task_key, last_modified: boot.firstPlanview.last_modified, orphans: boot.firstPlanview.orphans ?? [] }
         applyDraft(this, draftFromPlanData(typeOfTaskKey(boot.firstPlanview.task_key), boot.firstPlanview))
       }
       if (boot.profiles.length) this.activePlanId = String(boot.profiles[0].id)
@@ -1256,7 +1260,7 @@ export const useMockStore = defineStore('mock', {
       const r = await api.savePlanview({ profile_id: Number(id), ...payload })
       // 保存后重载真实视图：草稿与落库结果对齐（服务端规范化即真相），重置保存点
       const pv = await api.planview(id)
-      this.planContexts[id] = { view: pv.view, hero: pv.hero, globals: pv.globals, hero_key: pv.hero_key, task_key: pv.task_key, last_modified: pv.last_modified }
+      this.planContexts[id] = { view: pv.view, hero: pv.hero, globals: pv.globals, hero_key: pv.hero_key, task_key: pv.task_key, last_modified: pv.last_modified, orphans: pv.orphans ?? [] }
       applyDraft(this, draftFromPlanData(typeOfTaskKey(pv.task_key), pv))
       // 侧栏英雄显示同步
       for (const g of this.planGroups) {
@@ -1382,6 +1386,18 @@ export const useMockStore = defineStore('mock', {
         const pl = g.plans.find((x: any) => x.id === id)
         if (pl) { pl.running = false; break }
       }
+    },
+    // 删除失效补丁（单行），并同步当前上下文
+    async deleteOrphan(oid: number) {
+      await api.deleteOverrideById(oid)
+      const ctx = this.planContexts[this.activePlanId]
+      if (ctx?.orphans) ctx.orphans = ctx.orphans.filter((o: any) => o.id !== oid)
+    },
+    // 失效补丁重指定到新作用域（global 或 profile:<id>）
+    async reassignOrphan(oid: number, scope: string) {
+      await api.reassignOverride(oid, scope)
+      const ctx = this.planContexts[this.activePlanId]
+      if (ctx?.orphans) ctx.orphans = ctx.orphans.filter((o: any) => o.id !== oid)
     },
     async removePlan(id: string) {
       try {
