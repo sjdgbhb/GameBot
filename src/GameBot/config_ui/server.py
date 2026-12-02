@@ -1,11 +1,9 @@
-"""配置器原型服务 — 方案管理 + 合并配置树 + 补丁编辑 API。
+"""配置器服务 — 方案管理 + 合并配置树 + 补丁编辑 + schema + 启动集成 API。
 
 启动：uv run python -m GameBot.config_ui.server（默认 127.0.0.1:18099）
 
-原型边界：
-- 单文件前端（static/index.html，vanilla JS），验证交互概念后迁移 Vue3；
-- schema 自动生成（注释/约束提取）不在原型范围，类型从合并值推断；
-- 不做任务启动集成，纯配置浏览/编辑演示。
+前端为 Vue3（frontend/，构建产物 dist/ 由本服务托管）。
+已否决的 vanilla 继承树原型已废弃删除，不得回退。
 """
 
 import sqlite3
@@ -44,7 +42,6 @@ from GameBot.utils.file_io import load_toml
 
 TASKS_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "tasks"
 HEROES_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "heroes"
-STATIC_DIR = Path(__file__).parent / "static"
 
 # 危险字段清单走 TOML 配置而非硬编码（4.3）
 _UI_CONFIG = (load_toml(Path(__file__).parent / "config_ui.toml") or {}).get("this", {})
@@ -364,13 +361,13 @@ DIST_DIR = Path(__file__).parent / "frontend" / "dist"
 
 @app.get("/")
 def index():
-    """优先服务 Vue 构建产物；未构建时回退原型静态页。"""
-    if (DIST_DIR / "index.html").exists():
-        return FileResponse(DIST_DIR / "index.html")
-    return FileResponse(STATIC_DIR / "index.html")
+    """服务 Vue 构建产物；未构建时提示先构建前端。"""
+    page = DIST_DIR / "index.html"
+    if not page.exists():
+        raise HTTPException(503, "前端未构建：先在 config_ui/frontend 执行 npm run build")
+    return FileResponse(page)
 
 
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 if (DIST_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=DIST_DIR / "assets"), name="assets")
 
