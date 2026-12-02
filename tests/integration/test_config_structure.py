@@ -377,16 +377,6 @@ class TestEndlessOptimizationConfig:
         cr = data.get("this", {}).get("claim_registry", {})
         assert "lock_timeout_ms" in cr, "base.claim_registry 应含 lock_timeout_ms"
 
-    # I-03: endless 变体 target_player 可读取
-    def test_endless_variant_target_player(self):
-        """endless 变体配置应含非空 target_player（多开认领依据）。"""
-        variants = sorted(p for p in _TASKS_DIR.glob("endless/endless_*.toml") if p.stem != "endless_single")
-        assert variants, "应存在 endless 变体配置"
-        for path in variants:
-            with open(path, "rb") as f:
-                data = tomllib.load(f)
-            section = _find_task_section(data)
-            assert section.get("target_player"), f"{path.name} 应含非空 target_player"
 
 
 # ── 任务配置闭包完整性（load_task 真实加载） ──

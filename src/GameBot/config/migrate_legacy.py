@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .store import connect, create_account, create_profile, upsert_override
-from .store.repo import get_account, list_profiles
+from .store.repo import get_account, list_profiles, update_account
 
 # 变体 TOML 顶级段 → 补丁路径前缀的映射（[this] 单独处理）
 _SECTION_PREFIX = {
@@ -218,13 +218,22 @@ def migrate_variants(
                     hero = h  # 基命中的是适配文件 <任务>_<英雄>，英雄入方案列
                 break
 
+        # 浮窗 y 属账号级字段（accounts.float_y），不落方案补丁——
+        # 旧变体因无账号概念才写在任务变体里；同账号多变体一致，取先见值
+        float_y = next((val for leaf, val in leaf_rows if leaf == "base.float_window.y"), None)
+
         report.append(f"变体 {v['path'].name} → 方案「{profile_name}」（账号 {player}，任务 {base_task_key}，英雄 {hero or '跟随任务链'}）")
         if dry_run:
             conn_readonly = conn
         if not dry_run:
             if get_account(conn, player) is None:
-                create_account(conn, player)
+                create_account(conn, player, float_y=int(float_y) if float_y is not None else 100)
                 stats["accounts"] += 1
+            elif float_y is not None:
+                acc = get_account(conn, player)
+                if acc["float_y"] != int(float_y):
+                    update_account(conn, player, float_y=int(float_y))
+                    report.append(f"  账号 {player} float_y 校正为 {int(float_y)}")
             # 同名方案已存在则跳过（幂等重跑）
             existing = [p for p in list_profiles(conn) if p["name"] == profile_name]
             if existing:
@@ -239,6 +248,8 @@ def migrate_variants(
         seen = set()
         for leaf, value in leaf_rows:
             path = leaf_to_patch_path(leaf, task_ns)
+            if leaf == "base.float_window.y":
+                continue  # 已提为账号字段
             scope = f"profile:{pid}"
             key = (scope, path)
             if key in seen:

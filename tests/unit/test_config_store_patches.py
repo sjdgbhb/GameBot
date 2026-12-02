@@ -553,64 +553,81 @@ from GameBot.config.migrate_legacy import run_migration
 
 
 class TestMigrateLegacy:
-    DATA_DIR = __import__("pathlib").Path(__file__).parent.parent.parent / "src" / "GameBot" / "config" / "data"
+    """迁移工具测试——合成配置树夹具（真实变体已随旧机制废弃删除）。"""
 
-    def test_real_data_migration(self, tmp_path):
-        """用真实 config/data 变体跑迁移：账号/方案/补丁生成且抽查一致。"""
+    @staticmethod
+    def _make_tree(tmp_path):
+        """构造迷你配置树：endless 基任务 + 玩家变体 + shaman 英雄适配链。"""
+        def w(rel, content):
+            f = tmp_path / "data" / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(content, encoding="utf-8")
+        T = "war3/jiubing2/tasks"
+        w("war3/jiubing2/heroes/shaman.toml", "extends = []" + chr(10) + "[this]" + chr(10) + 'name = "萨满"' + chr(10))
+        w(f"{T}/endless/endless.toml", 'extends = []' + chr(10) + '[this]' + chr(10) + 'name = "多局无尽"' + chr(10) + 'games = 8' + chr(10) + '[task]' + chr(10) + 'wait_time = 180' + chr(10))
+        w(f"{T}/endless/endless_single.toml", 'extends = []' + chr(10) + '[this]' + chr(10) + 'name = "单局无尽"' + chr(10))
+        w(f"{T}/endless/endless_善木木.toml", 'extends = ["war3.jiubing2.tasks.endless.endless"]' + chr(10) + '[base.float_window]' + chr(10) + 'y = 500' + chr(10) + '[this]' + chr(10) + 'games = 16' + chr(10) + 'target_player = "善木木"' + chr(10) + '[war3]' + chr(10) + 'bind_mode = "background"' + chr(10))
+        w(f"{T}/endless/endless_single_善木木.toml", 'extends = ["war3.jiubing2.tasks.endless.endless_single"]' + chr(10) + '[this]' + chr(10) + 'target_player = "善木木"' + chr(10))
+        w(f"{T}/others/upgrade_stigmata.toml", 'extends = []' + chr(10) + '[this]' + chr(10) + 'name = "升级圣痕"' + chr(10))
+        w(f"{T}/others/upgrade_stigmata_shaman.toml", 'extends = ["war3.jiubing2.tasks.others.upgrade_stigmata"]' + chr(10) + '[this]' + chr(10) + 'combat_mode = "全程平A"' + chr(10))
+        w(f"{T}/others/upgrade_stigmata_shaman_岁月神偷.toml", 'extends = ["war3.jiubing2.tasks.others.upgrade_stigmata_shaman"]' + chr(10) + '[this]' + chr(10) + 'target_player = "岁月神偷"' + chr(10))
+        return tmp_path / "data"
+
+    def test_migration_accounts_profiles_patches(self, tmp_path):
+        """账号/方案/补丁生成且抽查一致。"""
         conn = connect(tmp_path / "mig.db")
-        stats, report = run_migration(conn, self.DATA_DIR, None)
-        # 账号生成
+        stats, _report = run_migration(conn, self._make_tree(tmp_path), None)
         nicks = {a["nickname"] for a in conn.execute("SELECT nickname FROM accounts").fetchall()}
-        assert "善木木" in nicks and "岁月神偷" in nicks
-        # 方案生成且绑定正确任务
+        assert nicks == {"善木木", "岁月神偷"}
         profiles = {p[0]: (p[1], p[2], p[3]) for p in conn.execute("SELECT name, task, account, hero FROM profiles").fetchall()}
         assert profiles["endless_善木木"][0] == "endless.endless"
         assert profiles["endless_single_善木木"][0] == "endless.endless_single"  # 最长基匹配
         assert profiles["upgrade_stigmata_shaman_岁月神偷"][0] == "others.upgrade_stigmata"
         assert profiles["upgrade_stigmata_shaman_岁月神偷"][2] == "shaman"  # 英雄入列
-        # 补丁抽查：endless_善木木 games=8
-        pid = conn.execute("SELECT id FROM profiles WHERE name='endless_善木木'").fetchone()[0]
-        row = conn.execute(
-            "SELECT value FROM overrides WHERE scope=? AND path=?",
-            (f"profile:{pid}", "war3.jiubing2.tasks.endless.endless.games"),
-        ).fetchone()
-        assert row is not None and json.loads(row[0]) == 8
-        # 适配层路线点入库（萨满黑石点位）
-        pid2 = conn.execute("SELECT id FROM profiles WHERE name='upgrade_stigmata_shaman_岁月神偷'").fetchone()[0]
-        row2 = conn.execute(
-            "SELECT value FROM overrides WHERE scope=? AND path=?",
-            (f"profile:{pid2}", "war3.jiubing2.tasks.atomic.blackstone_gate_harassment.points"),
-        ).fetchone()
-        assert row2 is not None
-        points = json.loads(row2[0])
-        assert any("闪电护盾" in json.dumps(a, ensure_ascii=False) for p in points for a in p.get("actions", [{"type":""}]))
+        pid = conn.execute("SELECT id FROM profiles WHERE name=?", ("endless_善木木",)).fetchone()[0]
+        row = conn.execute("SELECT value FROM overrides WHERE scope=? AND path=?",
+            (f"profile:{pid}", "war3.jiubing2.tasks.endless.endless.games")).fetchone()
+        assert row is not None and json.loads(row[0]) == 16
+        pid2 = conn.execute("SELECT id FROM profiles WHERE name=?", ("upgrade_stigmata_shaman_岁月神偷",)).fetchone()[0]
+        row2 = conn.execute("SELECT value FROM overrides WHERE scope=? AND path=?",
+            (f"profile:{pid2}", "war3.jiubing2.tasks.others.upgrade_stigmata.combat_mode")).fetchone()
+        assert row2 is not None and json.loads(row2[0]) == "全程平A"
+        conn.close()
+
+    def test_float_window_y_becomes_account_field(self, tmp_path):
+        """float_window.y 提为账号 float_y，不落方案补丁。"""
+        conn = connect(tmp_path / "mig.db")
+        run_migration(conn, self._make_tree(tmp_path), None)
+        acc = conn.execute("SELECT float_y FROM accounts WHERE nickname=?", ("善木木",)).fetchone()
+        assert acc[0] == 500
+        n = conn.execute("SELECT COUNT(*) FROM overrides WHERE path=?", ("base.float_window.y",)).fetchone()[0]
+        assert n == 0
         conn.close()
 
     def test_report_lines_for_manual_check(self, tmp_path):
-        """3.5 核对报告：逐条转换对照（原文件键路径 → DB scope/path/value）。"""
+        """核对报告逐条对照（原文件键路径 → DB scope/path/value）。"""
         conn = connect(tmp_path / "mig2.db")
-        _stats, report = run_migration(conn, self.DATA_DIR, None)
-        text = "\n".join(report)
-        assert "endless_善木木.toml:war3.bind_mode →" in text  # 原文件键路径
-        assert "profile:" in text and "war3.bind_mode" in text  # DB scope/path
+        _stats, report = run_migration(conn, self._make_tree(tmp_path), None)
+        text = chr(10).join(report)
+        assert "endless_善木木.toml:war3.bind_mode →" in text
+        assert "profile:" in text and "war3.bind_mode" in text
         conn.close()
 
     def test_migration_idempotent(self, tmp_path):
         """幂等：重复跑不重复建方案。"""
         conn = connect(tmp_path / "mig3.db")
-        run_migration(conn, self.DATA_DIR, None)
+        data = self._make_tree(tmp_path)
+        run_migration(conn, data, None)
         n1 = len(list_profiles(conn))
-        stats2, _ = run_migration(conn, self.DATA_DIR, None)
-        n2 = len(list_profiles(conn))
-        assert n1 == n2 and stats2["variants"]["skipped"] == n1
+        stats2, _ = run_migration(conn, data, None)
+        assert len(list_profiles(conn)) == n1 and stats2["variants"]["skipped"] == n1
         conn.close()
 
     def test_base_task_keys_not_migrated(self, tmp_path):
-        """基任务出厂层键不进补丁：personal_善木木 只有 bind 类差异，无 task_times。"""
+        """基任务出厂层键不进补丁。"""
         conn = connect(tmp_path / "mig4.db")
-        run_migration(conn, self.DATA_DIR, None)
-        pid = conn.execute("SELECT id FROM profiles WHERE name='personal_善木木'").fetchone()[0]
+        run_migration(conn, self._make_tree(tmp_path), None)
+        pid = conn.execute("SELECT id FROM profiles WHERE name=?", ("endless_single_善木木",)).fetchone()[0]
         rows = conn.execute("SELECT path FROM overrides WHERE scope=?", (f"profile:{pid}",)).fetchall()
-        paths = [r[0] for r in rows]
-        assert not any("task_times" in p for p in paths)  # 基任务键未误迁移
+        assert not any("wait_time" in r[0] or r[0].endswith(".name") for r in rows)
         conn.close()
