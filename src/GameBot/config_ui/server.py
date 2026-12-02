@@ -36,6 +36,7 @@ from GameBot.config.store import (
 from GameBot.config.store.repo import get_profile
 from GameBot.config.system.core import config as cfg_singleton
 from GameBot.config.schema_gen import generate_schema
+from GameBot.config_ui.snapshot import build_snapshot
 from GameBot.config.store.backup import export_data, import_data
 from GameBot.config_ui.launcher import process_manager
 from GameBot.utils.file_io import load_toml
@@ -284,6 +285,14 @@ def api_schema(task_id: str):
     if schema is None:
         raise HTTPException(404, f"任务不存在: {task_id}")
     return schema
+
+
+# ------------------------------ 配置快照（5.1 前端数据源） ------------------------------
+
+@app.get("/api/snapshot")
+def api_snapshot():
+    """前端编辑数据源：物品表/英雄池/场景/任务合并视图全量快照（实时构建）。"""
+    return build_snapshot()
 
 
 # ------------------------------ 元数据（危险字段等，4.3） ------------------------------
