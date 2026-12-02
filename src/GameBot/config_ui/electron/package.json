@@ -1,0 +1,40 @@
+{
+  "name": "gamebot-config-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GameBot 配置器桌面壳",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "node dev.cjs",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.gamebot.configui",
+    "productName": "GameBot 配置器",
+    "files": [
+      "main.cjs",
+      "preload.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ]
+    },
+    "portable": {
+      "artifactName": "GameBot配置器-.exe"
+    }
+  }
+}

@@ -1,10 +1,24 @@
 // 配置器后端 API 客户端——所有端点调用唯一入口，禁止组件内直接 fetch
 const BASE = '/api'
 
+// Electron 壳令牌：主进程以 ?token= 启动页加载，取出后内存保存并抹掉地址栏痕迹
+const TOKEN = (() => {
+  const q = new URLSearchParams(location.search).get('token')
+  if (q) {
+    sessionStorage.setItem('cfg-token', q)
+    history.replaceState(null, '', location.pathname)
+    return q
+  }
+  return sessionStorage.getItem('cfg-token') ?? ''
+})()
+
 async function req<T = any>(method: string, path: string, body?: any): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (TOKEN) headers['x-config-token'] = TOKEN
   const r = await fetch(BASE + path, {
     method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    headers: Object.keys(headers).length ? headers : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined
   })
   if (!r.ok) {

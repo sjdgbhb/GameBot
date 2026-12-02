@@ -677,7 +677,32 @@ if (DIST_DIR / "assets").exists():
 
 
 def main():
-    uvicorn.run(app, host="127.0.0.1", port=18099, log_level="info")
+    import argparse
+    parser = argparse.ArgumentParser(description="GameBot 配置器后端")
+    parser.add_argument("--port", type=int, default=18099)
+    # Electron 壳注入的访问令牌：非空时 /api 需携带 x-config-token 头或 token 查询参数
+    parser.add_argument("--token", default="")
+    args = parser.parse_args()
+    if args.token:
+        _install_token_guard(args.token)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+
+
+def _install_token_guard(token: str):
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    @app.middleware("http")
+    async def token_guard(request: Request, call_next):
+        # 只拦 /api：页面与静态资源不鉴权（随机端口+loopback，页面本身无敏感信息）
+        if request.url.path.startswith("/api"):
+            ok = (
+                request.headers.get("x-config-token") == token
+                or request.query_params.get("token") == token
+            )
+            if not ok:
+                return JSONResponse({"detail": "未授权"}, status_code=401)
+        return await call_next(request)
 
 
 if __name__ == "__main__":
