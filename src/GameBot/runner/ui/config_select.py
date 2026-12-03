@@ -1,17 +1,19 @@
-"""EXE 启动配置选择窗口 — 与浮窗同一套暗黑风格（runner/ui/theme.py）。
+"""EXE 启动方案选择窗口 — 与浮窗同一套暗黑风格（runner/ui/theme.py）。
 
 入口流程：
-1. list_task_options   — 列出 exe 同目录的配置文件（基础 + 变体）
-2. select_task_config  — 弹出选择窗口；确认时按 target_player/文件名拿
-   实例互斥锁（同一配置只允许一个实例运行），返回 (显示名, 配置路径)
+1. list_profile_options — 从用户配置库读取该任务的方案列表（SQLite 用户层）
+2. select_profile       — 弹出选择窗口；确认时按方案 id 拿实例互斥锁
+   （同一方案只允许一个实例运行），返回方案行 dict
 
 交互：单击选中、双击/回车启动、上下键切换、ESC/关闭/取消退出。
+
+变体 TOML 扫描机制已废弃：方案（profile）为一等公民，账号/英雄/差异参数
+全部在用户配置库中，由配置器维护；exe 启动不再读 exe 目录下的变体文件。
 """
 
 import ctypes
 import sys
 import tkinter as tk
-from pathlib import Path
 from typing import List, Optional, Tuple
 
 from GameBot.runner.ui.theme import (
@@ -29,19 +31,17 @@ from GameBot.runner.ui.theme import (
     set_dpi_aware,
 )
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
-
 _INSTANCE_MUTEXES: List[int] = []  # 持有句柄防 GC；进程退出时内核自动释放
 _WIN_W = 400
 _ROW_H = 36
 _MAX_VISIBLE_ROWS = 8
 
+# 无方案回退项：纯出厂继承链运行（无账号/补丁），保留单开默认用法
+DEFAULT_OPTION_LABEL = "默认配置（无方案·单开）"
+
 
 def _acquire_instance_mutex(key: str) -> int:
-    """同一配置只允许一个实例运行：成功返回互斥锁句柄，已被占用返回 0。"""
+    """同一方案只允许一个实例运行：成功返回互斥锁句柄，已被占用返回 0。"""
     handle = ctypes.windll.kernel32.CreateMutexW(None, False, f"GameBot_task_{key}")
     if not handle:
         return 0
@@ -51,57 +51,49 @@ def _acquire_instance_mutex(key: str) -> int:
     return handle
 
 
-def read_target_player(path: Path, task_group: str, base_task_leaf: str) -> str:
-    """读取配置文件的 [tasks.<组>.<任务>] target_player（用于显示与实例锁）。"""
+def list_profile_options(task_key: str, conn=None) -> Tuple[List[Tuple[str, Optional[dict]]], str]:
+    """[(显示名, 方案行 或 None)]：DB 该任务启用方案 + 置顶默认配置回退项。
+
+    :return: (选项列表, 错误提示)；库不可用/查询失败时错误提示非空，
+        列表仅剩默认配置回退项（不阻断单开应急使用）
+    """
+    options: List[Tuple[str, Optional[dict]]] = [(DEFAULT_OPTION_LABEL, None)]
+    error = ""
     try:
-        with open(path, "rb") as f:
-            data = tomllib.load(f)
-    except Exception:
-        return ""
-    return data.get("tasks", {}).get(task_group, {}).get(base_task_leaf, {}).get("target_player", "")
+        from GameBot.config.store import connect as open_db, list_profiles
+
+        own = conn is None
+        if own:
+            conn = open_db()
+        try:
+            rows = [p for p in list_profiles(conn, task=task_key) if p.get("enabled", 1)]
+        finally:
+            if own:
+                conn.close()
+        for p in rows:
+            account = p.get("account") or ""
+            label = f"{p['name']}（{account}）" if account else p["name"]
+            options.append((label, p))
+    except Exception as exc:
+        error = f"读取用户配置库失败：{exc}"
+    return options, error
 
 
-def list_task_options(exe_dir: Path, base_config_name: str, display_prefix: str) -> List[Tuple[str, Optional[Path]]]:
-    """[(显示名, 配置路径)]：基础配置（单开）+ 同目录全部变体（<显示名>_<玩家>.toml，多开）。"""
-    options = []
-    base = exe_dir / base_config_name
-    if base.exists():
-        options.append((f"{base.name}（单开）", base))
-    for f in sorted(exe_dir.glob(f"{display_prefix}_*.toml")):
-        options.append((f"{f.name}（多开）", f))
-    if not options:
-        options.append((f"{display_prefix}（未找到配置文件，使用默认配置）", None))
-    return options
+def select_profile(task_key: str, display_prefix: str) -> Tuple[Optional[dict], str]:
+    """弹出方案选择窗口，返回 (方案行 或 None, 显示标签)；取消返回 (None, "")。
 
-
-def _split_label(label: str) -> Tuple[str, str]:
-    """ "钓鱼.toml（单开）" → ("钓鱼.toml", "单开")；无括号标签返回 (原文, "")。"""
-    if label.endswith("）") and "（" in label:
-        name, tag = label[:-1].rsplit("（", 1)
-        return name, tag
-    return label, ""
-
-
-def select_task_config(
-    exe_dir: Path,
-    base_config_name: str,
-    display_prefix: str,
-    task_group: str,
-    base_task_leaf: str,
-) -> Optional[Tuple[str, Optional[Path]]]:
-    """弹出配置选择窗口，返回 (显示名, 配置路径)；取消返回 None。
-
-    确认时校验实例互斥锁：有 target_player 按玩家名判重，否则按文件名判重；
+    方案行为 None 表示选择了默认配置（无方案·纯出厂链）。
+    确认时校验实例互斥锁：按方案 id 判重（默认配置按任务键）；
     已被占用则在窗口内显示错误提示（不弹系统对话框，保持风格一致）。
     """
-    options = list_task_options(exe_dir, base_config_name, display_prefix)
-    chosen: List[Tuple[str, Optional[Path]]] = []
+    options, load_error = list_profile_options(task_key)
+    chosen: List[Tuple[Optional[dict], str]] = []
 
     set_dpi_aware()
     root, inner = make_frameless_window()
-    make_title_bar(root, inner, f"{display_prefix} · 选择配置", on_close=root.destroy)
+    make_title_bar(root, inner, f"{display_prefix} · 选择方案", on_close=root.destroy)
 
-    tk.Label(inner, text="选择要运行的配置", bg=BG, fg=TEXT_DIM, font=(FONT, 9), anchor="w").pack(
+    tk.Label(inner, text="选择要运行的方案（配置器中维护）", bg=BG, fg=TEXT_DIM, font=(FONT, 9), anchor="w").pack(
         fill=tk.X, padx=16, pady=(14, 8)
     )
 
@@ -117,7 +109,7 @@ def select_task_config(
         list_canvas.bind_all("<MouseWheel>", lambda e: list_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
 
     rows: List[dict] = []
-    state = {"sel": 0}
+    state = {"sel": 1 if len(options) > 1 else 0}  # 有方案时默认选中第一个方案而非回退项
 
     def _paint(i: int):
         r = rows[i]
@@ -148,7 +140,14 @@ def select_task_config(
         rows[i]["hover"] = on
         _paint(i)
 
-    for i, (label, _path) in enumerate(options):
+    def _split_label(label: str) -> Tuple[str, str]:
+        """"方案名（账号）" → ("方案名", "账号")；无括号标签返回 (原文, "")。"""
+        if label.endswith("）") and "（" in label:
+            name, tag = label[:-1].rsplit("（", 1)
+            return name, tag
+        return label, ""
+
+    for i, (label, _profile) in enumerate(options):
         name, tag = _split_label(label)
         row = tk.Frame(rows_box, bg=BG, height=_ROW_H, cursor="hand2")
         row.pack(fill=tk.X, pady=1)
@@ -166,23 +165,24 @@ def select_task_config(
             w.bind("<Enter>", lambda _e, k=i: _set_hover(k, True))
             w.bind("<Leave>", lambda _e, k=i: _set_hover(k, False))
 
-    error_label = tk.Label(inner, text="", bg=BG, fg=DANGER, font=(FONT, 9), anchor="w")
+    error_label = tk.Label(inner, text=load_error, bg=BG, fg=DANGER, font=(FONT, 9), anchor="w")
     error_label.pack(fill=tk.X, padx=16, pady=(6, 0))
 
     def _ok():
-        label, cfg_path = options[state["sel"]]
-        # 同一配置不可重复启动：有 target_player 按玩家名判重，否则按文件名
-        target_player = read_target_player(cfg_path, task_group, base_task_leaf) if cfg_path else ""
-        handle = _acquire_instance_mutex(target_player or (cfg_path.stem if cfg_path else "default"))
+        label, profile = options[state["sel"]]
+        # 同一方案不可重复启动：按方案 id 判重；默认配置按任务键判重
+        mutex_key = f"profile_{profile['id']}" if profile else f"default_{task_key}"
+        handle = _acquire_instance_mutex(mutex_key)
         if not handle:
             error_label.config(text=f"「{_split_label(label)[0]}」已在运行中")
             return
         _INSTANCE_MUTEXES.append(handle)
-        # 配置一经确认就切换到任务日志：后续用户配置加载/检查日志不再写入全局默认文件
+        # 方案一经确认就切换到任务日志：后续加载/检查日志不再写入全局默认文件
         from GameBot.utils.logger import setup_log_file
 
-        setup_log_file(f"{display_prefix}-{target_player}" if target_player else display_prefix)
-        chosen.append((label, cfg_path))
+        account = (profile or {}).get("account") or ""
+        setup_log_file(f"{display_prefix}-{account}" if account else display_prefix)
+        chosen.append((profile, label))
         root.destroy()
 
     btns = tk.Frame(inner, bg=BG)
@@ -206,4 +206,4 @@ def select_task_config(
     root.after(50, root.focus_force)
 
     root.mainloop()
-    return chosen[0] if chosen else None
+    return chosen[0] if chosen else (None, "")

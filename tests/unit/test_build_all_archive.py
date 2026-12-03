@@ -48,10 +48,11 @@ def test_release_archive_uses_7z_and_filters_non_release_files(tmp_path):
         names = set(archive.getnames())
 
     assert f"{build_all.PACKAGE_NAME}/多局无尽.exe" in names
-    assert f"{build_all.PACKAGE_NAME}/多局无尽.toml" in names
-    assert f"{build_all.PACKAGE_NAME}/多局无尽_玩家名.toml" in names
     assert f"{build_all.PACKAGE_NAME}/_internal/test.dll" in names
     assert f"{build_all.PACKAGE_NAME}/版本更新说明.txt" in names
+    # 用户层 TOML 机制已废：基础/示例变体/真实玩家变体一律不进包（配置统一在用户配置库）
+    assert f"{build_all.PACKAGE_NAME}/多局无尽.toml" not in names
+    assert f"{build_all.PACKAGE_NAME}/多局无尽_玩家名.toml" not in names
     assert f"{build_all.PACKAGE_NAME}/多局无尽_善木木.toml" not in names
     assert f"{build_all.PACKAGE_NAME}/logs/run.log" not in names
 

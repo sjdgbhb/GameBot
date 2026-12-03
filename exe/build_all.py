@@ -59,8 +59,6 @@ TASKS = [
         "name": "多局无尽",
         "spec": "exe/endless/endless_exe.spec",
         "task_ns": "war3.jiubing2.tasks.endless.endless",
-        "config_src": "exe/endless/config.toml",
-        "config_dst": "多局无尽.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": True,
@@ -71,8 +69,6 @@ TASKS = [
         "name": "单局无尽",
         "spec": "exe/endless_single/endless_single_exe.spec",
         "task_ns": "war3.jiubing2.tasks.endless.endless_single",
-        "config_src": "exe/endless_single/config.toml",
-        "config_dst": "单局无尽.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": True,
@@ -83,8 +79,6 @@ TASKS = [
         "name": "钓鱼",
         "spec": "exe/fishing/fishing_exe.spec",
         "task_ns": "war3.jiubing2.tasks.others.fishing",
-        "config_src": "exe/fishing/config.toml",
-        "config_dst": "钓鱼.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": False,
@@ -95,8 +89,6 @@ TASKS = [
         "name": "刷局数",
         "spec": "exe/game_count/game_count_exe.spec",
         "task_ns": "war3.jiubing2.tasks.others.game_count",
-        "config_src": "exe/game_count/config.toml",
-        "config_dst": "刷局数.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": True,
@@ -110,8 +102,6 @@ TASKS = [
         "name": "刷装备",
         "spec": "exe/patrol_loot/patrol_loot_exe.spec",
         "task_ns": "war3.jiubing2.tasks.others.patrol_loot",
-        "config_src": "exe/patrol_loot/config.toml",
-        "config_dst": "刷装备.toml",
         "needs_inference": True,
         "needs_models": True,
         "needs_images": False,
@@ -122,8 +112,6 @@ TASKS = [
         "name": "升级圣痕",
         "spec": "exe/upgrade_stigmata/upgrade_stigmata_exe.spec",
         "task_ns": "war3.jiubing2.tasks.others.upgrade_stigmata",
-        "config_src": "exe/upgrade_stigmata/config.toml",
-        "config_dst": "升级圣痕.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": False,
@@ -134,8 +122,6 @@ TASKS = [
         "name": "每日声望",
         "spec": "exe/daily_reputation/daily_reputation_exe.spec",
         "task_ns": "war3.jiubing2.tasks.reputation.daily_reputation",
-        "config_src": "exe/daily_reputation/config.toml",
-        "config_dst": "每日声望.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": False,
@@ -146,8 +132,6 @@ TASKS = [
         "name": "圣骑士风龙",
         "spec": "exe/paladin_wind_dragon/paladin_wind_dragon_exe.spec",
         "task_ns": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon",
-        "config_src": "exe/paladin_wind_dragon/config.toml",
-        "config_dst": "圣骑士风龙.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": True,
@@ -163,8 +147,6 @@ TASKS = [
         "name": "个人成就",
         "spec": "exe/personal/personal_exe.spec",
         "task_ns": "war3.jiubing2.tasks.achievements.personal",
-        "config_src": "exe/personal/config.toml",
-        "config_dst": "个人成就.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": False,
@@ -175,8 +157,6 @@ TASKS = [
         "name": "节日活动",
         "spec": "exe/ingame_special/ingame_special_exe.spec",
         "task_ns": "war3.jiubing2.tasks.festival.ingame_special",
-        "config_src": "exe/ingame_special/config.toml",
-        "config_dst": "节日活动.toml",
         "needs_inference": True,
         "needs_models": False,
         "needs_images": False,
@@ -184,19 +164,6 @@ TASKS = [
         "external_task_toml": None,
     },
 ]
-
-# 示例变体占位玩家名：只有 <显示名>_玩家名.toml 进入安装包；
-# 真实玩家变体保留在本机仓库，不随包分发
-EXAMPLE_PLAYER = "玩家名"
-
-
-def _variant_player_of(stem: str, display: str):
-    """<显示名>_<玩家> 形式的 exe 用户变体返回玩家名，否则返回 None。"""
-    prefix = f"{display}_"
-    if stem.startswith(prefix):
-        return stem[len(prefix) :]
-    return None
-
 
 def _config_file_for(config_dir: Path, name: str) -> Path:
     """配置名 → 文件路径（与 config loader 的三级回退一致）。"""
@@ -284,17 +251,9 @@ def _generated_entries(project_root: Path) -> set:
     names = {"_internal", "dm", "dm_bridge", "resources", "build_info.json", PACKAGE_RELEASE_NOTES, *PACKAGE_DOCS}
     for task in TASKS:
         names.add(f"{task['name']}.exe")
-        if not task.get("config_src"):
-            continue
-        names.add(task["config_dst"])
         ext = task.get("external_task_toml")
         if ext:
             names.add(ext[1])
-        # 变体配置：源目录里的 <显示名>_<玩家>.toml（含真实玩家变体，旧包里可能残留）
-        display = Path(task["config_dst"]).stem
-        config_src = project_root / task["config_src"]
-        for extra in config_src.parent.glob(f"{display}_*.toml"):
-            names.add(extra.name)
     return names
 
 
@@ -419,7 +378,6 @@ def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, in
     stem = _artifact_stem(info)
     archive_path = dist_dir / f"{stem}.7z"
     allowed_entries = _generated_entries(project_root)
-    displays = [Path(t["config_dst"]).stem for t in TASKS if t.get("config_dst")]
     skipped = 0
     if archive_path.exists():
         archive_path.unlink()
@@ -435,14 +393,6 @@ def _create_release_archive(project_root: Path, exe_dir: Path, pkg_dir: Path, in
             if rel.parts[0] not in allowed_entries:
                 skipped += 1
                 continue
-            if item.parent == pkg_dir and item.suffix.lower() == ".toml":
-                player = next(
-                    (p for d in displays if (p := _variant_player_of(item.stem, d)) is not None),
-                    None,
-                )
-                if player is not None and player != EXAMPLE_PLAYER:
-                    skipped += 1
-                    continue
             arcname = Path(pkg_dir.name) / rel
             archive.write(item, arcname.as_posix())
 
@@ -676,27 +626,8 @@ def assemble(project_root: Path, exe_dir: Path):
                     shutil.copy2(src, images_dst / fname)
                     print(f"  复制: resources/images/{fname}")
 
-    # 3.5 复制各任务的配置文件（config.toml → <任务名>.toml；变体仅复制 <任务名>_玩家名.toml 示例，
-    # 真实玩家变体不进入安装包）
+    # 3.5 外部任务配置（external_task_toml；用户层 TOML 机制已废——配置统一走用户配置库）
     for task in TASKS:
-        if not task.get("config_src"):
-            continue
-        config_src = project_root / task["config_src"]
-        if config_src.exists():
-            _copy_toml_for_package(config_src, pkg_dir / task["config_dst"])
-            print(f"  复制: {task['config_dst']}")
-            display = Path(task["config_dst"]).stem
-            for extra in sorted(config_src.parent.glob("*.toml")):
-                if extra.name == config_src.name:
-                    continue
-                player = _variant_player_of(extra.stem, display)
-                if player != EXAMPLE_PLAYER:
-                    if player is not None:
-                        print(f"  剔除真实玩家变体: {extra.name}")
-                    continue
-                _copy_toml_for_package(extra, pkg_dir / extra.name)
-                print(f"  复制: {extra.name}")
-
         # 外部任务配置（external_task_toml，如刷装备的 patrol_loot.toml）
         ext = task.get("external_task_toml")
         if ext:
@@ -859,33 +790,6 @@ def update_task(project_root: Path, exe_dir: Path, task_name: str):
             shutil.rmtree(pkg_config_data)
         pkg_config_data.mkdir(parents=True, exist_ok=True)
         _copy_minimal_config_data(full_config_data, pkg_config_data)
-
-    # 4. 更新该任务的配置文件
-    if task.get("config_src"):
-        config_src = project_root / task["config_src"]
-        if config_src.exists():
-            _copy_toml_for_package(config_src, pkg_dir / task["config_dst"])
-            print(f"  更新: {task['config_dst']}")
-            # 同目录其余 toml 为变体配置（<任务名>_<玩家>.toml），仅复制 <任务名>_玩家名.toml 示例
-            display = Path(task["config_dst"]).stem
-            for extra in sorted(config_src.parent.glob("*.toml")):
-                if extra.name == config_src.name:
-                    continue
-                player = _variant_player_of(extra.stem, display)
-                if player != EXAMPLE_PLAYER:
-                    if player is not None:
-                        stale = pkg_dir / extra.name
-                        if stale.exists():
-                            stale.unlink()
-                            print(f"  删除真实玩家变体: {extra.name}")
-                    continue
-                _copy_toml_for_package(extra, pkg_dir / extra.name)
-                print(f"  更新: {extra.name}")
-        # 清理旧命名遗留：<任务名>_config.toml 已改为 <任务名>.toml
-        legacy = pkg_dir / f"{task['name']}_config.toml"
-        if legacy.exists():
-            legacy.unlink()
-            print(f"  删除旧配置: {legacy.name}")
 
     # 5. 更新该任务需要的资源文件
     if task.get("needs_images"):

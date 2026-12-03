@@ -117,6 +117,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         profile_id: Optional[int] = None,
         hero: str = "",
         patches: Optional[list] = None,
+        account_float_y: Optional[int] = None,
     ) -> None:
         """设置进程级用户层上下文——任务进程启动时调用一次，随后所有
         load_task 自动合并四级作用域补丁快照。
@@ -136,6 +137,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
             "profile_id": profile_id,
             "hero": hero or "",
             "patches": list(patches or []),
+            "account_float_y": account_float_y,
         }
         self._task_configs.clear()  # 上下文变更，缓存全部失效
 
@@ -163,6 +165,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
             hero=ctx.get("hero", ""),
             patches=ctx.get("patches") or [],
             account=ctx.get("account"),
+            account_float_y=ctx.get("account_float_y"),
             conn=None,  # 任务进程对库只读——失效校验执行但不写回 orphaned
         )
         # 缓存任务结果（含 provenance 与写入事件日志，供 explain/来源链查询）
@@ -176,6 +179,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         hero: str = "",
         patches: Optional[list] = None,
         account: Optional[str] = None,
+        account_float_y: Optional[int] = None,
         conn=None,
     ) -> Tuple[dict, Dict[str, List[str]], list]:
         """合并管线（load_task 与配置器 load_task_with_profile 共用的唯一真相）：
@@ -227,6 +231,16 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
             if isinstance(node, dict):
                 node["target_player"] = account
                 prov.setdefault(f"{task_name}.target_player", []).append("<派生:profile.account>")
+
+        # 第五步半：账号浮窗 y 派生注入——多开错位属账号级属性（accounts.float_y），
+        # 运行时只读 base.float_window.y，此处与 target_player 同机制派生
+        if account_float_y is not None:
+            base_node = result.setdefault("base", {})
+            if isinstance(base_node, dict):
+                fw = base_node.setdefault("float_window", {})
+                if isinstance(fw, dict):
+                    fw["y"] = account_float_y
+                    prov.setdefault("base.float_window.y", []).append("<派生:account.float_y>")
 
         # 将 kk.inventory_slots 注入 hero_cfg，供 get_inventory_hotkey(s) 查找快捷键
         self._inject_inventory_slots(result, prov)

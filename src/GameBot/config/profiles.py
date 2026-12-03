@@ -112,12 +112,20 @@ def activate_profile(cfg, conn, profile: dict) -> None:
     安装后所有 load_task 自动合并该方案的四级作用域补丁快照、
     英雄替换与 target_player 注入（快照固化，运行期间不回读库）。
     """
+    # 账号浮窗错位随快照固化（运行期间不回读库）
+    float_y = None
+    if profile.get("account"):
+        from .store import get_account
+        acc = get_account(conn, profile["account"])
+        if acc is not None:
+            float_y = acc.get("float_y")
     cfg.set_user_context(
         conn=conn,
         task=profile.get("task"),
         account=profile.get("account"),
         profile_id=profile.get("id"),
         hero=profile.get("hero", ""),
+        account_float_y=float_y,
     )
 
 

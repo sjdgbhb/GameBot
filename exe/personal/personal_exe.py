@@ -30,7 +30,6 @@ else:
 
 # ===== 2. 初始化配置系统（必须在导入其他 GameBot 模块之前）=====
 from GameBot.config import config
-from GameBot.config.system.remap import deep_merge, remap_user_cfg
 
 # 指向打包在 _internal 内的 TOML 配置文件
 config.config_path = BUNDLED_DIR
@@ -39,20 +38,14 @@ if getattr(sys, "frozen", False):
     config._project_root_override = EXE_DIR
 
 # ===== 3. 导入业务模块（此时 logger 会使用正确的 project_root）=====
-from GameBot.config import get_task_view, resolve_action_item_names, resolve_item_names
+from GameBot.config import get_task_view
 from GameBot.inference import get_inference_client
 from GameBot.runner.tasks.war3.jiubing2.achievements.personal import PersonalAchievementTask
-from GameBot.runner.ui import run_with_float_window, select_task_config
+from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import logger, setup_log_file
 from GameBot.utils.exception_handler import setup_global_exception_hook
 
-try:
-    import tomli
-except ImportError:
-    # Python 3.11+ 内置 tomllib
-    import tomllib as tomli
 
-BASE_CONFIG_NAME = "个人成就.toml"
 TASK_NS = "war3.jiubing2.tasks.achievements"
 TASK_GROUP = "achievements"  # 用户配置 [tasks.<组>.<任务>] 中的组名
 BASE_TASK_LEAF = "personal"
@@ -60,95 +53,15 @@ TASK_NAME = f"{TASK_NS}.{BASE_TASK_LEAF}"
 DISPLAY_PREFIX = "个人成就"
 
 
-def _read_toml(path: Path) -> dict:
-    """读取 TOML 文件，失败告警并返回空字典。"""
-    try:
-        with open(path, "rb") as f:
-            return tomli.load(f)
-    except Exception as exc:
-        logger.warning(f"读取配置文件失败 {path}: {exc}")
-        return {}
-
-
-def _load_user_config(cfg_path: Path | None) -> dict:
-    """读取用户配置：基础配置（个人成就.toml）先加载，选中的变体文件合并覆盖。
-
-    :param cfg_path: 选择窗口选定的配置文件；None 或基础配置本身时只加载基础配置。
-    """
-    merged: dict = {}
-    paths = []
-    base_path = EXE_DIR / BASE_CONFIG_NAME
-    if base_path.exists():
-        paths.append(base_path)
-    if cfg_path is not None and cfg_path != base_path:
-        paths.append(cfg_path)
-    if not paths:
-        logger.warning(f"未找到用户配置文件: {base_path}，将使用默认配置")
-        return {}
-    for p in paths:
-        deep_merge(merged, _read_toml(p))
-    logger.info(f"已加载用户配置: {', '.join(p.name for p in paths)}")
-    return merged
-
-
-
-
-# 用户配置顶层键 → 命名空间映射：war3/kk/base/web/hero 本就是顶层键；
-# dm/paths/inference/float_window 归属 base；其余（tasks/game/command/pet/chest/…）归属 war3.jiubing2
-# exe 环境路径覆盖：dm_bridge 子进程与 resources 均在 exe 同级目录
-_EXE_PATH_OVERRIDES = {
-    "base": {
-        "dm": {"dll_path": "dm", "python_path": "dm_bridge/dm_bridge.exe"},
-        "paths": {"resources_path": "resources"},
-        "inference": {"models_dir": "resources/models"},
-    },
-}
-
-
-def _apply_overrides(task_cfg: dict, user_cfg: dict):
-    """将用户配置覆盖与 exe 环境路径写入任务闭包及各自加载闭包的缓存。
-
-    load_task 按配置名缓存闭包 dict（同一对象引用）；dm_bridge 启动参数、
-    推理参数、日志目录等由各自模块另行 load_task("base"/"war3.jiubing2"/"kk")
-    获取，此处对这些常用闭包同步打补丁，使其读到 exe 环境路径。
-    """
-    # 0. 用户配置的简写顶层键重映射到新命名空间
-    user_cfg = remap_user_cfg(user_cfg)
-
-    # 1. 覆盖任务配置中的用户可调参数
-    deep_merge(task_cfg, user_cfg)
-
-    # 2. 覆盖 exe 环境的路径配置（与开发环境不同；dm/paths/inference 归属 base 命名空间）
-    deep_merge(task_cfg, _EXE_PATH_OVERRIDES)
-
-    # 3. 用户覆盖后补一次物品名 → item_id 解析（业务侧只读 item_id，无 id 兜底）
-    _j2 = task_cfg.get("war3", {}).get("jiubing2", {})
-    resolve_item_names(task_cfg.get("hero", {}).get("inventory", []), _j2.get("items", []))
-    resolve_action_item_names(_j2.get("tasks", {}), _j2.get("items", []))
-
-    # 4. 同步补丁到各自加载闭包的缓存（仅覆盖其中已存在的顶层键）
-    for name in ("base", "kk", "war3.jiubing2"):
-        other = config.load_task(name)
-        deep_merge(other, {k: v for k, v in user_cfg.items() if k in other})
-        deep_merge(other, {k: v for k, v in _EXE_PATH_OVERRIDES.items() if k in other})
-
-
 def main():
     setup_global_exception_hook()
-    # 先选配置再加载任务（基础配置=单开，变体配置=多开认领指定玩家窗口）
-    # 选择窗口与实例互斥锁见 runner/ui/config_select.py（与浮窗同一套风格）
-    selected = select_task_config(
-        exe_dir=EXE_DIR,
-        base_config_name=BASE_CONFIG_NAME,
-        display_prefix=DISPLAY_PREFIX,
-        task_group=TASK_GROUP,
-        base_task_leaf=BASE_TASK_LEAF,
-    )
-    if selected is None:
+    # 方案选择窗口（DB 方案驱动）→ 激活 → 加载合并配置 → exe 环境路径覆盖；取消直接返回
+    from GameBot.runner.exe_entry import exe_entry_setup
+
+    result = exe_entry_setup(f"{TASK_GROUP}.{BASE_TASK_LEAF}", TASK_NAME, DISPLAY_PREFIX)
+    if result is None:
         return
-    _label, cfg_path = selected
-    cfg = config.load_task(TASK_NAME)
-    _apply_overrides(cfg, _load_user_config(cfg_path))
+    profile, cfg = result
 
     # 显示名动态计算：配置带 target_player 时拼上玩家名
     target_player = get_task_view(cfg, TASK_NAME).get("target_player", "")
@@ -158,8 +71,8 @@ def main():
     logger.info(f"############################# {title}（EXE 版） #############################")
     logger.info(f"EXE 目录: {EXE_DIR}")
     logger.info(f"打包资源目录: {BUNDLED_DIR}")
-    if cfg_path is not None and cfg_path.name != BASE_CONFIG_NAME:
-        logger.info(f"使用指定配置: {cfg_path.name}")
+    if profile is not None:
+        logger.info(f"使用方案: {profile['name']}（账号 {profile.get('account') or '未绑定'}）")
 
     # 检查大漠插件目录
     dm_dll = EXE_DIR / "dm" / "dm.dll"
