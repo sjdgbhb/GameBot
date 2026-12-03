@@ -8,7 +8,7 @@
 - load_task 返回字典的访问方式（无全局 _config）
 - 单例模式
 - 配置文件不存在异常
-- user_config 覆盖（inventory / desired_items / patrol_rounds / chest / points）
+- 用户层补丁覆盖（inventory / desired_items / patrol_rounds / chest / points）
 """
 
 import json

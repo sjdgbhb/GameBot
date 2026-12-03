@@ -26,7 +26,6 @@
 - loader.py   — 文件加载 & 命名空间拆分
 - resolver.py — 依赖解析（DFS 后序展开）
 - builder.py  — 合并构建 & 深度合并
-- user.py     — 用户配置覆盖
 - core.py     — Config 类 + 单例 + load_task + 访问方法（本文件）
 """
 
@@ -41,17 +40,15 @@ from .builder import ConfigBuilderMixin
 from .derive import resolve_action_item_names, resolve_item_names
 from .loader import ConfigLoaderMixin
 from .resolver import ConfigResolverMixin
-from .user import ConfigUserMixin
 
 
-class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigUserMixin):
+class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     """全局配置单例 — 通过多继承组合各 mixin 的能力。
 
     职责划分（mixin 模块）：
     - ConfigLoaderMixin   — TOML 文件加载缓存、命名空间拆分
     - ConfigResolverMixin — DFS 后序依赖解析、循环依赖检测
     - ConfigBuilderMixin  — 合并构建、深度合并、英雄互斥
-    - ConfigUserMixin     — user_configs.json 加载与覆盖应用
 
     本类自身保留：单例控制、load_task 编排、路径解析（project_root/resolve_path）。
 
@@ -368,7 +365,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin, ConfigU
         """返回 provenance 映射：dot_path -> [写入来源链]（按写入顺序，末位为生效来源）。
 
         来源为配置名（如 "war3.jiubing2.tasks.endless.endless_善木木"）、
-        "user_configs.json" 或 "<派生:xxx>"（inventory_slots/物品名解析等派生步骤）。
+        "<派生:xxx>"（inventory_slots/物品名解析/target_player 等派生步骤）。
 
         :param task_name: 任务/配置名，返回其依赖闭包的 provenance（须先 load_task）
         """

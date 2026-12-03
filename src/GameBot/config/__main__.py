@@ -17,7 +17,6 @@
 
 provenance 来源名说明：
 - 配置名（如 war3.jiubing2.tasks.endless.endless）：对应 config/data/ 下的 TOML 文件
-- user_configs.json：用户覆盖层写入
 - <派生:xxx>：引擎派生步骤写入（inventory_slots 注入、物品名→item_id 解析）
 """
 
@@ -30,7 +29,7 @@ from GameBot.config import config
 
 def _short(source: str) -> str:
     """来源名缩短显示：完整配置名取最后一段 + .toml；标记类来源原样保留。"""
-    if source.startswith("<") or source.startswith("user_configs"):
+    if source.startswith("<"):
         return source
     return source.split(".")[-1] + ".toml"
 

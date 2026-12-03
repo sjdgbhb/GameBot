@@ -11,7 +11,6 @@ from pathlib import Path
 
 from GameBot.config import Config
 
-
 def write_toml(directory: Path, relative_path: str, content: str):
     """在 directory 下按 relative_path 写入 TOML 文件。
 
@@ -22,7 +21,6 @@ def write_toml(directory: Path, relative_path: str, content: str):
     filepath = directory / relative_path
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_text(content, encoding="utf-8")
-
 
 def make_test_config_dir() -> Path:
     """创建标准测试用临时 config 目录。
@@ -167,24 +165,6 @@ val = 2
     )
 
     return tmp
-
-
-def make_user_config_dir(config_dir: Path, user_config: dict) -> Path:
-    """创建包含 user_configs.json 的临时 project_root，并复制 config 目录。
-
-    :param config_dir: 原始 config 目录
-    :param user_config: user_configs.json 内容字典
-    :return: fake project_root 路径
-    """
-    fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_user_"))
-    fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-    fake_config_dir.mkdir(parents=True)
-    shutil.copytree(config_dir, fake_config_dir, dirs_exist_ok=True)
-
-    user_cfg_path = fake_root / "user_configs.json"
-    user_cfg_path.write_text(json.dumps(user_config), encoding="utf-8")
-    return fake_root
-
 
 class ConfigTestBase(unittest.TestCase):
     """Config 测试基类 — 每个测试方法创建独立的 Config 实例和临时目录。

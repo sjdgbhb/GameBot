@@ -5,7 +5,7 @@
 - _split_sections 边界：空文件、仅含控制键、全部命名空间节点
 - _file_path_for 回退路径：同名目录文件、base.toml 回退
 - _resolve_order 边界：自依赖、菱形依赖、空依赖
-- load_task 缓存失效：user_configs.json 修改后缓存失效
+- load_task 缓存失效：配置修改后缓存失效
 - _apply_user_overrides 边界：combat_mode 写入、route_scheme 写入、blackstone/forest_points
 - resolve_path 方法：相对路径解析、绝对路径
 """
@@ -398,8 +398,8 @@ class TestLoadTaskCacheEdge(TestEdgeBase):
         result3 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(result3["hero"]["inventory"], ["D", "E", "F"])
 
-    def test_cache_valid_when_user_config_unchanged(self):
-        """user_configs.json 未修改时缓存应有效（同一对象）。"""
+    def test_cache_valid_when_config_unchanged(self):
+        """配置未修改时缓存应有效（同一对象）。"""
         fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_cache2_"))
         try:
             fake_config_dir = fake_root / "a" / "b" / "c" / "config"
