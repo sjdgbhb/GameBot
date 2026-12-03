@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "com.gamebot.configui",
-    "productName": "GameBot 配置器",
+    "productName": "GameBot-ConfigUI",
     "files": [
       "main.cjs",
       "preload.cjs"
@@ -34,7 +34,7 @@
       ]
     },
     "portable": {
-      "artifactName": "GameBot配置器-.exe"
+      "artifactName": "GameBot-ConfigUI-${version}.exe"
     }
   }
 }
