@@ -25,6 +25,9 @@
     # 仅组装（主 EXE 和 dm_bridge 已打包好时）
     uv run python exe/build_all.py --assemble
 
+    # 配置器（Electron 整机）打包
+    uv run python exe/build_all.py --config-ui
+
     # 仅更新单个任务到已有包
     uv run python exe/build_all.py --update <任务名>
 """
@@ -925,6 +928,81 @@ def _update_internal(src: Path, dst: Path):
 
 
 # ── 主入口 ──────────────────────────────────────────────────────────
+def _which_cmd(name: str) -> str:
+    """Windows 下 npm/npx 是 .cmd 包装，subprocess 需全名解析。"""
+    import shutil as _sh
+    for cand in (name + ".cmd", name + ".exe", name):
+        hit = _sh.which(cand)
+        if hit:
+            return hit
+    raise RuntimeError(f"未找到 {name}（node 工具链需在 PATH）")
+
+
+def build_config_ui(project_root: Path):
+    """配置器（config_ui）整机打包链：前端构建 → PyInstaller 后端 → electron-builder。
+
+    产物：src/GameBot/config_ui/electron/dist/GameBot-ConfigUI-<version>.exe（便携版）
+    溯源：产物旁 build_info.json + SHA256SUMS.txt（沿用任务包同款格式）
+    """
+    ui_dir = project_root / "src" / "GameBot" / "config_ui"
+    fe_dir = ui_dir / "frontend"
+    el_dir = ui_dir / "electron"
+
+    # 1. 前端构建（vue-tsc 类型检查 + vite 产物）
+    print("\n--- 配置器打包 [1/4]: 前端构建 ---")
+    npm = _which_cmd("npm")
+    subprocess.run([npm, "run", "build"], cwd=fe_dir, check=True)
+
+    # 2. PyInstaller 后端（spec 内含 config/data + config_ui.toml + 前端 dist）
+    print("\n--- 配置器打包 [2/4]: PyInstaller 后端 ---")
+    spec = project_root / "exe" / "config_server" / "config_server_exe.spec"
+    subprocess.run(
+        [
+            sys.executable, "-m", "PyInstaller", str(spec),
+            "--noconfirm",
+            "--distpath", str(spec.parent / "dist"),
+            "--workpath", str(spec.parent / "build"),
+        ],
+        cwd=project_root,
+        check=True,
+    )
+
+    # 3. 后端 exe 复制为 electron 随包资源
+    print("\n--- 配置器打包 [3/4]: 组装 electron 资源 ---")
+    backend_dir = el_dir / "backend"
+    backend_dir.mkdir(exist_ok=True)
+    shutil.copy2(
+        spec.parent / "dist" / "gamebot-config-server.exe",
+        backend_dir / "gamebot-config-server.exe",
+    )
+
+    # 4. electron-builder 整机打包
+    print("\n--- 配置器打包 [4/4]: electron-builder ---")
+    for stale in (el_dir / "dist").glob("*.exe"):
+        stale.unlink()
+    npx = _which_cmd("npx")
+    env = dict(os.environ)
+    # 本机/会话可能存在的污染：会使 electron 退化为纯 node
+    env.pop("ELECTRON_RUN_AS_NODE", None)
+    subprocess.run([npx, "electron-builder", "--win", "portable"], cwd=el_dir, env=env, check=True)
+
+    # 5. 溯源与校验和
+    dist_dir = el_dir / "dist"
+    info = _build_info(project_root)
+    info["component"] = "config-ui"
+    (dist_dir / "build_info.json").write_text(
+        json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    lines = []
+    for artifact in sorted(dist_dir.glob("*.exe")):
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        lines.append(f"{digest}  {artifact.name}")
+    (dist_dir / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n配置器打包完成：", dist_dir)
+    for line in lines:
+        print(" ", line)
+
+
 def main():
     project_root = Path(__file__).resolve().parent.parent
     exe_dir = project_root / "exe"
@@ -937,7 +1015,9 @@ def main():
         assemble(project_root, exe_dir)
         return
 
-    if "--main" in args:
+    if "--config-ui" in args:
+        build_config_ui(project_root)
+    elif "--main" in args:
         build_mains(project_root, exe_dir)
     elif "--bridge" in args:
         build_dm_bridge(project_root, exe_dir)
