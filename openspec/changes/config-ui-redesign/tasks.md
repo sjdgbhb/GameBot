@@ -54,6 +54,6 @@
 ## 7. 收尾与文档
 
 - [x] 7.1 旧机制移除：删除 user_configs.json 加载、`_USER_KEY_ROUTES`、变体 TOML 作为继承链节点的加载路径及不再被引用的代码，验证：grep 无残留引用，测试套件全绿
-- [ ] 7.2 文档更新：docs/modules/config.md、web.md 重写，AGENTS.md 多开单任务一节更新为新方案机制，验证：文档与实际行为一致
-- [ ] 7.3 CHANGELOG 当前版本小节更新 + uv lock 同步，验证：构建通过
+- [x] 7.2 文档更新：docs/modules/config.md、web.md 重写，AGENTS.md 多开单任务一节更新为新方案机制，验证：文档与实际行为一致
+- [x] 7.3 CHANGELOG 当前版本小节更新 + uv lock 同步，验证：构建通过
 - [ ] 7.4 端到端实机验证：迁移真实账号配置→双开方案跑 endless→升级模拟（替换程序文件）确认数据无损，验证：需游戏窗口 + 需 KK 房间（须用户确认实机环境）

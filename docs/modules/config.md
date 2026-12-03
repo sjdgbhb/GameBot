@@ -4,8 +4,12 @@
 
 ## 职责
 
-把 `config/data/` 下的 TOML 文件按依赖关系解析、合并成配置字典并应用用户覆盖。
-入口一次 `load_task` 拿到完整配置闭包，注入任务类和业务对象。
+把 `config/data/` 下的 TOML 文件按依赖关系解析、合并成配置字典，再按当前用户上下文
+（方案补丁、账号、浮窗偏移）应用覆盖。入口一次 `load_task` 拿到完整配置闭包，注入任务类和业务对象。
+
+用户层配置不落在 TOML：账号/方案/补丁存于用户配置库（SQLite，见 `store/`），
+由配置器（`config_ui` + config_server，见 docs/modules/config-ui.md）编辑；
+运行侧经 `activate_profile`/`set_user_context` 注入合并链。
 
 ## 对外能力
 
@@ -30,8 +34,12 @@
 | `resolver.py` | DFS 后序依赖解析、循环依赖检测、extends 分层约束 |
 | `builder.py` | 按加载顺序合并、深度合并、英雄互斥、provenance 记录 |
 | `derive.py` | `get_task_view`（任务视图）、`resolve_item_names`/`resolve_action_item_names`（物品名/别名/key→item_id）、`resolve_bind_cfg`/`force_bind_mode`（bind 调用时选择）、`collect_todos`（占位收集） |
-| `user.py` | `user_configs.json` 加载与覆盖（`_USER_KEY_ROUTES` 路由表） |
-| `core.py` | `Config` 单例（纯加载器）：`load_task` / `resolve_path` / `get_provenance` |
+| `remap.py` | `deep_merge` 深合并工具（exe 入口等复用） |
+| `core.py` | `Config` 单例（纯加载器）：`load_task` / `resolve_path` / `get_provenance` / `set_user_context`（方案补丁上下文注入） |
+
+用户层持久化在 `src/GameBot/config/` 根：`store/`（SQLite 库：accounts/profiles/overrides）、
+`profiles.py`（方案激活/复制）、`patches.py`（补丁 diff/写入/链节点解析）、
+`migrate_legacy.py`（旧体系一次性迁移工具，仅历史留存）。
 
 ## 继承规则
 
@@ -67,32 +75,35 @@
 变体不写的参数自动继承。只合并任务节点——编排任务调子任务参数
 用绝对寻址段打到子任务节点，不进任务视图。非任务入参返回空 dict。
 
-### 5. 多开变体约定
+### 5. 用户层方案与补丁（多开机制）
 
-变体文件命名 `<任务>_<玩家名>.toml`（与基任务同目录），`extends` 基任务：
+用户差异配置不落在 TOML——账号/方案/补丁存于用户配置库（SQLite）：
 
-- `[this]` 写 `target_player`（多开窗口认领目标）等差异字段
-- `[war3]`/`[kk]` 段写 `bind_mode="background"` 覆盖命名空间默认
-  （多开必须后台绑定；任务 `[this]` 不支持 bind_mode）
-- `[hero.xxx]` 覆盖账号差异配置（hero 浅合并，子键整表覆盖须写全字段）
-- `[base.float_window]` 可错开各实例浮窗位置
+- **方案（profile）**：一个"任务 + 账号 + 定制补丁集"的组合，如 `endless_善木木`。
+  每个方案属于一个任务类型，下挂若干 dot-path 补丁（如 `endless_single.max_level = 46`、
+  `hero.card.use_index = [1,2,3]`）；补丁打在原生持有该键的最深继承链节点上
+- **账号（account）**：KK 登录账号实体，含 `float_y`（浮窗偏移，激活方案时自动注入
+  `base.float_window.y`）与备注；方案的 `target_player` 即账号名
+- **全局补丁**：`profile_id IS NULL` 的补丁对所有方案生效
+- **英雄适配仍是工厂层 TOML**：如 `wind_dragon.paladin_wind_dragon`（圣骑士风龙）
+  是继承链上的普通任务节点，方案选它作任务类型即可——英雄差异与玩家差异天然分离
 
-若变体需要切换英雄技能池，不要在玩家变体里同时 `extends` 基任务和 `heroes.*`：
-先新增 `<任务>_<英雄>.toml` 英雄适配文件（可继承基任务与英雄池，并集中写该英雄的路线/技能差异；
-补 `[this] name`，通常与基任务一致，保证其本身是完整可加载任务节点），
-再让玩家变体 `<任务>_<英雄>_<玩家名>.toml` 只 `extends` 这个英雄适配文件。这样玩家变体始终只继承
-自己的直接基础配置，英雄差异与玩家差异分离，也能保留 `heroes.*` 互斥切换语义。
+多开 = 同一任务类型建多个方案（各绑各的账号），分别启动各自 exe；
+exe 启动弹方案选择窗口（`runner/ui/config_select.py`，读库列方案），
+选定后 `activate_profile` 把补丁集注入 `set_user_context`，合并链在 TOML 闭包之上应用覆盖。
+多开必须后台绑定（`bind_mode="background"` 补丁）；浮窗偏移随账号自动错开。
 
-启动：任务模块 `main()` 的第一个位置参数即变体名（叶子名如
-`endless_善木木` 或完整配置名均可），任务内部用 `get_task_view(cfg, task_name)`
-取合并后的任务视图。
+启动：exe 入口统一走 `runner/exe_entry.py::exe_entry_setup`（选择窗口 → 激活方案 →
+合并 cfg）；任务内部用 `get_task_view(cfg, task_name)` 取合并后的任务视图。
 
 ## 读取速查
 
 ```python
-cfg = config.load_task("war3.jiubing2.tasks.endless.endless_善木木")
+# 运行侧（exe 入口/任务模块）：先激活方案再加载
+profile = activate_profile(profile_id, conn)          # 注入补丁/账号/float_y 上下文
+cfg = config.load_task("war3.jiubing2.tasks.endless.endless")
 war3_cfg, kk_cfg, hero_cfg = cfg["war3"], cfg["kk"], cfg["hero"]   # 注入业务对象
-task_cfg = get_task_view(cfg, task_name)      # 任务自身参数（extends 链合并）
+task_cfg = get_task_view(cfg, task_name)      # 任务自身参数（extends 链合并 + 补丁覆盖）
 bind_cfg = resolve_bind_cfg(kk_cfg)           # 按 ns.bind_mode 选前/后台参数表
 ```
 
@@ -107,7 +118,8 @@ bind_cfg = resolve_bind_cfg(kk_cfg)           # 按 ns.bind_mode 选前/后台�
 
 ## 关键约束
 
-- `user_configs.json` 覆盖英雄背包、目标物品、巡逻轮数等用户可调参数（mtime 变化缓存失效）
+- 用户层补丁（DB）覆盖英雄背包、目标物品、巡逻轮数等用户可调参数；
+  `set_user_context` 变更后缓存自动失效
 - extends 分层约束（告警阶段）：低层文件不得 extends `tasks.*`；task→task 允许
 - `name`/`extends` 是文件级控制键，不参与合并；`dependencies` 已废弃报错
 - 绑定参数不预写 `ns.bind` 派生字段，调用点 `resolve_bind_cfg(ns_cfg)` 实时选表；
@@ -129,7 +141,7 @@ items = [
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `id` | 是 | 数字持久化标识（`hero.inventory`/web/`user_configs.json` 的 `item_id`），**不得重新编号** |
+| `id` | 是 | 数字持久化标识（`hero.inventory`/用户补丁的 `item_id`），**不得重新编号** |
 | `key` | 是 | 稳定字符串标识（ASCII 小写下划线），代码与编排按它引用 |
 | `name` | 是 | 显示名，只在这里定义；不得含 `.`/`*`/空白；改名时旧名放 `aliases` |
 | `cd` | 是 | 冷却秒数（非负，**无缺省值**，是使用前置条件而非耗时）；未实测的估计值标 `todo = ["cd"]` |
@@ -248,10 +260,11 @@ time = 5
 
 单边即单向；闭包外端点按延迟校验处理（可用 `EntityRegistry.session_edges` 查询）。
 
-变体按字段覆盖单条路线（不必整表重写）：
+路线可按字段覆盖单条（不必整表重写）——工厂层用后继 TOML 节点 extends 覆盖，
+用户层用等价的 dot-path 补丁（配置器路线编辑器自动生成）：
 
 ```toml
-# tasks/festival/ingame_special_玩家名.toml
+# tasks/festival/ingame_special_xxxx.toml（工厂层后继节点示例）
 [war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot]
 points = [{mini_coords = [140,960], coords = [950,460]}]
 ```

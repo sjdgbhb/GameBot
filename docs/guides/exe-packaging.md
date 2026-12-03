@@ -4,14 +4,16 @@
 
 ## 结构与流程
 
-- 任务定义在 `exe/build_all.py` 的 TASKS；各任务 spec/入口/用户配置在 `exe/<task>/`
+- 任务定义在 `exe/build_all.py` 的 TASKS；各任务 spec/入口在 `exe/<task>/`
 - spec 不打包 `config/data/`；组装时按任务 `task_ns` 的 extends 闭包复制最小集
-  （含依赖的英雄/场景/原子任务，未打包任务与 web.toml 不进包）
-- 示例变体 `EXAMPLE_PLAYER="玩家名"`：exe 用户变体仅 `<显示名>_玩家名.toml` 进入安装包；
-  真实玩家变体（exe 用户变体与 config/data 任务变体）组装/更新时剔除，不进入安装包；
-  所有打包 TOML 的 `hero.shard.is_absorb` 强制改写为 `false`
-- EXE 配置选择窗口与浮窗共用 `runner/ui/theme.py` 暗黑配色；选择窗口/实例互斥锁
-  统一在 `runner/ui/config_select.py`（入口调 `select_task_config`）
+  （含依赖的英雄/场景/原子任务，未打包任务不进包）
+- 用户层 TOML 机制已废：用户配置统一在用户配置库（SQLite），安装包不含任何
+  用户层 config.toml/变体 TOML；所有打包 TOML 的 `hero.shard.is_absorb` 强制改写为 `false`
+- EXE 方案选择窗口与浮窗共用 `runner/ui/theme.py` 暗黑配色；选择窗口/实例互斥锁
+  统一在 `runner/ui/config_select.py`（读配置库列方案），exe 入口共用
+  `runner/exe_entry.py::exe_entry_setup`（选择 → activate_profile → 合并 cfg）
+- 配置器分发：`python exe/build_all.py --config-ui`（前端构建 → PyInstaller config_server
+  → electron-builder 便携 exe）
 
 ## 产物与版本溯源
 

@@ -54,7 +54,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 | 理解游戏背景 | [游戏机制](docs/domain/game-mechanics.md) |
 | 项目结构/文档归属/治理规范 | [项目组织与治理规范](docs/guides/project-organization.md) |
 | 改配置 UI | [配置 UI 设计约定](docs/guides/config-ui-design.md)（活文档，必读并同步更新） |
-| 多开/窗口认领/变体配置/读图期 | [多开单任务机制](docs/guides/multi-instance.md)——**认领失败必须终止任务、读图期禁操作 war3 窗口** |
+| 多开/窗口认领/方案配置/读图期 | [多开单任务机制](docs/guides/multi-instance.md)——**认领失败必须终止任务、读图期禁操作 war3 窗口** |
 | EXE 打包/发版 | [EXE 打包规范](docs/guides/exe-packaging.md) |
 | 窗口绑定/截图/输入注入 | [大漠插件](docs/domain/dm-plugin.md) + [driver 模块卡片](docs/modules/driver.md)——**禁止大漠 dx 截图，统一 WGC** |
 | KK 平台窗口操作 | [KK 平台特性](docs/domain/kk-platform.md)（Layered 刷新/进程归属） |

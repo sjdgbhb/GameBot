@@ -71,10 +71,10 @@ Web配置端 ─────────────┐
 - **依赖**：共享工具（StopTaskError）、pywin32/ctypes
 - **边界**：只负责浮窗显示和停止键监听，不参与业务逻辑
 
-### Web配置端（web/）
+### 配置器（config_ui + config_server）
 - **被依赖**：无（是顶层入口）
-- **依赖**：配置系统（读写TOML/user_configs）、FastAPI、Vue前端
-- **边界**：配置编辑和任务启动，不包含任务执行逻辑（通过子进程启动任务模块）
+- **依赖**：配置系统（用户配置库 SQLite/补丁引擎）、FastAPI、Vue 前端、Electron 壳
+- **边界**：方案/账号配置编辑和任务启动，不包含任务执行逻辑（通过子进程启动任务模块）
 
 ## 接口边界
 
@@ -116,4 +116,4 @@ Web/CLI → 任务编排 → 业务逻辑 → 驱动层 → 桥接子进程
 ## 相关文档
 
 - [架构总览](overview.md) —— 分层设计和设计决策
-- 各模块卡片：[驱动层](../modules/driver.md) / [业务逻辑](../modules/business.md) / [任务编排](../modules/tasks.md) / [推理](../modules/inference.md) / [配置](../modules/config.md) / [Web](../modules/web.md) / [工具](../modules/utils.md)
+- 各模块卡片：[驱动层](../modules/driver.md) / [业务逻辑](../modules/business.md) / [任务编排](../modules/tasks.md) / [推理](../modules/inference.md) / [配置](../modules/config.md) / [配置器](../modules/config-ui.md) / [工具](../modules/utils.md)

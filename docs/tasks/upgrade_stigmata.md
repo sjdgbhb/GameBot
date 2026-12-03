@@ -7,11 +7,10 @@
 - **配置**：`config/data/war3/jiubing2/tasks/others/upgrade_stigmata.toml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.upgrade_stigmata`
 - **依赖**：`war3.jiubing2.tasks.atomic.blackstone_gate_harassment`
-  （默认英雄由原子任务链带入；可用 `user_configs.json` 的 hero 字段或变体覆盖）
+  （默认英雄由原子任务链带入；可用方案补丁覆盖 hero 字段）
 - **继承**：`AtomicLoopTask`
-- **多开变体**：`upgrade_stigmata_<玩家名>.toml`（`[this] target_player` +
-  `[war3]`/`[kk]` `bind_mode="background"`），启动
-  `... others.upgrade_stigmata upgrade_stigmata_善木木`；认领失败任务直接停止
+- **多开方案**：配置器中建 upgrade_stigmata 类型方案（绑账号 + `bind_mode="background"`
+  补丁），双击 exe 在选择窗口选方案启动；认领失败任务直接停止
 
 ## 功能
 

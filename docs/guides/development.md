@@ -135,8 +135,8 @@ uv run python tests/manual/test_coords.py
 ## 运行命令速查
 
 ```bash
-# Web服务器
-uv run python -m GameBot.web.server
+# 配置器后端（开发模式，浏览器直连 http://127.0.0.1:18099）
+uv run python -m GameBot.config_server
 
 # 脚本任务（CLI，task 为位置参数，默认 fishing）
 uv run python main.py fishing
