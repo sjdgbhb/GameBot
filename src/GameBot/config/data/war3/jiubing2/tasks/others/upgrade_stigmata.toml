@@ -11,6 +11,7 @@ extends = ["war3.jiubing2.tasks.atomic.blackstone_gate_harassment"]
 
 [this]
 name = "升级圣痕"
+route = "upgrade_stigmata"  # 路线实体引用，点位内容见 routes/upgrade_stigmata.toml
 combat_mode = "auto_attack"    # 战斗模式：auto_attack（全程平A）/ cast_skills（自动施法）
 success_text = "成功"          # 升级成功提示文本（OCR 在城门骚扰 prompt_text 区域检测）
 fail_text = "失败"             # 升级失败提示文本
@@ -18,24 +19,6 @@ result_timeout = 8             # 升级后等待成功/失败提示的超时（�
 result_check_interval = 0.5    # OCR 检测间隔（秒，仅无 monitor 回退时使用）
 loop_interval_time = 1.0       # 两次升级循环之间的间隔（秒）
 clear_nearby_probability = 0.30 # 每个路线点清理英雄附近物品的概率（0~1），0 = 禁用
-
-# =============================================================================
-# 路线点（2个）：城门骚扰完成后走到圣痕NPC（points[0]），升级后返回守卫队长（points[1]）
-# 城门骚扰自身的路线点见 tasks/atomic/blackstone_gate_harassment.toml
-# =============================================================================
-[[this.points]]
-desc = "走到圣痕NPC"
-mini_coords = [209, 887]
-coords = [1196, 339]
-walk_mode = 2
-time = 5
-
-[[this.points]]
-desc = "返回守卫队长"
-mini_coords = [254, 867]
-coords = [920, 369]
-walk_mode = 2
-time = 5
 
 # 浮窗显示用缩写映射
 [this.term_short]

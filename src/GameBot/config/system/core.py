@@ -30,7 +30,6 @@
 """
 
 import copy
-import os
 import threading
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -181,8 +180,8 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     ) -> Tuple[dict, Dict[str, List[str]], list]:
         """合并管线（load_task 与配置器 load_task_with_profile 共用的唯一真相）：
 
-        DFS 依赖解析 → 英雄替换 → TOML 合并（provenance+事件）→ route 引用注入
-        → 用户层补丁（含失效校验）→ target_player 派生 → 派生步骤。
+        DFS 依赖解析 → 英雄替换 → TOML 合并（provenance+事件）→ 用户层补丁
+        （含失效校验）→ route 引用注入 → target_player 派生 → 派生步骤。
 
         :param conn: 提供时补丁校验结果（orphaned/复活）写回库——仅配置器路径；
             任务进程传 None 保持只读
@@ -207,13 +206,14 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         events: list = []
         result = self._build(order, prov, events)
 
-        # 第三步半：解析任务节点的 route 路线引用，注入路线 points
-        self._resolve_route_references(result, prov)
-
         # 第四步：应用用户层补丁（global→task→account→profile）
         if patches:
             from ..patches import apply_patches  # 延迟导入避免循环依赖
             apply_patches(result, patches, prov=prov, conn=conn, events=events)
+
+        # 第四步半：解析任务节点的 route 路线引用，注入路线 points。
+        # 必须在补丁之后——方案/账号级补丁可改 route 引用目标，注入内容须跟随最终引用。
+        self._resolve_route_references(result, prov)
 
         # 第五步：target_player 派生注入（方案账号即 KK 平台昵称）
         if account:
