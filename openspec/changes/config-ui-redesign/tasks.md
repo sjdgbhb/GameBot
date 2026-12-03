@@ -46,8 +46,8 @@
 
 ## 6. Electron 集成与分发
 
-- [ ] 6.1 Electron 工程搭建（electron + electron-builder，复用 frontend/dist），主进程 spawn Python 后端（loopback 随机端口 + token），验证：dev 模式双击启动窗口加载前端成功
-- [ ] 6.2 Python 后端 PyInstaller 打包为随 Electron 分发的子进程，验证：打包后干净目录双击运行，配置器完整可用（建库/方案/编辑全流程）
+- [x] 6.1 Electron 工程搭建（electron + electron-builder，复用 frontend/dist），主进程 spawn Python 后端（loopback 随机端口 + token），验证：dev 模式双击启动窗口加载前端成功
+- [x] 6.2 Python 后端 PyInstaller 打包为随 Electron 分发的子进程，验证：打包后干净目录双击运行，配置器完整可用（建库/方案/编辑全流程）
 - [ ] 6.3 exe 配置选择窗口改造：`config_select.py` 读 DB 方案列表替代现有 TOML 变体扫描，验证：exe 启动流程选择方案正常（需游戏窗口实机验证，须用户确认环境）
 - [ ] 6.4 分发流程集成：build_all.py 扩展或独立打包脚本，build_info.json 溯源沿用，验证：构建产物在干净目录首次运行自动建库
 
