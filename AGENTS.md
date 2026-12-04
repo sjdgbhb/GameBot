@@ -40,6 +40,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - **未经用户明确同意，绝不将任何分支合入远程 dev/main**（含 PR merge）
 - **main 分支的合并永远由用户本人在网页端手动操作**，即使用户同意也不代劳
 - push 本身也需用户明确要求才执行
+- **git 操作（尤其 add/commit）必须在 PowerShell 环境执行，禁止用 Git Bash**：本机 Git Bash 的 HOME 是 `/home/test`，读不到 `C:\Users\admin\.gitconfig`（含 LFS filter 配置与提交身份），用 bash 执行 `git add` 会把 LFS 大文件实体（100MB+ onnx）直接提交进库、并产生全仓行尾噪音
 - 详见 [项目组织与治理规范](docs/guides/project-organization.md) §5
 
 ## OpenSpec（规格驱动开发）
