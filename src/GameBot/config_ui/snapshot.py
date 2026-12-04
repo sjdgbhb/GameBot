@@ -70,7 +70,7 @@ def _find_hero_key(cfg: dict, task_name: str) -> Optional[str]:
     hero_nodes = [n for n in closure if n.startswith(_HERO_NS)]
     if not hero_nodes:
         return None
-    return hero_nodes[-1][len(_HERO_NS):]
+    return hero_nodes[-1][len(_HERO_NS) :]
 
 
 def _export_hero(cfg: dict) -> Dict[str, Any]:
@@ -100,10 +100,7 @@ def build_snapshot() -> Dict[str, Any]:
         heroes[key] = _export_hero(cfg)
         if not items:
             jb = cfg["war3"]["jiubing2"]
-            items = [
-                {**it, "need_target": it["key"] in _NEED_TARGET_ITEM_KEYS}
-                for it in jb["items"]
-            ]
+            items = [{**it, "need_target": it["key"] in _NEED_TARGET_ITEM_KEYS} for it in jb["items"]]
             game = {
                 "difficulty_keywords": jb["difficulty"].get("keywords", []),
             }
@@ -147,14 +144,10 @@ def build_snapshot() -> Dict[str, Any]:
 
 def dump(path: Optional[Path] = None) -> Path:
     """导出快照 JSON（默认写进前端 store 目录）。"""
-    out = path or (
-        Path(__file__).parent / "frontend" / "src" / "store" / "snapshot.json"
-    )
+    out = path or (Path(__file__).parent / "frontend" / "src" / "store" / "snapshot.json")
     snap = build_snapshot()
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    out.write_text(json.dumps(snap, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
 
 

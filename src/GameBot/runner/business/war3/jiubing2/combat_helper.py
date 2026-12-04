@@ -107,9 +107,7 @@ class CombatHelper:
         pool = self.hero_cfg.get("skills", [])
         by_name = {s.get("desc"): s for s in pool if s.get("desc")}
         by_name_key = {
-            (s.get("desc"), str(s.get("key", "")).lower()): s
-            for s in pool
-            if s.get("desc") and s.get("key")
+            (s.get("desc"), str(s.get("key", "")).lower()): s for s in pool if s.get("desc") and s.get("key")
         }
         by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
         result = []

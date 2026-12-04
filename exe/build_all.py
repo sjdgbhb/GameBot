@@ -165,6 +165,7 @@ TASKS = [
     },
 ]
 
+
 def _config_file_for(config_dir: Path, name: str) -> Path:
     """配置名 → 文件路径（与 config loader 的三级回退一致）。"""
     parts = name.split(".")
@@ -835,6 +836,7 @@ def _update_internal(src: Path, dst: Path):
 def _which_cmd(name: str) -> str:
     """Windows 下 npm/npx 是 .cmd 包装，subprocess 需全名解析。"""
     import shutil as _sh
+
     for cand in (name + ".cmd", name + ".exe", name):
         hit = _sh.which(cand)
         if hit:
@@ -862,10 +864,15 @@ def build_config_ui(project_root: Path):
     spec = project_root / "exe" / "config_server" / "config_server_exe.spec"
     subprocess.run(
         [
-            sys.executable, "-m", "PyInstaller", str(spec),
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            str(spec),
             "--noconfirm",
-            "--distpath", str(spec.parent / "dist"),
-            "--workpath", str(spec.parent / "build"),
+            "--distpath",
+            str(spec.parent / "dist"),
+            "--workpath",
+            str(spec.parent / "build"),
         ],
         cwd=project_root,
         check=True,
@@ -894,9 +901,7 @@ def build_config_ui(project_root: Path):
     dist_dir = el_dir / "dist"
     info = _build_info(project_root)
     info["component"] = "config-ui"
-    (dist_dir / "build_info.json").write_text(
-        json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    (dist_dir / "build_info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     lines = []
     for artifact in sorted(dist_dir.glob("*.exe")):
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()

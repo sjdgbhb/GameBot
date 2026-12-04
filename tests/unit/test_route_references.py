@@ -26,7 +26,7 @@ BASE_CHAIN = {
     "war3/jiubing2/jiubing2.toml": 'extends = ["war3"]\n[this.game]\nload_war3_time = 33\n',
 }
 
-ROUTE_A = '''extends = []
+ROUTE_A = """extends = []
 [this]
 name = "路线A"
 type = "execution"
@@ -42,9 +42,9 @@ desc = "点2"
 mini_coords = [5, 6]
 coords = [7, 8]
 time = 3
-'''
+"""
 
-ROUTE_B = '''extends = []
+ROUTE_B = """extends = []
 [this]
 name = "路线B"
 type = "execution"
@@ -54,13 +54,13 @@ desc = "B点"
 mini_coords = [9, 9]
 coords = [9, 9]
 time = 1
-'''
+"""
 
-TASK_TEMPLATE = '''extends = ["war3.jiubing2"]
+TASK_TEMPLATE = """extends = ["war3.jiubing2"]
 [this]
 name = "测试任务"
 route = "{route}"
-'''
+"""
 
 
 def _write(root: Path, rel: str, content: str):

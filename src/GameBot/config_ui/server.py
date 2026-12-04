@@ -61,6 +61,7 @@ def is_dangerous(path: str) -> bool:
 
 # ------------------------------ 请求模型 ------------------------------
 
+
 class AccountIn(BaseModel):
     nickname: str
     float_y: int = 100
@@ -94,6 +95,7 @@ class OverrideDel(BaseModel):
 
 
 # ------------------------------ 辅助 ------------------------------
+
 
 def scan_tasks() -> list[dict]:
     """扫描任务 TOML：id 为 组.文件名（如 endless.endless），label 取文件名。"""
@@ -130,6 +132,7 @@ def strip_meta(node):
 
 # ------------------------------ 应用 ------------------------------
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 启动时建库/迁移；运行期每请求新建连接——FastAPI sync 端点跑在线程池，
@@ -149,12 +152,14 @@ def db() -> sqlite3.Connection:
 
 # ------------------------------ 任务/英雄 ------------------------------
 
+
 @app.get("/api/tasks")
 def api_tasks():
     return {"tasks": scan_tasks()}
 
 
 # ------------------------------ 账号 ------------------------------
+
 
 @app.get("/api/accounts")
 def api_list_accounts():
@@ -189,6 +194,7 @@ def api_delete_account(nickname: str):
 
 # ------------------------------ 方案 ------------------------------
 
+
 @app.get("/api/profiles")
 def api_list_profiles(task: str | None = None):
     return list_profiles(db(), task=task)
@@ -220,6 +226,7 @@ def api_delete_profile(profile_id: int):
 
 
 # ------------------------------ 补丁 ------------------------------
+
 
 @app.put("/api/override")
 def api_put_override(body: OverrideIn):
@@ -265,6 +272,7 @@ def api_orphans():
 
 # ------------------------------ 合并配置树 ------------------------------
 
+
 @app.get("/api/tree")
 def api_tree(task: str, profile_id: int | None = None):
     task_name = full_task_name(task)
@@ -298,10 +306,7 @@ def api_tree(task: str, profile_id: int | None = None):
         "profile_id": profile_id,
         "tree": strip_meta(result),
         "prov": prov,
-        "events": [
-            {"path": epath, "source": esource, "value": evalue}
-            for epath, esource, evalue in _events
-        ],
+        "events": [{"path": epath, "source": esource, "value": evalue} for epath, esource, evalue in _events],
         "overrides": active,
         "orphans": orphans,
         "heroes": scan_heroes(),
@@ -310,6 +315,7 @@ def api_tree(task: str, profile_id: int | None = None):
 
 
 # ------------------------------ 方案编辑视图（5.1 前端数据源） ------------------------------
+
 
 def _global_fields(tree: dict) -> dict:
     """编辑器关心的全局字段（补丁可写）：绑定模式/默认难度。"""
@@ -345,7 +351,10 @@ def api_planview(profile_id: int):
     account = profile.get("account")
     conn = db()
     overrides = list_overrides_for(
-        conn, task=task_key_of(task_name), account=account, profile_id=profile_id,
+        conn,
+        task=task_key_of(task_name),
+        account=account,
+        profile_id=profile_id,
     )
     # 上次修改：方案行创建时间与方案级补丁最近写入的较晚者
     row = conn.execute(
@@ -368,14 +377,12 @@ def api_planview(profile_id: int):
         "prov": prov,
         "overrides": [o for o in overrides if o["status"] == "active"],
         "orphans": [o for o in overrides if o["status"] == "orphaned"],
-        "events": [
-            {"path": epath, "source": esource, "value": evalue}
-            for epath, esource, evalue in events
-        ],
+        "events": [{"path": epath, "source": esource, "value": evalue} for epath, esource, evalue in events],
     }
 
 
 # ------------------------------ 方案保存（5.1 核心：草稿 diff → 补丁） ------------------------------
+
 
 def _diff_values(edited, base, prefix=""):
     """递归 diff 编辑值与基线值，产出 {点路径: (新值, 基线值)}。
@@ -517,8 +524,11 @@ def api_planview_save(body: PlanSaveIn):
     # 还原检测：编辑器视图与基线一致的既有补丁须删除——
     # 汇集全部相关路径后统一判定：ops 中无差异记录的既有补丁即还原对象
     existing = {
-        o["path"]: o for o in list_overrides_for(
-            conn, task=task_key_of(task_name), account=profile.get("account"),
+        o["path"]: o
+        for o in list_overrides_for(
+            conn,
+            task=task_key_of(task_name),
+            account=profile.get("account"),
             profile_id=body.profile_id,
         )
         if o["scope"] == scope and o["status"] == "active"
@@ -573,6 +583,7 @@ def _diff_keys(node, prefix=""):
 
 # ------------------------------ schema 自动生成（4.1） ------------------------------
 
+
 @app.get("/api/schema/{task_id}")
 def api_schema(task_id: str):
     schema = generate_schema(task_id)
@@ -583,6 +594,7 @@ def api_schema(task_id: str):
 
 # ------------------------------ 配置快照（5.1 前端数据源） ------------------------------
 
+
 @app.get("/api/snapshot")
 def api_snapshot():
     """前端编辑数据源：物品表/英雄池/场景/任务合并视图全量快照（实时构建）。"""
@@ -591,12 +603,14 @@ def api_snapshot():
 
 # ------------------------------ 元数据（危险字段等，4.3） ------------------------------
 
+
 @app.get("/api/meta")
 def api_meta():
     return {"dangerous_fields": DANGEROUS_FIELDS, "heroes": scan_heroes(), "tasks": scan_tasks()}
 
 
 # ------------------------------ 导出导入（4.4） ------------------------------
+
 
 @app.get("/api/export")
 def api_export():
@@ -618,6 +632,7 @@ def api_import(body: ImportIn):
 
 
 # ------------------------------ 启动集成（4.5） ------------------------------
+
 
 class LaunchIn(BaseModel):
     profile_id: int
@@ -677,6 +692,7 @@ if (DIST_DIR / "assets").exists():
 
 def main():
     import argparse
+
     parser = argparse.ArgumentParser(description="GameBot 配置器后端")
     parser.add_argument("--port", type=int, default=18099)
     # Electron 壳注入的访问令牌：非空时 /api 需携带 x-config-token 头或 token 查询参数
@@ -695,10 +711,7 @@ def _install_token_guard(token: str):
     async def token_guard(request: Request, call_next):
         # 只拦 /api：页面与静态资源不鉴权（随机端口+loopback，页面本身无敏感信息）
         if request.url.path.startswith("/api"):
-            ok = (
-                request.headers.get("x-config-token") == token
-                or request.query_params.get("token") == token
-            )
+            ok = request.headers.get("x-config-token") == token or request.query_params.get("token") == token
             if not ok:
                 return JSONResponse({"detail": "未授权"}, status_code=401)
         return await call_next(request)

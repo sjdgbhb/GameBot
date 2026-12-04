@@ -387,8 +387,7 @@ class TestLoadTaskCacheEdge(TestEdgeBase):
         result1 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(result1["hero"]["inventory"], ["D", "E", "F"])
 
-        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory",
-                 "value": ["X", "Y", "Z"], "status": "active"}
+        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory", "value": ["X", "Y", "Z"], "status": "active"}
         self.cfg.set_user_context(patches=[patch])
         result2 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(result2["hero"]["inventory"], ["X", "Y", "Z"])
@@ -431,12 +430,8 @@ class TestPatchApplicationEdge(TestEdgeBase):
 
     def test_type_mismatch_patch_skipped(self):
         """类型不兼容补丁跳过，字段保持继承值。"""
-        result = self._load_with_patch(
-            "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds", "not_a_number"
-        )
-        self.assertEqual(
-            result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 10
-        )
+        result = self._load_with_patch("war3.jiubing2.tasks.others.patrol_loot.patrol_rounds", "not_a_number")
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 10)
 
     def test_subtree_wholesale_replacement(self):
         """结构化子树补丁整树替换，不做逐元素合并。"""
@@ -445,28 +440,31 @@ class TestPatchApplicationEdge(TestEdgeBase):
 
     def test_new_key_not_created(self):
         """配置树中不存在的路径不会凭空创建（失效跳过）。"""
-        result = self._load_with_patch(
-            "war3.jiubing2.tasks.others.patrol_loot.custom_field", 42
-        )
+        result = self._load_with_patch("war3.jiubing2.tasks.others.patrol_loot.custom_field", 42)
         task_cfg = result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
         self.assertNotIn("custom_field", task_cfg)
 
     def test_multi_scope_priority(self):
         """同级/多级补丁按作用域优先级覆盖（profile 最具体）。"""
         patches = [
-            {"id": 1, "scope": "global",
-             "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
-             "value": 99, "status": "active"},
-            {"id": 2, "scope": "profile:1",
-             "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
-             "value": 20, "status": "active"},
+            {
+                "id": 1,
+                "scope": "global",
+                "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+                "value": 99,
+                "status": "active",
+            },
+            {
+                "id": 2,
+                "scope": "profile:1",
+                "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+                "value": 20,
+                "status": "active",
+            },
         ]
         self.cfg.set_user_context(patches=patches)
         result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-        self.assertEqual(
-            result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20
-        )
-
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20)
 
 
 class TestResolvePath(TestEdgeBase):

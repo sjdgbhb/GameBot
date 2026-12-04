@@ -85,7 +85,7 @@ def scan_variant_files(tasks_dir: Path) -> List[dict]:
                 reverse=True,
             )
             for base in candidates:
-                suffix = stem[len(base) + 1:]
+                suffix = stem[len(base) + 1 :]
                 parts = suffix.split("_")
                 hero = ""
                 player_hint = suffix
@@ -182,7 +182,7 @@ def leaf_to_patch_path(leaf: str, task_ns: str) -> str:
     this.<k> → <任务命名空间>.<k>；其余顶级段按命名空间直译。
     """
     if leaf.startswith("this."):
-        return task_ns + "." + leaf[len("this."):]
+        return task_ns + "." + leaf[len("this.") :]
     return leaf
 
 
@@ -223,7 +223,9 @@ def migrate_variants(
         # 旧变体因无账号概念才写在任务变体里；同账号多变体一致，取先见值
         float_y = next((val for leaf, val in leaf_rows if leaf == "base.float_window.y"), None)
 
-        report.append(f"变体 {v['path'].name} → 方案「{profile_name}」（账号 {player}，任务 {base_task_key}，英雄 {hero or '跟随任务链'}）")
+        report.append(
+            f"变体 {v['path'].name} → 方案「{profile_name}」（账号 {player}，任务 {base_task_key}，英雄 {hero or '跟随任务链'}）"
+        )
         if not dry_run:
             if get_account(conn, player) is None:
                 create_account(conn, player, float_y=int(float_y) if float_y is not None else 100)
@@ -356,7 +358,9 @@ def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(description="GameBot 旧配置体系一次性迁移工具")
     parser.add_argument("--dry-run", action="store_true", help="只生成报告不写库")
     parser.add_argument("--report", type=Path, default=None, help="对照报告输出路径（默认打印到 stdout）")
-    parser.add_argument("--conn", type=Path, default=None, help="用户库路径（默认 %LOCALAPPDATA%\\GameBot\\user_config.db）")
+    parser.add_argument(
+        "--conn", type=Path, default=None, help="用户库路径（默认 %LOCALAPPDATA%\\GameBot\\user_config.db）"
+    )
     parser.add_argument("--data-dir", type=Path, default=Path(__file__).parent / "data", help="config/data 目录")
     parser.add_argument("--user-configs", type=Path, default=None, help="user_configs.json 路径（默认项目根）")
     args = parser.parse_args(argv)

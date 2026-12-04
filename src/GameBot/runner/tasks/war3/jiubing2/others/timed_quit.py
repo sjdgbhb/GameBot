@@ -94,7 +94,9 @@ class TimedQuitTask:
             remaining = (fire_at - datetime.now()).total_seconds()
             if remaining <= 0:
                 return
-            self._progress_callback(f"等待 {self.quit_time.strftime('%Y-%m-%d %H:%M:%S')} 退出 - 剩余 {int(remaining)}s")
+            self._progress_callback(
+                f"等待 {self.quit_time.strftime('%Y-%m-%d %H:%M:%S')} 退出 - 剩余 {int(remaining)}s"
+            )
             self._interruptible_wait(min(30.0, remaining))
 
     def _poll_window_state(self, hwnd: int) -> str:
@@ -218,6 +220,7 @@ def main():
         print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.timed_quit --profile <方案名或id>")
         sys.exit(0)
     from GameBot.config.profiles import entry_profile_setup
+
     profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.timed_quit")
     cfg = config.load_task(task_name)
     if profile:

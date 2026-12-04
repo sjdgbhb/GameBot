@@ -3,6 +3,7 @@
 构建：
     uv run python -m PyInstaller exe/config_server/config_server_exe.spec --noconfirm
 """
+
 from GameBot.config_ui.server import main
 
 if __name__ == "__main__":

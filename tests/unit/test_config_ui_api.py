@@ -26,8 +26,9 @@ def client(tmp_path, monkeypatch):
 def seeded(client):
     """建账号+方案，返回 (account, profile_id)。"""
     assert client.post("/api/accounts", json={"nickname": "测试号", "float_y": 100}).status_code == 200
-    r = client.post("/api/profiles", json={
-        "name": "测试方案", "task": "endless.endless", "account": "测试号", "hero": ""})
+    r = client.post(
+        "/api/profiles", json={"name": "测试方案", "task": "endless.endless", "account": "测试号", "hero": ""}
+    )
     assert r.status_code == 200
     return "测试号", r.json()["id"]
 
@@ -82,11 +83,14 @@ class TestPatchEditing:
     def test_dangerous_field_flagged(self, client, seeded):
         """危险字段写入响应带 dangerous 标记（前端据此确认拦截）。"""
         _acc, pid = seeded
-        r = client.put("/api/override", json={
-            "scope": f"profile:{pid}", "path": "war3.bind_mode", "value": "background"})
+        r = client.put(
+            "/api/override", json={"scope": f"profile:{pid}", "path": "war3.bind_mode", "value": "background"}
+        )
         assert r.json()["dangerous"] is True
-        r2 = client.put("/api/override", json={
-            "scope": f"profile:{pid}", "path": "war3.jiubing2.tasks.endless.endless.games", "value": 5})
+        r2 = client.put(
+            "/api/override",
+            json={"scope": f"profile:{pid}", "path": "war3.jiubing2.tasks.endless.endless.games", "value": 5},
+        )
         assert r2.json()["dangerous"] is False
 
     def test_meta_endpoint_lists_dangerous(self, client):
@@ -101,8 +105,7 @@ class TestProfileManagement:
         profiles = client.get("/api/profiles").json()
         assert any(p["id"] == pid for p in profiles)
         # 复制带补丁
-        client.put("/api/override", json={
-            "scope": f"profile:{pid}", "path": "war3.bind_mode", "value": "background"})
+        client.put("/api/override", json={"scope": f"profile:{pid}", "path": "war3.bind_mode", "value": "background"})
         r = client.post(f"/api/profiles/{pid}/copy", json={"name": "副本"})
         assert r.status_code == 200
         new_id = r.json()["id"]
@@ -118,8 +121,7 @@ class TestProfileManagement:
     def test_orphan_listing(self, client, seeded):
         """失效补丁列表端点。"""
         _acc, pid = seeded
-        client.put("/api/override", json={
-            "scope": f"profile:{pid}", "path": "nonexistent.deep.path", "value": 1})
+        client.put("/api/override", json={"scope": f"profile:{pid}", "path": "nonexistent.deep.path", "value": 1})
         # 触发一次树加载以写回校验状态
         client.get("/api/tree", params={"task": "endless.endless", "profile_id": pid})
         orphans = client.get("/api/overrides/orphans").json()
@@ -147,6 +149,7 @@ class TestLaunchIntegration:
 
         def fake_launch(profile_id, name, task, cmd_override=None):
             return orig(profile_id, name, task, cmd_override=self.FAKE_CMD)
+
         monkeypatch.setattr(pm, "launch", fake_launch)
         r = client.post("/api/launch", json={"profile_id": pid})
         assert r.status_code == 200, r.text
@@ -169,6 +172,7 @@ class TestLaunchIntegration:
 
         def fake_launch(profile_id, name, task, cmd_override=None):
             return orig(profile_id, name, task, cmd_override=self.FAKE_CMD)
+
         monkeypatch.setattr(pm, "launch", fake_launch)
         client.post("/api/launch", json={"profile_id": pid})
         r2 = client.post("/api/launch", json={"profile_id": pid})

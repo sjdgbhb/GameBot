@@ -378,7 +378,6 @@ class TestEndlessOptimizationConfig:
         assert "lock_timeout_ms" in cr, "base.claim_registry 应含 lock_timeout_ms"
 
 
-
 # ── 任务配置闭包完整性（load_task 真实加载） ──
 
 

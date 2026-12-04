@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 # ------------------------------ 账号 ------------------------------
 
+
 def create_account(conn: sqlite3.Connection, nickname: str, float_y: int = 100, note: str = "") -> None:
     conn.execute(
         "INSERT INTO accounts(nickname, float_y, note) VALUES (?, ?, ?)",
@@ -27,9 +28,7 @@ def list_accounts(conn: sqlite3.Connection) -> list[dict]:
 
 
 def get_account(conn: sqlite3.Connection, nickname: str) -> Optional[dict]:
-    row = conn.execute(
-        "SELECT nickname, float_y, note FROM accounts WHERE nickname = ?", (nickname,)
-    ).fetchone()
+    row = conn.execute("SELECT nickname, float_y, note FROM accounts WHERE nickname = ?", (nickname,)).fetchone()
     return dict(row) if row else None
 
 
@@ -50,9 +49,7 @@ def update_account(
 def delete_account(conn: sqlite3.Connection, nickname: str) -> None:
     # 方案靠外键级联删除，但方案级补丁是字符串 scope 引用、无级联——
     # 须先按该账号全部方案 id 显式清理，否则残留无主补丁
-    profile_ids = [
-        r[0] for r in conn.execute("SELECT id FROM profiles WHERE account = ?", (nickname,)).fetchall()
-    ]
+    profile_ids = [r[0] for r in conn.execute("SELECT id FROM profiles WHERE account = ?", (nickname,)).fetchall()]
     for pid in profile_ids:
         conn.execute("DELETE FROM overrides WHERE scope = ?", (f"profile:{pid}",))
     conn.execute("DELETE FROM accounts WHERE nickname = ?", (nickname,))
@@ -62,6 +59,7 @@ def delete_account(conn: sqlite3.Connection, nickname: str) -> None:
 
 
 # ------------------------------ 方案 ------------------------------
+
 
 def create_profile(conn: sqlite3.Connection, name: str, task: str, account: str, hero: str = "") -> int:
     cur = conn.execute(
@@ -78,9 +76,7 @@ def copy_profile(conn: sqlite3.Connection, profile_id: int, new_name: str) -> in
     if row is None:
         raise KeyError(f"方案不存在: {profile_id}")
     new_id = create_profile(conn, new_name, row["task"], row["account"], row["hero"])
-    rows = conn.execute(
-        "SELECT path, value FROM overrides WHERE scope = ?", (f"profile:{profile_id}",)
-    ).fetchall()
+    rows = conn.execute("SELECT path, value FROM overrides WHERE scope = ?", (f"profile:{profile_id}",)).fetchall()
     for r in rows:
         conn.execute(
             "INSERT INTO overrides(scope, path, value) VALUES (?, ?, ?)",
@@ -139,6 +135,7 @@ def delete_profile(conn: sqlite3.Connection, profile_id: int) -> None:
 
 
 # ------------------------------ 补丁 ------------------------------
+
 
 def upsert_override(conn: sqlite3.Connection, scope: str, path: str, value: Any) -> None:
     """写入补丁（同 scope+path 覆盖）；重新写入时复位为 active。"""

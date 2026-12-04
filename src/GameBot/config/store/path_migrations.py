@@ -98,7 +98,7 @@ def _apply_one(conn: sqlite3.Connection, old_path: str, new_path, report: dict) 
         (old_path, old_path + ".%"),
     ).fetchall()
     for row in rows:
-        suffix = row["path"][len(old_path):]  # '' 或 '.子路径'
+        suffix = row["path"][len(old_path) :]  # '' 或 '.子路径'
         if new_path is None:
             # 配置路径被新版本删除——标记失效，绝不删除记录
             mark_orphaned(conn, row["id"], True)
@@ -112,9 +112,7 @@ def _apply_one(conn: sqlite3.Connection, old_path: str, new_path, report: dict) 
         if clash is not None:
             # 目标路径已有同 scope 补丁——被改写补丁标记失效而非覆盖，用户人工处理
             mark_orphaned(conn, row["id"], True)
-            report["conflicts"].append(
-                {"scope": row["scope"], "old": row["path"], "target": target}
-            )
+            report["conflicts"].append({"scope": row["scope"], "old": row["path"], "target": target})
             report["orphaned"] += 1
             continue
         conn.execute("UPDATE overrides SET path = ? WHERE id = ?", (target, row["id"]))

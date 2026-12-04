@@ -120,11 +120,7 @@ def build_layer_chain(events: List[tuple], path: str) -> List[dict]:
     返回按写入顺序的 [{"source": 来源, "value": 该层写入值}, ...]——
     末位为生效层；TOML 继承层在前，补丁层在后。
     """
-    return [
-        {"source": source, "value": copy.deepcopy(value)}
-        for p, source, value in (events or [])
-        if p == path
-    ]
+    return [{"source": source, "value": copy.deepcopy(value)} for p, source, value in (events or []) if p == path]
 
 
 def collect_patches(

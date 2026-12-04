@@ -143,9 +143,7 @@ class WindDragonTask:
         pool = self.hero_cfg.get("skills", [])
         by_name = {s.get("desc"): s for s in pool if s.get("desc")}
         by_name_key = {
-            (s.get("desc"), str(s.get("key", "")).lower()): s
-            for s in pool
-            if s.get("desc") and s.get("key")
+            (s.get("desc"), str(s.get("key", "")).lower()): s for s in pool if s.get("desc") and s.get("key")
         }
         by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
         skills = []
@@ -167,9 +165,7 @@ class WindDragonTask:
             # 面板格子：键位布局游戏固定（jiubing2.toml skill_panel.key_grid），按 key 带出；
             # 任务/池条目显式 grid 优先（特殊布局英雄可覆盖）
             if not merged.get("grid"):
-                key_grid = (
-                    self.full_cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {}).get("key_grid", {})
-                )
+                key_grid = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {}).get("key_grid", {})
                 grid = key_grid.get(merged["key"].upper())
                 if grid:
                     merged["grid"] = grid

@@ -68,8 +68,11 @@ class GameUI:
         for key in ("W", "E", "R", "T"):
             # 该键位轮次：取配置中命中本键位可学变体的第一个技能名
             choice = next(
-                (n for n in skill_names
-                 if n in by_desc and by_desc[n].get("key") == key and by_desc[n].get("learn_pos")),
+                (
+                    n
+                    for n in skill_names
+                    if n in by_desc and by_desc[n].get("key") == key and by_desc[n].get("learn_pos")
+                ),
                 None,
             )
             if choice is None:

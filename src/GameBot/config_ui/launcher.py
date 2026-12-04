@@ -39,8 +39,7 @@ class ProcessManager:
         path = _EXE_DIR / rel
         return path if path.exists() else None
 
-    def launch(self, profile_id: int, profile_name: str, task_key: str,
-               cmd_override: Optional[list] = None) -> dict:
+    def launch(self, profile_id: int, profile_name: str, task_key: str, cmd_override: Optional[list] = None) -> dict:
         """拉起任务进程；cmd_override 供测试注入假命令。"""
         if profile_id in self._procs and self._procs[profile_id]["proc"].poll() is None:
             raise ValueError(f"方案 {profile_name} 已在运行")
@@ -55,13 +54,21 @@ class ProcessManager:
         log_path = _LOG_DIR / f"profile{profile_id}_{int(time.time())}.log"
         log_fh = open(log_path, "w", encoding="utf-8")
         proc = subprocess.Popen(
-            cmd, stdout=log_fh, stderr=subprocess.STDOUT,
-            cwd=str(_PROJECT_ROOT), creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+            cmd,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            cwd=str(_PROJECT_ROOT),
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
         )
         info = {
-            "proc": proc, "log_fh": log_fh, "log_path": str(log_path),
-            "pid": proc.pid, "profile_id": profile_id, "profile_name": profile_name,
-            "task": task_key, "started_at": time.time(),
+            "proc": proc,
+            "log_fh": log_fh,
+            "log_path": str(log_path),
+            "pid": proc.pid,
+            "profile_id": profile_id,
+            "profile_name": profile_name,
+            "task": task_key,
+            "started_at": time.time(),
         }
         self._procs[profile_id] = info
         return self.status(profile_id)

@@ -126,6 +126,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         """
         if patches is None and conn is not None:
             from ..patches import collect_patches  # 延迟导入避免循环依赖
+
             patches = collect_patches(conn, task=task, account=account, profile_id=profile_id)
         self._user_ctx = {
             "task": task,
@@ -209,6 +210,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         # 第四步：应用用户层补丁（global→task→account→profile）
         if patches:
             from ..patches import apply_patches  # 延迟导入避免循环依赖
+
             apply_patches(result, patches, prov=prov, conn=conn, events=events)
 
         # 第四步半：解析任务节点的 route 路线引用，注入路线 points。
@@ -291,8 +293,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
             raw = self._load_file(cfg_name)
         except ConfigurationError:
             raise ConfigurationError(
-                f"任务 {task_path} 引用的路线 '{route_id}' 不存在"
-                f"（预期文件：{self._file_path_for(cfg_name)}）"
+                f"任务 {task_path} 引用的路线 '{route_id}' 不存在（预期文件：{self._file_path_for(cfg_name)}）"
             ) from None
         if raw.get("extends"):
             raise ConfigurationError(f"路线 {cfg_name} 禁止非空 extends：路线是纯数据实体，不参与继承")
@@ -322,11 +323,15 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         if not absorb_index or not isinstance(absorb_index, (list, tuple)):
             return
         for pair in use_index:
-            if isinstance(pair, (list, tuple)) and len(pair) == 2 and len(absorb_index) == 2 \
-                    and pair[0] == absorb_index[0] and pair[1] == absorb_index[1]:
+            if (
+                isinstance(pair, (list, tuple))
+                and len(pair) == 2
+                and len(absorb_index) == 2
+                and pair[0] == absorb_index[0]
+                and pair[1] == absorb_index[1]
+            ):
                 raise ValueError(
-                    f"神碎配置非法：第{absorb_index[0]}页位置{absorb_index[1]}已激活，"
-                    "不能在激活的位置上吸收覆盖神碎"
+                    f"神碎配置非法：第{absorb_index[0]}页位置{absorb_index[1]}已激活，不能在激活的位置上吸收覆盖神碎"
                 )
 
     def _inject_inventory_slots(self, config: dict, prov=None):

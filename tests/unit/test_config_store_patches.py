@@ -82,6 +82,7 @@ class TestPatchEngine:
         result = {"a": {"b": 1}}
         upsert_override(conn, "global", "a.b", "abc")
         from GameBot.config.store.repo import list_overrides_for
+
         patches = list_overrides_for(conn)
         applied, invalid = apply_patches(result, patches, conn=conn)
         assert result["a"]["b"] == 1  # 未生效
@@ -277,7 +278,8 @@ class TestExportImport:
         ovs = list_overrides_for(dst, profile_id=profiles[0]["id"])
         paths = {o["path"] for o in ovs}
         assert "p.k" in paths  # profile 作用域补丁已重映射到新 id
-        src.close(); dst.close()
+        src.close()
+        dst.close()
 
     def test_import_conflict_callback(self, tmp_path):
         src = connect(tmp_path / "s.db")
@@ -416,6 +418,7 @@ class TestPatchValidation:
         upsert_override(conn, "global", "a.c", 5)  # 路径不存在
         upsert_override(conn, "global", "a.b", 9)  # 有效补丁对照
         from GameBot.config.store.repo import list_overrides_for
+
         patches = list_overrides_for(conn)
         applied, invalid = apply_patches(result, patches, conn=conn)
         assert result["a"]["b"] == 9  # 有效补丁正常生效，加载不中断
@@ -429,6 +432,7 @@ class TestPatchValidation:
         result = {"a": {"b": 1}}
         upsert_override(conn, "global", "a.b", 7)
         from GameBot.config.store.repo import list_overrides_for
+
         patch = list_overrides_for(conn)[0]
         mark_orphaned(conn, patch["id"], True)
         patches = list_overrides_for(conn)
@@ -442,6 +446,7 @@ class TestPatchValidation:
         result = {"a": {"b": 1}}
         upsert_override(conn, "global", "gone.path", 7)
         from GameBot.config.store.repo import list_overrides_for
+
         patch = list_overrides_for(conn)[0]
         mark_orphaned(conn, patch["id"], True)
         patches = list_overrides_for(conn)
@@ -513,9 +518,7 @@ class TestPathMigrations:
         """旧路径补丁被改写为新路径，值不变。"""
         upsert_override(conn, "global", "a.old", 42)
         upsert_override(conn, "global", "a.old.sub", "x")  # 子路径前缀改写
-        mig = self._write_migrations(tmp_path, [
-            {"version": "0.2.0", "paths": {"a.old": "a.new"}}
-        ])
+        mig = self._write_migrations(tmp_path, [{"version": "0.2.0", "paths": {"a.old": "a.new"}}])
         report = apply_path_migrations(conn, "0.2.0", mig)
         assert report["rewritten"] == 2
         paths = {o["path"]: o["value"] for o in list_overrides_for(conn)}
@@ -526,9 +529,7 @@ class TestPathMigrations:
     def test_null_marks_orphaned(self, conn, tmp_path):
         """null 删除标记：补丁标记 orphaned 而非删除。"""
         upsert_override(conn, "global", "gone.field", 1)
-        mig = self._write_migrations(tmp_path, [
-            {"version": "0.2.0", "paths": {"gone.field": None}}
-        ])
+        mig = self._write_migrations(tmp_path, [{"version": "0.2.0", "paths": {"gone.field": None}}])
         report = apply_path_migrations(conn, "0.2.0", mig)
         assert report["orphaned"] == 1
         orphans = list_orphaned_overrides(conn)
@@ -537,9 +538,7 @@ class TestPathMigrations:
     def test_no_migration_entry_stays(self, conn, tmp_path):
         """无迁移条目的路径不动；已应用过的版本不重复应用。"""
         upsert_override(conn, "global", "untouched.path", 3)
-        mig = self._write_migrations(tmp_path, [
-            {"version": "0.2.0", "paths": {"other.path": "other.new"}}
-        ])
+        mig = self._write_migrations(tmp_path, [{"version": "0.2.0", "paths": {"other.path": "other.new"}}])
         report = apply_path_migrations(conn, "0.2.0", mig)
         assert report["rewritten"] == 0
         assert list_overrides_for(conn)[0]["path"] == "untouched.path"
@@ -550,12 +549,16 @@ class TestPathMigrations:
     def test_differential_by_version(self, conn, tmp_path):
         """按 DB 记录版本差量应用：只跑 (stored, app] 区间条目。"""
         upsert_override(conn, "global", "v1.path", 1)
-        mig = self._write_migrations(tmp_path, [
-            {"version": "0.1.0", "paths": {"ancient.path": "ancient.new"}},
-            {"version": "0.2.0", "paths": {"v1.path": "v2.path"}},
-        ])
+        mig = self._write_migrations(
+            tmp_path,
+            [
+                {"version": "0.1.0", "paths": {"ancient.path": "ancient.new"}},
+                {"version": "0.2.0", "paths": {"v1.path": "v2.path"}},
+            ],
+        )
         # 模拟库里已记录 0.1.0（0.1.0 的条目不应再应用）
         from GameBot.config.store.path_migrations import set_meta
+
         set_meta(conn, "app_version", "0.1.0")
         upsert_override(conn, "global", "ancient.path", 9)  # 若被重复应用会改写它
         report = apply_path_migrations(conn, "0.2.0", mig)
@@ -568,9 +571,7 @@ class TestPathMigrations:
         """改写目标已有同 scope 补丁：被改写补丁标记失效而非覆盖。"""
         upsert_override(conn, "global", "a.old", 1)
         upsert_override(conn, "global", "a.new", 2)  # 冲突占位
-        mig = self._write_migrations(tmp_path, [
-            {"version": "0.2.0", "paths": {"a.old": "a.new"}}
-        ])
+        mig = self._write_migrations(tmp_path, [{"version": "0.2.0", "paths": {"a.old": "a.new"}}])
         report = apply_path_migrations(conn, "0.2.0", mig)
         assert report["conflicts"]  # 冲突被记录
         assert report["orphaned"] == 1
@@ -605,6 +606,7 @@ class TestProfileEntry:
         assert prof is not None
         cfg = config.load_task(TASK)
         from GameBot.config import get_task_view
+
         view = get_task_view(cfg, TASK)
         assert view.get("target_player") == "测试号"  # 方案账号进入 claim 链路数据源
         config.clear_user_context()
@@ -643,19 +645,83 @@ class TestMigrateLegacy:
     @staticmethod
     def _make_tree(tmp_path):
         """构造迷你配置树：endless 基任务 + 玩家变体 + shaman 英雄适配链。"""
+
         def w(rel, content):
             f = tmp_path / "data" / rel
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(content, encoding="utf-8")
+
         T = "war3/jiubing2/tasks"
         w("war3/jiubing2/heroes/shaman.toml", "extends = []" + chr(10) + "[this]" + chr(10) + 'name = "萨满"' + chr(10))
-        w(f"{T}/endless/endless.toml", 'extends = []' + chr(10) + '[this]' + chr(10) + 'name = "多局无尽"' + chr(10) + 'games = 8' + chr(10) + '[task]' + chr(10) + 'wait_time = 180' + chr(10))
-        w(f"{T}/endless/endless_single.toml", 'extends = []' + chr(10) + '[this]' + chr(10) + 'name = "单局无尽"' + chr(10))
-        w(f"{T}/endless/endless_善木木.toml", 'extends = ["war3.jiubing2.tasks.endless.endless"]' + chr(10) + '[base.float_window]' + chr(10) + 'y = 500' + chr(10) + '[this]' + chr(10) + 'games = 16' + chr(10) + 'target_player = "善木木"' + chr(10) + '[war3]' + chr(10) + 'bind_mode = "background"' + chr(10))
-        w(f"{T}/endless/endless_single_善木木.toml", 'extends = ["war3.jiubing2.tasks.endless.endless_single"]' + chr(10) + '[this]' + chr(10) + 'target_player = "善木木"' + chr(10))
-        w(f"{T}/others/upgrade_stigmata.toml", 'extends = []' + chr(10) + '[this]' + chr(10) + 'name = "升级圣痕"' + chr(10))
-        w(f"{T}/others/upgrade_stigmata_shaman.toml", 'extends = ["war3.jiubing2.tasks.others.upgrade_stigmata"]' + chr(10) + '[this]' + chr(10) + 'combat_mode = "全程平A"' + chr(10))
-        w(f"{T}/others/upgrade_stigmata_shaman_岁月神偷.toml", 'extends = ["war3.jiubing2.tasks.others.upgrade_stigmata_shaman"]' + chr(10) + '[this]' + chr(10) + 'target_player = "岁月神偷"' + chr(10))
+        w(
+            f"{T}/endless/endless.toml",
+            "extends = []"
+            + chr(10)
+            + "[this]"
+            + chr(10)
+            + 'name = "多局无尽"'
+            + chr(10)
+            + "games = 8"
+            + chr(10)
+            + "[task]"
+            + chr(10)
+            + "wait_time = 180"
+            + chr(10),
+        )
+        w(
+            f"{T}/endless/endless_single.toml",
+            "extends = []" + chr(10) + "[this]" + chr(10) + 'name = "单局无尽"' + chr(10),
+        )
+        w(
+            f"{T}/endless/endless_善木木.toml",
+            'extends = ["war3.jiubing2.tasks.endless.endless"]'
+            + chr(10)
+            + "[base.float_window]"
+            + chr(10)
+            + "y = 500"
+            + chr(10)
+            + "[this]"
+            + chr(10)
+            + "games = 16"
+            + chr(10)
+            + 'target_player = "善木木"'
+            + chr(10)
+            + "[war3]"
+            + chr(10)
+            + 'bind_mode = "background"'
+            + chr(10),
+        )
+        w(
+            f"{T}/endless/endless_single_善木木.toml",
+            'extends = ["war3.jiubing2.tasks.endless.endless_single"]'
+            + chr(10)
+            + "[this]"
+            + chr(10)
+            + 'target_player = "善木木"'
+            + chr(10),
+        )
+        w(
+            f"{T}/others/upgrade_stigmata.toml",
+            "extends = []" + chr(10) + "[this]" + chr(10) + 'name = "升级圣痕"' + chr(10),
+        )
+        w(
+            f"{T}/others/upgrade_stigmata_shaman.toml",
+            'extends = ["war3.jiubing2.tasks.others.upgrade_stigmata"]'
+            + chr(10)
+            + "[this]"
+            + chr(10)
+            + 'combat_mode = "全程平A"'
+            + chr(10),
+        )
+        w(
+            f"{T}/others/upgrade_stigmata_shaman_岁月神偷.toml",
+            'extends = ["war3.jiubing2.tasks.others.upgrade_stigmata_shaman"]'
+            + chr(10)
+            + "[this]"
+            + chr(10)
+            + 'target_player = "岁月神偷"'
+            + chr(10),
+        )
         return tmp_path / "data"
 
     def test_migration_accounts_profiles_patches(self, tmp_path):
@@ -664,18 +730,24 @@ class TestMigrateLegacy:
         stats, _report = run_migration(conn, self._make_tree(tmp_path), None)
         nicks = {a["nickname"] for a in conn.execute("SELECT nickname FROM accounts").fetchall()}
         assert nicks == {"善木木", "岁月神偷"}
-        profiles = {p[0]: (p[1], p[2], p[3]) for p in conn.execute("SELECT name, task, account, hero FROM profiles").fetchall()}
+        profiles = {
+            p[0]: (p[1], p[2], p[3]) for p in conn.execute("SELECT name, task, account, hero FROM profiles").fetchall()
+        }
         assert profiles["endless_善木木"][0] == "endless.endless"
         assert profiles["endless_single_善木木"][0] == "endless.endless_single"  # 最长基匹配
         assert profiles["upgrade_stigmata_shaman_岁月神偷"][0] == "others.upgrade_stigmata"
         assert profiles["upgrade_stigmata_shaman_岁月神偷"][2] == "shaman"  # 英雄入列
         pid = conn.execute("SELECT id FROM profiles WHERE name=?", ("endless_善木木",)).fetchone()[0]
-        row = conn.execute("SELECT value FROM overrides WHERE scope=? AND path=?",
-            (f"profile:{pid}", "war3.jiubing2.tasks.endless.endless.games")).fetchone()
+        row = conn.execute(
+            "SELECT value FROM overrides WHERE scope=? AND path=?",
+            (f"profile:{pid}", "war3.jiubing2.tasks.endless.endless.games"),
+        ).fetchone()
         assert row is not None and json.loads(row[0]) == 16
         pid2 = conn.execute("SELECT id FROM profiles WHERE name=?", ("upgrade_stigmata_shaman_岁月神偷",)).fetchone()[0]
-        row2 = conn.execute("SELECT value FROM overrides WHERE scope=? AND path=?",
-            (f"profile:{pid2}", "war3.jiubing2.tasks.others.upgrade_stigmata.combat_mode")).fetchone()
+        row2 = conn.execute(
+            "SELECT value FROM overrides WHERE scope=? AND path=?",
+            (f"profile:{pid2}", "war3.jiubing2.tasks.others.upgrade_stigmata.combat_mode"),
+        ).fetchone()
         assert row2 is not None and json.loads(row2[0]) == "全程平A"
         conn.close()
 

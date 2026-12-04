@@ -114,6 +114,7 @@ def activate_profile(cfg, conn, profile: dict) -> None:
     float_y = None
     if profile.get("account"):
         from .store import get_account
+
         acc = get_account(conn, profile["account"])
         if acc is not None:
             float_y = acc.get("float_y")

@@ -219,6 +219,7 @@ def main():
         print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.fishing --profile <方案名或id>")
         sys.exit(0)
     from GameBot.config.profiles import entry_profile_setup
+
     profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.fishing")
     cfg = config.load_task(task_name)
     if profile:

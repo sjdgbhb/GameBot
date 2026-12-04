@@ -22,6 +22,7 @@ def write_toml(directory: Path, relative_path: str, content: str):
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_text(content, encoding="utf-8")
 
+
 def make_test_config_dir() -> Path:
     """创建标准测试用临时 config 目录。
 
@@ -165,6 +166,7 @@ val = 2
     )
 
     return tmp
+
 
 class ConfigTestBase(unittest.TestCase):
     """Config 测试基类 — 每个测试方法创建独立的 Config 实例和临时目录。

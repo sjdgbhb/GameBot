@@ -272,27 +272,33 @@ class TestUserContextPatches(TestConfigBase):
 
     def test_patch_inventory_override(self):
         """hero.inventory 补丁整树替换英雄背包。"""
-        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory",
-                 "value": ["X", "Y", "Z"], "status": "active"}
+        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory", "value": ["X", "Y", "Z"], "status": "active"}
         self.cfg.set_user_context(patches=[patch])
         result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(result["hero"]["inventory"], ["X", "Y", "Z"])
 
     def test_patch_task_param_override(self):
         """任务参数叶子补丁生效（patrol_rounds 10 → 20）。"""
-        patch = {"id": 1, "scope": "profile:1",
-                 "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
-                 "value": 20, "status": "active"}
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+            "value": 20,
+            "status": "active",
+        }
         self.cfg.set_user_context(patches=[patch])
         result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-        self.assertEqual(
-            result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20
-        )
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20)
 
     def test_patch_nonexistent_path_skipped(self):
         """不存在于配置树的补丁路径被跳过（失效语义），加载不中断。"""
-        patch = {"id": 1, "scope": "profile:1", "path": "war3.jiubing2.nonexistent.deep",
-                 "value": 1, "status": "active"}
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "war3.jiubing2.nonexistent.deep",
+            "value": 1,
+            "status": "active",
+        }
         self.cfg.set_user_context(patches=[patch])
         result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertNotIn("nonexistent", result["war3"]["jiubing2"])
@@ -315,14 +321,17 @@ class TestUserContextPatches(TestConfigBase):
 
     def test_snapshot_frozen_within_process(self):
         """快照语义：上下文设定后补丁固化，运行期间不改上下文则结果不变。"""
-        patch = {"id": 1, "scope": "profile:1",
-                 "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
-                 "value": 20, "status": "active"}
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+            "value": 20,
+            "status": "active",
+        }
         self.cfg.set_user_context(patches=[patch])
         r1 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
         r2 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
         self.assertIs(r1, r2)  # 缓存同一快照对象
-
 
 
 class TestFilePathMapping(TestConfigBase):

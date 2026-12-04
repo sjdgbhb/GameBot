@@ -41,9 +41,7 @@ def _keep_all(_kind: str, _key: str, _existing: dict, _incoming: dict) -> str:
 
 def export_data(conn: sqlite3.Connection) -> dict:
     """全量导出账号/方案/补丁/用户路线为可 JSON 序列化字典。"""
-    rows = conn.execute(
-        "SELECT id, scope, path, value, status, updated_at FROM overrides ORDER BY id"
-    ).fetchall()
+    rows = conn.execute("SELECT id, scope, path, value, status, updated_at FROM overrides ORDER BY id").fetchall()
     overrides = []
     for r in rows:
         d = dict(r)
@@ -66,9 +64,7 @@ def export_to_file(conn: sqlite3.Connection, path: Path) -> Path:
     """导出为单个 JSON 备份文件。"""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(export_data(conn), ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    path.write_text(json.dumps(export_data(conn), ensure_ascii=False, indent=1), encoding="utf-8")
     return path
 
 
@@ -132,9 +128,7 @@ def import_data(
         old_id = prof.get("id")
         key = (prof.get("name", ""), prof.get("task", ""), prof.get("account", ""))
         if prof.get("account") not in existing_accounts:
-            report["warnings"].append(
-                f"方案「{key[0]}」引用不存在的账号「{key[2]}」，已跳过"
-            )
+            report["warnings"].append(f"方案「{key[0]}」引用不存在的账号「{key[2]}」，已跳过")
             if old_id is not None:
                 skipped_profiles.add(old_id)
             continue
@@ -198,14 +192,10 @@ def import_data(
                 continue  # 所属方案被跳过，补丁随方案放弃
             new_pid = id_map.get(old_pid)
             if new_pid is None:
-                report["warnings"].append(
-                    f"补丁 {scope}/{path} 引用的方案未导入，已跳过"
-                )
+                report["warnings"].append(f"补丁 {scope}/{path} 引用的方案未导入，已跳过")
                 continue
             scope = f"profile:{new_pid}"
-        row = conn.execute(
-            "SELECT id, value FROM overrides WHERE scope = ? AND path = ?", (scope, path)
-        ).fetchone()
+        row = conn.execute("SELECT id, value FROM overrides WHERE scope = ? AND path = ?", (scope, path)).fetchone()
         if row is not None:
             existing = {"scope": scope, "path": path, "value": row["value"]}
             choice = decide("override", f"{scope} {path}", existing, ov)

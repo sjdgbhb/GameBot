@@ -141,7 +141,7 @@ def select_profile(task_key: str, display_prefix: str) -> Tuple[Optional[dict], 
         _paint(i)
 
     def _split_label(label: str) -> Tuple[str, str]:
-        """"方案名（账号）" → ("方案名", "账号")；无括号标签返回 (原文, "")。"""
+        """ "方案名（账号）" → ("方案名", "账号")；无括号标签返回 (原文, "")。"""
         if label.endswith("）") and "（" in label:
             name, tag = label[:-1].rsplit("（", 1)
             return name, tag
