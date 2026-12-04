@@ -5,7 +5,8 @@
 - 方案 id 为库内自增主键，导入时一律重映射为新 id，并同步改写
   `profile:<旧id>` 作用域的补丁——备份文件可跨机移植；
 - 冲突抉择回调 on_conflict(kind, key, existing, incoming) 返回
-  'keep'（保留现有）或 'import'（使用导入值）；缺省回调一律 keep。
+  'keep'（保留现有）或 'import'（使用导入值）；缺省回调一律 keep；
+- 用户路线按 id 或显示名判冲突，import 时导入行完整替换冲突行。
 """
 
 import json
@@ -15,18 +16,22 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .repo import (
+    ROUTE_TYPES,
     create_account,
     create_profile,
+    create_route,
     delete_profile,
     list_accounts,
     list_profiles,
+    list_routes,
+    replace_route,
     update_account,
     upsert_override,
 )
 
-EXPORT_VERSION = 1
+EXPORT_VERSION = 2
 
-# 冲突抉择回调：('account'|'profile'|'override', key, 现有行, 导入行) -> 'keep'|'import'
+# 冲突抉择回调：('account'|'profile'|'override'|'route', key, 现有行, 导入行) -> 'keep'|'import'
 ConflictFn = Callable[[str, str, dict, dict], str]
 
 
@@ -35,7 +40,7 @@ def _keep_all(_kind: str, _key: str, _existing: dict, _incoming: dict) -> str:
 
 
 def export_data(conn: sqlite3.Connection) -> dict:
-    """全量导出账号/方案/补丁为可 JSON 序列化字典。"""
+    """全量导出账号/方案/补丁/用户路线为可 JSON 序列化字典。"""
     rows = conn.execute(
         "SELECT id, scope, path, value, status, updated_at FROM overrides ORDER BY id"
     ).fetchall()
@@ -53,6 +58,7 @@ def export_data(conn: sqlite3.Connection) -> dict:
         "accounts": list_accounts(conn),
         "profiles": list_profiles(conn),
         "overrides": overrides,
+        "routes": list_routes(conn),
     }
 
 
@@ -85,13 +91,15 @@ def import_data(
     - 账号：同 nickname；
     - 方案：同 (name, task, account)——keep 跳过该方案及其全部方案级补丁，
       import 删除现有方案（连带其补丁）后以导入内容重建；
-    - 补丁：同 (scope, path)——profile 作用域先按新 id 重映射再判定。
+    - 补丁：同 (scope, path)——profile 作用域先按新 id 重映射再判定；
+    - 用户路线：同 id 或同显示名。
     """
     decide = on_conflict or _keep_all
     report = {
         "accounts": {"imported": 0, "kept": 0, "conflicts": []},
         "profiles": {"imported": 0, "kept": 0, "conflicts": []},
         "overrides": {"imported": 0, "kept": 0, "conflicts": []},
+        "routes": {"imported": 0, "kept": 0, "conflicts": []},
         "warnings": [],
     }
 
@@ -145,6 +153,33 @@ def import_data(
         if old_id is not None:
             id_map[old_id] = new_id
         report["profiles"]["imported"] += 1
+
+    # ── 用户路线（id 或显示名冲突时逐条抉择）──
+    for rt in data.get("routes", []):
+        rid = rt.get("id", "")
+        name = rt.get("name", "")
+        rtype = rt.get("type", "")
+        if not rid or not name or rtype not in ROUTE_TYPES or "content" not in rt:
+            report["warnings"].append(f"跳过残缺或类型非法的路线记录: {rt!r}")
+            continue
+        try:
+            json.dumps(rt["content"], ensure_ascii=False)
+        except (TypeError, ValueError):
+            report["warnings"].append(f"跳过内容不可 JSON 序列化的路线: {rid}")
+            continue
+
+        conflicts = [r for r in list_routes(conn) if r["id"] == rid or r["name"] == name]
+        if conflicts:
+            choice = decide("route", rid, conflicts[0], rt)
+            report["routes"]["conflicts"].append({"key": rid, "choice": choice})
+            if choice != "import":
+                report["routes"]["kept"] += 1
+                continue
+            # id 与显示名都是唯一约束；单条 INSERT OR REPLACE 原子替换全部冲突行
+            replace_route(conn, rid, name, rtype, rt["content"])
+        else:
+            create_route(conn, rid, name, rtype, rt["content"])
+        report["routes"]["imported"] += 1
 
     # ── 补丁（profile 作用域重映射后按 scope+path 判冲突）──
     for ov in data.get("overrides", []):

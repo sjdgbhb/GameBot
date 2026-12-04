@@ -19,6 +19,11 @@
 - **解决**：`main.py` 启动时校验 Python 3.12，不满足会报错退出
 - **检查**：运行 `uv run python --version` 确认
 
+### uv 启动器报 `trampoline failed to canonicalize script path`
+- **原因**：项目目录移动/改名后，`.venv\Scripts\*.exe` 启动器仍嵌入旧 `.venv` 路径
+- **解决**：运行 `uv sync --reinstall --inexact` 重建锁定依赖的启动器；`--inexact` 保留手动安装但不在锁文件内的打包工具
+- **检查**：运行 `uv run pytest --version`；仍失败时检查 `.venv\Scripts\*.exe` 是否嵌入旧项目路径
+
 ## 窗口操作相关
 
 ### 后台输入后画面不刷新

@@ -10,10 +10,16 @@ from GameBot.config.patches import apply_patches
 from GameBot.config.profiles import load_task_with_profile
 from GameBot.config.store import (
     connect,
+    copy_profile,
     create_account,
     create_profile,
-    copy_profile,
+    create_route,
+    delete_route,
+    get_route,
+    init_schema,
     list_profiles,
+    list_routes,
+    update_route,
     upsert_override,
 )
 from GameBot.config.store.repo import list_orphaned_overrides
@@ -155,29 +161,29 @@ from GameBot.config.store.repo import delete_account, get_profile, list_override
 
 
 class TestMigrationFramework:
-    def test_v1_to_v2_migration(self, tmp_path):
-        """模拟 v1→v2 迁移：数据保留且版本号更新。"""
+    def test_differential_migration_preserves_data(self, tmp_path):
+        """注入差量迁移：数据保留且版本号更新。"""
         db_file = tmp_path / "mig.db"
         c = connect(db_file)
         create_account(c, "迁移号")
         c.close()
 
-        # 重开并注入模拟 v2 迁移（加列）
+        # 重开并注入模拟下一版迁移（加列）
         c = sqlite3.connect(str(db_file))
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
 
-        def v3_add_column(conn):
-            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v3'")
+        def v4_add_column(conn):
+            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v4'")
 
-        ran = migrate_if_needed(c, db_file, migrations={3: v3_add_column}, target_version=3)
+        ran = migrate_if_needed(c, db_file, migrations={4: v4_add_column}, target_version=4)
         assert ran is True
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 4
         row = c.execute("SELECT nickname, test_col FROM accounts WHERE nickname='迁移号'").fetchone()
-        assert row is not None and row["test_col"] == "v3"  # 数据保留
+        assert row is not None and row["test_col"] == "v4"  # 数据保留
         c.close()
-        # 备份文件已生成（迁移前版本为 v2）
-        assert list(tmp_path.glob("mig.db.bak-v2-*"))
+        # 备份文件已生成（迁移前版本为 v3）
+        assert list(tmp_path.glob("mig.db.bak-v3-*"))
 
     def test_migration_failure_restores_backup(self, tmp_path):
         """迁移失败：原库恢复、抛 MigrationError 且消息含备份位置。"""
@@ -193,11 +199,11 @@ class TestMigrationFramework:
             conn.execute("THIS IS NOT SQL")
 
         with _pytest.raises(MigrationError) as exc:
-            migrate_if_needed(c, db_file, migrations={3: bad_migration}, target_version=3)
-        assert ".bak-v2-" in str(exc.value)  # 消息含备份位置
-        # 原库恢复：数据在、版本号仍是 2
+            migrate_if_needed(c, db_file, migrations={4: bad_migration}, target_version=4)
+        assert ".bak-v3-" in str(exc.value)  # 消息含备份位置
+        # 原库恢复：数据在、版本号仍是 3
         c2 = sqlite3.connect(str(db_file))
-        assert c2.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert c2.execute("PRAGMA user_version").fetchone()[0] == 3
         assert c2.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
         c2.close()
 
@@ -254,9 +260,9 @@ class TestExportImport:
 
     def test_export_wipe_import_consistent(self, tmp_path):
         src = connect(tmp_path / "src.db")
-        pid = self._seed(src)
+        self._seed(src)
         data = export_data(src)
-        assert data["version"] == 1 and len(data["accounts"]) == 1
+        assert data["version"] == 2 and len(data["accounts"]) == 1
 
         # 全新库导入
         dst = connect(tmp_path / "dst.db")
@@ -316,6 +322,85 @@ class TestExportImport:
         loaded = json.loads(out.read_text(encoding="utf-8"))
         assert loaded["accounts"][0]["nickname"] == "备份号"
         src.close()
+
+    def test_export_import_routes_roundtrip(self, tmp_path):
+        """用户路线随备份导出/导入，嵌套 JSON 内容原样恢复。"""
+        src = connect(tmp_path / "route-src.db")
+        content = {"points": [{"desc": "备份点", "mini_coords": [1, 2], "coords": [3, 4]}]}
+        create_route(src, "backup_route", "备份路线", "execution", content)
+        data = export_data(src)
+        assert data["version"] == 2
+        assert data["routes"][0]["id"] == "backup_route"
+        assert data["routes"][0]["content"] == content
+        src.close()
+
+        dst = connect(tmp_path / "route-dst.db")
+        report = import_data(dst, data)
+        assert report["routes"]["imported"] == 1
+        row = get_route(dst, "backup_route")
+        assert row["name"] == "备份路线"
+        assert row["type"] == "execution"
+        assert row["content"] == content
+        dst.close()
+
+    def test_import_route_conflict_callback_import_replaces(self, tmp_path):
+        """路线冲突回调选择 import 时，导入行完整替换现有行。"""
+        src = connect(tmp_path / "route-conflict-src.db")
+        create_route(src, "same_route", "导入路线", "execution", {"points": [{"desc": "新"}]})
+        data = export_data(src)
+        src.close()
+
+        dst = connect(tmp_path / "route-conflict-dst.db")
+        create_route(dst, "same_route", "现有路线", "execution", {"points": [{"desc": "旧"}]})
+        calls = []
+
+        def decide(kind, key, existing, incoming):
+            calls.append((kind, key, existing["name"], incoming["name"]))
+            return "import"
+
+        report = import_data(dst, data, on_conflict=decide)
+        assert ("route", "same_route", "现有路线", "导入路线") in calls
+        assert report["routes"]["conflicts"][0]["choice"] == "import"
+        row = get_route(dst, "same_route")
+        assert row["name"] == "导入路线"
+        assert row["content"] == {"points": [{"desc": "新"}]}
+        dst.close()
+
+    def test_import_route_default_keeps_existing(self, tmp_path):
+        """无冲突回调时默认 keep，不静默覆盖现有用户路线。"""
+        src = connect(tmp_path / "route-keep-src.db")
+        create_route(src, "same_route", "导入路线", "execution", {"points": [{"desc": "新"}]})
+        data = export_data(src)
+        src.close()
+
+        dst = connect(tmp_path / "route-keep-dst.db")
+        create_route(dst, "same_route", "现有路线", "execution", {"points": [{"desc": "旧"}]})
+        report = import_data(dst, data)
+        assert report["routes"]["kept"] == 1
+        row = get_route(dst, "same_route")
+        assert row["name"] == "现有路线"
+        assert row["content"] == {"points": [{"desc": "旧"}]}
+        dst.close()
+
+    def test_import_route_name_conflict_different_id(self, tmp_path):
+        """显示名冲突但 id 不同：import 抉择后移除冲突行并保留导入 id。"""
+        src = connect(tmp_path / "route-name-src.db")
+        create_route(src, "new_route", "同名路线", "execution", {"points": []})
+        data = export_data(src)
+        src.close()
+
+        dst = connect(tmp_path / "route-name-dst.db")
+        create_route(dst, "old_route", "同名路线", "execution", {"points": [{"desc": "旧"}]})
+        import_data(dst, data, on_conflict=lambda *_: "import")
+        assert get_route(dst, "old_route") is None
+        assert get_route(dst, "new_route")["name"] == "同名路线"
+        dst.close()
+
+    def test_import_v1_backup_without_routes(self, conn):
+        """v1 旧备份没有 routes 字段也能导入。"""
+        report = import_data(conn, {"version": 1, "accounts": [], "profiles": [], "overrides": []})
+        assert report["routes"]["imported"] == 0
+        assert report["warnings"] == []
 
 
 # ==================== 2.2 校验器 / 2.3 来源链 ====================
@@ -631,3 +716,84 @@ class TestMigrateLegacy:
         rows = conn.execute("SELECT path FROM overrides WHERE scope=?", (f"profile:{pid}",)).fetchall()
         assert not any("wait_time" in r[0] or r[0].endswith(".name") for r in rows)
         conn.close()
+
+
+# ==================== add-route-management 3.1 用户路线存储 ====================
+
+
+class TestRouteStore:
+    def test_fresh_schema_contains_routes_table(self, conn):
+        """全新库经 v1→v3 迁移后包含 routes 表。"""
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "routes" in tables
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+
+    def test_v2_to_v3_migration_adds_routes_and_preserves_data(self, tmp_path):
+        """既有 v2 用户库升级到 v3：routes 表新增，原账号数据保留。"""
+        db_file = tmp_path / "routes-migration.db"
+        c = sqlite3.connect(str(db_file))
+        c.row_factory = sqlite3.Row
+        init_schema(c)
+        migrate_if_needed(c, db_file, target_version=2)
+        c.execute("INSERT INTO accounts(nickname, float_y, note) VALUES (?, ?, ?)", ("旧号", 130, "升级前"))
+        c.commit()
+        c.close()
+
+        upgraded = connect(db_file)
+        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 3
+        tables = {r[0] for r in upgraded.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "routes" in tables
+        row = upgraded.execute("SELECT nickname, float_y, note FROM accounts WHERE nickname='旧号'").fetchone()
+        assert dict(row) == {"nickname": "旧号", "float_y": 130, "note": "升级前"}
+        upgraded.close()
+
+    def test_route_crud_roundtrip(self, conn):
+        """路线 CRUD round-trip：嵌套 JSON 内容、中文与模板来源原样恢复。"""
+        content = {
+            "points": [
+                {
+                    "desc": "三点（入口到刷怪循环起点）",
+                    "mini_coords": [302, 897],
+                    "coords": [1482, 439],
+                    "time": 3,
+                    "walk_mode": 0,
+                    "actions": [{"type": "skill", "skill": "相位作战"}],
+                }
+            ]
+        }
+        create_route(
+            conn,
+            "my_endless_route",
+            "我的无尽路线",
+            "execution",
+            content,
+        )
+
+        row = get_route(conn, "my_endless_route")
+        assert row is not None
+        assert row["id"] == "my_endless_route"
+        assert row["name"] == "我的无尽路线"
+        assert row["type"] == "execution"
+        assert "source_template_id" not in row
+        assert row["content"] == content
+        assert row["created_at"] and row["updated_at"]
+
+        create_route(
+            conn,
+            "forest_city.custom",
+            "自定义导航",
+            "navigation",
+            {"from": "forest_city.diana", "to": "forest_city.fishing_spot"},
+        )
+        assert [r["id"] for r in list_routes(conn, "execution")] == ["my_endless_route"]
+        assert {r["id"] for r in list_routes(conn)} == {"my_endless_route", "forest_city.custom"}
+
+        updated_content = {"points": [{"desc": "改后点", "mini_coords": [1, 2], "coords": [3, 4]}]}
+        update_route(conn, "my_endless_route", name="改名后的路线", content=updated_content)
+        row = get_route(conn, "my_endless_route")
+        assert row["name"] == "改名后的路线"
+        assert row["content"] == updated_content
+        assert row["type"] == "execution"  # 类型创建后不可变
+
+        delete_route(conn, "my_endless_route")
+        assert get_route(conn, "my_endless_route") is None

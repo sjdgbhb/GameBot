@@ -11,7 +11,6 @@ import json
 import sqlite3
 from typing import Any, Optional
 
-
 # ------------------------------ 账号 ------------------------------
 
 def create_account(conn: sqlite3.Connection, nickname: str, float_y: int = 100, note: str = "") -> None:
@@ -209,4 +208,101 @@ def mark_orphaned(conn: sqlite3.Connection, override_id: int, orphaned: bool = T
         "UPDATE overrides SET status = ? WHERE id = ?",
         ("orphaned" if orphaned else "active", override_id),
     )
+    conn.commit()
+
+
+# ------------------------------ 用户路线 ------------------------------
+
+ROUTE_TYPES = {"execution", "navigation"}
+
+
+def create_route(
+    conn: sqlite3.Connection,
+    route_id: str,
+    name: str,
+    route_type: str,
+    content: Any,
+) -> None:
+    """创建用户路线。content 为可 JSON 序列化的路线内容 blob。"""
+    if route_type not in ROUTE_TYPES:
+        raise ValueError(f"非法路线类型: {route_type!r}")
+    payload = json.dumps(content, ensure_ascii=False)
+    conn.execute(
+        """INSERT INTO routes(id, name, type, content)
+           VALUES (?, ?, ?, ?)""",
+        (route_id, name, route_type, payload),
+    )
+    conn.commit()
+
+
+def replace_route(
+    conn: sqlite3.Connection,
+    route_id: str,
+    name: str,
+    route_type: str,
+    content: Any,
+) -> None:
+    """用导入行原子替换同 id/同显示名的冲突路线。"""
+    if route_type not in ROUTE_TYPES:
+        raise ValueError(f"非法路线类型: {route_type!r}")
+    payload = json.dumps(content, ensure_ascii=False)
+    conn.execute(
+        """INSERT OR REPLACE INTO routes(id, name, type, content)
+           VALUES (?, ?, ?, ?)""",
+        (route_id, name, route_type, payload),
+    )
+    conn.commit()
+
+
+def _decode_route(row: sqlite3.Row) -> dict:
+    d = dict(row)
+    try:
+        d["content"] = json.loads(d["content"])
+    except (json.JSONDecodeError, TypeError):
+        pass  # 损坏数据原样返回，交由上层校验处理
+    return d
+
+
+def list_routes(conn: sqlite3.Connection, route_type: Optional[str] = None) -> list[dict]:
+    sql = "SELECT id, name, type, content, created_at, updated_at FROM routes"
+    args: tuple = ()
+    if route_type:
+        sql += " WHERE type = ?"
+        args = (route_type,)
+    sql += " ORDER BY type, id"
+    return [_decode_route(r) for r in conn.execute(sql, args).fetchall()]
+
+
+def get_route(conn: sqlite3.Connection, route_id: str) -> Optional[dict]:
+    row = conn.execute(
+        """SELECT id, name, type, content, created_at, updated_at
+           FROM routes WHERE id = ?""",
+        (route_id,),
+    ).fetchone()
+    return _decode_route(row) if row else None
+
+
+def update_route(
+    conn: sqlite3.Connection,
+    route_id: str,
+    name: Optional[str] = None,
+    content: Any = None,
+) -> None:
+    """更新用户路线显示名或内容（None 字段不动）；路线类型创建后不可变。"""
+    if name is not None:
+        conn.execute(
+            "UPDATE routes SET name = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
+            (name, route_id),
+        )
+    if content is not None:
+        payload = json.dumps(content, ensure_ascii=False)
+        conn.execute(
+            "UPDATE routes SET content = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
+            (payload, route_id),
+        )
+    conn.commit()
+
+
+def delete_route(conn: sqlite3.Connection, route_id: str) -> None:
+    conn.execute("DELETE FROM routes WHERE id = ?", (route_id,))
     conn.commit()

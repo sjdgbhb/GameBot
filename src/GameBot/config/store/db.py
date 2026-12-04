@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS accounts (
@@ -57,6 +57,20 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+""",
+    # v3：用户路线实体表。路线内容是 JSON 序列化 blob，实体本身独立于
+    # dot-path 补丁；fork 后完全独立，不记录来源模板。
+    3: """
+CREATE TABLE IF NOT EXISTS routes (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE,   -- 显示名，用户路线间全局唯一
+    type       TEXT NOT NULL CHECK(type IN ('execution', 'navigation')),
+    content    TEXT NOT NULL,          -- JSON 序列化路线内容
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_routes_type ON routes(type);
 """,
 }
 
