@@ -16,12 +16,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from GameBot.config import get_task_view
 from GameBot.config.profiles import load_task_with_profile, task_key_of
+from GameBot.config.schema_gen import generate_schema
 from GameBot.config.store import (
     connect,
+    copy_profile,
     create_account,
     create_profile,
-    copy_profile,
     delete_account,
     delete_override,
     delete_override_by_id,
@@ -34,13 +36,11 @@ from GameBot.config.store import (
     update_profile_hero,
     upsert_override,
 )
+from GameBot.config.store.backup import export_data, import_data
 from GameBot.config.store.repo import get_profile
 from GameBot.config.system.core import config as cfg_singleton
-from GameBot.config.schema_gen import generate_schema
-from GameBot.config_ui.snapshot import build_snapshot, _find_hero_key
-from GameBot.config import get_task_view
-from GameBot.config.store.backup import export_data, import_data
 from GameBot.config_ui.launcher import process_manager
+from GameBot.config_ui.snapshot import _find_hero_key, build_snapshot
 from GameBot.utils.file_io import load_toml
 
 TASKS_DIR = Path(__file__).parent.parent / "config" / "data" / "war3" / "jiubing2" / "tasks"
@@ -526,7 +526,6 @@ def api_planview_save(body: PlanSaveIn):
     op_paths = {p for p, _ev, _bv in ops}
 
     written, deleted, dangerous = [], [], []
-    import json as _json
     for path, ev, _bv in ops:
         # 与基线一致不该出现在 ops（diff 已过滤）；既有补丁同值则跳过（真幂等，不计写入）
         ex = existing.get(path)

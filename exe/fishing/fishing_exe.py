@@ -45,7 +45,6 @@ from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import logger, setup_log_file
 from GameBot.utils.exception_handler import setup_global_exception_hook
 
-
 TASK_NS = "war3.jiubing2.tasks.others"
 TASK_GROUP = "others"  # 用户配置 [tasks.<组>.<任务>] 中的组名
 BASE_TASK_LEAF = "fishing"

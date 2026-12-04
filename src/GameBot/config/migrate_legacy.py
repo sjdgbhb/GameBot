@@ -17,9 +17,10 @@ import argparse
 import json
 import sqlite3
 import sys
-import tomllib
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
+
+import tomllib
 
 from .store import connect, create_account, create_profile, upsert_override
 from .store.repo import get_account, list_profiles, update_account
@@ -223,8 +224,6 @@ def migrate_variants(
         float_y = next((val for leaf, val in leaf_rows if leaf == "base.float_window.y"), None)
 
         report.append(f"变体 {v['path'].name} → 方案「{profile_name}」（账号 {player}，任务 {base_task_key}，英雄 {hero or '跟随任务链'}）")
-        if dry_run:
-            conn_readonly = conn
         if not dry_run:
             if get_account(conn, player) is None:
                 create_account(conn, player, float_y=int(float_y) if float_y is not None else 100)
@@ -284,7 +283,6 @@ def migrate_user_configs(
         stats["patches"] += 1
 
     # 逐任务条目：<任务名>: {...} → task 级补丁（比 global 更精确）
-    generic_keys = set(_USER_KEY_PATHS) | {"hero", "hero_configs", "chest"}
     for key, value in data.items():
         if key == "hero":
             stats["warnings"].append(

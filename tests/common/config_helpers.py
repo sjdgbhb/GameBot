@@ -3,13 +3,13 @@
 供 tests/unit/ 下所有配置相关测试复用，减少重复代码。
 """
 
-import json
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 from GameBot.config import Config
+
 
 def write_toml(directory: Path, relative_path: str, content: str):
     """在 directory 下按 relative_path 写入 TOML 文件。

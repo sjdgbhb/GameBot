@@ -44,7 +44,8 @@ class TestListProfileOptions:
 
     def test_db_error_returns_default_with_message(self):
         # 不可用的连接（已关闭）→ 报错但不崩溃，回退项仍在
-        import tempfile, pathlib
+        import pathlib
+        import tempfile
         c = connect(pathlib.Path(tempfile.mkdtemp()) / "t.db")
         c.close()
         options, error = list_profile_options("endless.endless", conn=c)

@@ -10,7 +10,6 @@
 - resolve_path 方法：相对路径解析、绝对路径
 """
 
-import json
 import shutil
 import tempfile
 import unittest

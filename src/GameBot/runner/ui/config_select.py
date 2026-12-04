@@ -12,7 +12,6 @@
 """
 
 import ctypes
-import sys
 import tkinter as tk
 from typing import List, Optional, Tuple
 
@@ -60,7 +59,8 @@ def list_profile_options(task_key: str, conn=None) -> Tuple[List[Tuple[str, Opti
     options: List[Tuple[str, Optional[dict]]] = [(DEFAULT_OPTION_LABEL, None)]
     error = ""
     try:
-        from GameBot.config.store import connect as open_db, list_profiles
+        from GameBot.config.store import connect as open_db
+        from GameBot.config.store import list_profiles
 
         own = conn is None
         if own:

@@ -65,7 +65,6 @@ def task_key_of(task_name: str) -> str:
 # ------------------------------ 任务入口集成（--profile） ------------------------------
 
 import sys
-from typing import Any
 
 
 def split_entry_args(argv: list) -> Tuple[Optional[str], list]:
@@ -78,7 +77,6 @@ def split_entry_args(argv: list) -> Tuple[Optional[str], list]:
     """
     profile_ref = None
     positional: list = []
-    it = iter(range(len(argv)))
     skip = False
     for i, arg in enumerate(argv):
         if skip:

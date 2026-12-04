@@ -1,8 +1,6 @@
 """§4 Web 后端（config_ui）API 测试。"""
 
-import json
 import sys
-import time
 
 import pytest
 from fastapi.testclient import TestClient

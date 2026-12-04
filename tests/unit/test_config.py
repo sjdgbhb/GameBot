@@ -11,11 +11,7 @@
 - 用户层补丁覆盖（inventory / desired_items / patrol_rounds / chest / points）
 """
 
-import json
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
 import pytest
 
