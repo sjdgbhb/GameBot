@@ -1,6 +1,9 @@
-# 训练 AI 模型
+﻿# 训练 AI 模型
 
 > 当需要训练或更新 AI 检测模型时，按以下步骤操作。
+>
+> **前置**：训练依赖（torch/ultralytics）声明在 pyproject 的 `train` 可选组，
+> 首次训练前执行 `uv sync --group train`（体积数 GB，不占默认环境与 CI）。
 
 ## 模型概述
 
@@ -32,10 +35,10 @@ uv run python scripts/collect_chest_samples.py
 - 创建 `data/chest_samples/classes.txt`，内容为 `chest`
 
 ### 2A-3. 训练模型
-使用 64 位 Python 运行（需安装 ultralytics）：
+用主环境运行（train 组提供 ultralytics）：
 ```bash
-F:\program\python\python312\python.exe scripts/train_chest_detector.py
-F:\program\python\python312\python.exe scripts/train_chest_detector.py --epochs 200 --imgsz 1280 --batch 8
+uv run python scripts/train_chest_detector.py
+uv run python scripts/train_chest_detector.py --epochs 200 --imgsz 1280 --batch 8
 ```
 - 预训练权重在 `scripts/models/yolov8m.pt`
 - 训练结果保存在 `data/chest_samples/dataset/runs/`
@@ -61,9 +64,9 @@ uv run python scripts/collect_combat_samples.py --hero hxd --max 100 --interval 
 - 切换英雄后重新运行，指定 `--hero` 参数
 
 ### 2B-2. 训练模型
-使用 64 位 Python 运行（需安装 torch）：
+用主环境运行（train 组提供 torch）：
 ```bash
-F:\program\python\python312\python.exe scripts/train_combat_model.py
+uv run python scripts/train_combat_model.py
 ```
 - 训练完成后自动导出 ONNX 到 `src/GameBot/resources/models/combat_status.onnx`
 - 模型输入：87x61 RGB 图像，输出：战斗概率（0~1）
@@ -74,7 +77,7 @@ F:\program\python\python312\python.exe scripts/train_combat_model.py
 ## 注意事项
 
 - 采集脚本用 `uv run` 运行（大漠经 dm_bridge 子进程调用）
-- 训练脚本用 64 位 Python 运行（需要 torch/ultralytics，不能在 32 位环境运行）
+- 训练脚本在主环境 64 位 Python 运行（torch/ultralytics 来自 train 组；大漠相关的 32 位 .venv-dm 环境装不了也不能装这些依赖）
 - ONNX 模型文件提交到版本控制，.pt 权重文件不提交（已在 .gitignore 中忽略）
 - 训练数据（data/）不提交到版本控制
 

@@ -105,10 +105,24 @@ CI 配置位于 `.github/workflows/ci.yml`，在任意分支 push 和 PR 时触�
 - 主依赖安装（`uv sync`）
 - 代码风格检查（`uv run ruff check`）
 - 代码格式检查（`uv run ruff format --check`）
+- 依赖声明检查（`uv run deptry`，拦截未声明/误归类的 import）
 - 单元测试（`uv run python -m pytest tests/unit/ --cov`，覆盖率门槛 45%）
 - 集成测试（`uv run python -m pytest tests/integration/`）
 
 PR 目标为 `main` 时还会额外校验来源分支必须为 `dev`（`main` 只接受来自 `dev` 的合并）。
+
+### 推送前自检（防"本地全绿、CI 挂"）
+
+本地 `.venv` 是历史累积的**超集**（残留手动安装的包），本地测试全绿不代表 CI 能过。
+推送前执行严格对齐验证：
+
+```powershell
+uv sync            # 严格对齐 lockfile，多余的手动安装包会被移除
+uv run pytest tests/unit tests/integration -q
+```
+
+- 若 `uv sync` 后测试突然失败（`ModuleNotFoundError`），说明有依赖漏声明——用 `uv add` 补声明，**不要** `pip install` 装回去（见 AGENTS.md 依赖规则）
+- 依赖声明是否齐全由 CI 的 deptry 步骤机制守门，本地可用 `uv run deptry src/ tests/ scripts/ exe/` 提前自查
 
 ## 测试
 
