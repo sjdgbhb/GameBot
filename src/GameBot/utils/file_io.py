@@ -4,18 +4,12 @@
 """
 
 import json
-import sys
 from pathlib import Path
 from typing import Optional, Union
 
-if sys.version_info >= (3, 11):
-    import tomllib
+import tomllib
 
-    _TOMLDecodeError = tomllib.TOMLDecodeError
-else:
-    import tomli as tomllib
-
-    _TOMLDecodeError = tomllib.TOMLDecodeError
+_TOMLDecodeError = tomllib.TOMLDecodeError
 
 PathLike = Union[str, Path]
 

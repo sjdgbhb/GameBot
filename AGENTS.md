@@ -19,6 +19,7 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - **主环境 Python 3.12（.venv）**：Web 服务器、全部业务逻辑、OCR/AI 推理（进程内）、模型训练
 - **大漠桥接环境 Python 3.8 32位（.venv-dm）**：仅 dm_bridge 子进程使用，大漠 COM 要求
 - **禁止在 .venv-dm 安装** Web/OCR/AI 依赖（fastapi、onnxruntime、rapidocr 等）
+- **禁止手动安装依赖**：不得用 `pip install` / `uv pip install` 直接装包，一律用 `uv add`（或 `uv add --group`）声明进 pyproject.toml——手动安装的包不进 lockfile，`uv sync` 严格对齐时会被移除，且 CI 全新环境会因缺依赖失败（教训：tomlkit/pyinstaller 事故，2026-12-06）
 - 跨环境调用：主环境通过 dm_bridge 子进程调用大漠 COM，推理在主进程内直接执行
 - 详见 [架构总览](docs/architecture/overview.md) → 双环境隔离
 

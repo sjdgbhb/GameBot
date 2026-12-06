@@ -45,6 +45,9 @@ jobs:
       - name: 代码格式检查
         run: uv run ruff format --check src/ tests/ scripts/ exe/ main.py
 
+      - name: 依赖声明检查（防手动装包掩盖漏声明）
+        run: uv run deptry src/ tests/ scripts/ exe/
+
       - name: 运行单元测试（含覆盖率）
         run: uv run python -m pytest tests/unit/ --cov=GameBot --cov-report=term-missing --cov-fail-under=45 -v
 
