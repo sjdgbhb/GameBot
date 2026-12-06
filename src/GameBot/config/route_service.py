@@ -4,14 +4,10 @@
 """
 
 import copy
-import sys
 from pathlib import Path
 from typing import Optional
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import tomllib
 
 from .route_names import SystemRoute, load_system_route_index
 from .store.repo import get_route

@@ -32,6 +32,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "coverage>=7.15.4",
+    "deptry>=0.25.1",
     "httpx>=0.28.1",
     "opencv-python>=5.0.0.93",
     "py7zr>=1.1.4,<2",
@@ -70,3 +71,13 @@ target-version = "py38"  # 按 3.8 检查语法，保护 dm_bridge（3.8 子进�
 [tool.ruff.lint]
 select = ["F", "I"]
 ignore = ["E501"]
+
+# deptry 未声明/错误归类依赖检查（CI 守门，防止手动装包掩盖漏声明）
+[tool.deptry]
+# DEP001 model_loader：inference/worker.py 的包内回退导入（try 包相对 / except 裸模块），非第三方依赖
+# DEP004：exe/ 打包工具链与 scripts/ 训练脚本属开发场景，使用 dev/train 组依赖是正解而非误分类
+per_rule_ignores = { DEP001 = ["model_loader"], DEP004 = ["py7zr", "PyInstaller", "cv2", "torch", "ultralytics"] }
+
+# pywin32 的 top_level 元数据不全，显式声明其子模块归属
+[tool.deptry.package_module_name_map]
+pywin32 = ["pythoncom", "pywintypes", "win32api", "win32com", "win32con", "win32gui", "win32process", "win32security"]
