@@ -43,6 +43,9 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - **main 分支的合并永远由用户本人在网页端手动操作**，即使用户同意也不代劳
 - push 本身也需用户明确要求才执行
 - **shell 命令统一用 PowerShell，禁止使用 `bash`**：本机 bash 入口实为 WSL Ubuntu 24.04（用户 test，HOME=/home/test，Linux 版 git），读不到 `C:\Users\admin\.gitconfig`（LFS filter、提交身份），且跨文件系统操作仓库——用 bash 执行 `git add` 会把 LFS 大文件实体（100MB+ onnx）直接提交进库并产生行尾噪音；其他工具也可能因 HOME 错误读到错误配置
+  - **强制机制**：`.devin/hooks.v1.json` 挂了 PreToolUse 钩子 `.devin/hooks/force-powershell.ps1`——未指定 `shell_flavor` 的 exec 调用会被透明改写为 powershell，显式用 bash/zsh/fish 会被直接阻断；该钩子随 `.devin/` 入库，新会话自动生效（hook 配置在会话启动时加载，不热重载）
+  - 注意：hook command 中脚本路径写死了 `D:\GameBot`，项目目录搬家需同步修改；hook 失效属于静默退化（报错不阻断操作），不能因此放松手动遵守
+  - Windows 坑：PowerShell 5.x 把无 BOM 的 `.ps1` 当 ANSI 读，脚本含中文会直接解析失败——`.ps1` 文件必须存 UTF-8 BOM 或用纯英文
 - 详见 [项目组织与治理规范](docs/guides/project-organization.md) §5
 
 ## OpenSpec（规格驱动开发）
