@@ -356,7 +356,7 @@ def _cmd_new(config_name: str, cfg=None) -> int:
             break
 
     if base:
-        content = f'''# 变体配置：{leaf}（差异字段覆盖基任务，extends 基任务即可）
+        content = f"""# 变体配置：{leaf}（差异字段覆盖基任务，extends 基任务即可）
 extends:
   - {base}
 this:
@@ -370,7 +370,7 @@ this:
 # base:
 #   float_window:
 #     y: 500  # 错开浮窗位置
-'''
+"""
     else:
         content = """extends:
   - war3.jiubing2

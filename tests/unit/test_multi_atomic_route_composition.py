@@ -261,9 +261,7 @@ def test_multi_reputation_orchestration_reward_overrides_atomic_config():
     """编排层 atomic_tasks 的 reputation_per_run 可覆盖原子任务默认值。"""
     cfg = {
         "selected": "combo",
-        "variants": [
-            {"key": "combo", "atomic_tasks": [{"key": "task_a", "reputation_per_run": 8}]}
-        ],
+        "variants": [{"key": "combo", "atomic_tasks": [{"key": "task_a", "reputation_per_run": 8}]}],
     }
     full_cfg = {"war3": {"jiubing2": {"tasks": {"atomic": {"task_a": {"reputation_per_run": 10}}}}}}
     task = _multi_reputation_task(cfg, full_cfg)
@@ -276,9 +274,7 @@ def test_multi_reputation_falls_back_to_variant_then_city_default():
     cfg = {
         "reputation_per_run": 5,
         "selected": "combo",
-        "variants": [
-            {"key": "combo", "reputation_per_run": 10, "atomic_tasks": [{"key": "task_a"}]}
-        ],
+        "variants": [{"key": "combo", "reputation_per_run": 10, "atomic_tasks": [{"key": "task_a"}]}],
     }
     task = _multi_reputation_task(cfg, {})
     assert task._atomic_reputation("task_a") == 10

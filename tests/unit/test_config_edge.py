@@ -30,7 +30,7 @@ def _make_edge_config_dir() -> Path:
 
     _write_yaml(
         tmp,
-        'base.yaml',
+        "base.yaml",
         """
 extends: []
 this:
@@ -41,7 +41,7 @@ this:
 
     _write_yaml(
         tmp,
-        'war3/war3.yaml',
+        "war3/war3.yaml",
         """
 extends:
 - base
@@ -52,7 +52,7 @@ this:
 
     _write_yaml(
         tmp,
-        'war3/jiubing2/jiubing2.yaml',
+        "war3/jiubing2/jiubing2.yaml",
         """
 extends:
 - war3
@@ -69,7 +69,7 @@ hero:
 
     _write_yaml(
         tmp,
-        'kk/hotkeys.yaml',
+        "kk/hotkeys.yaml",
         """
 extends: []
 this:
@@ -81,7 +81,7 @@ this:
 
     _write_yaml(
         tmp,
-        'war3/jiubing2/heroes/mk.yaml',
+        "war3/jiubing2/heroes/mk.yaml",
         """
 extends: []
 hero:
@@ -95,7 +95,7 @@ hero:
 
     _write_yaml(
         tmp,
-        'war3/jiubing2/heroes/lancer.yaml',
+        "war3/jiubing2/heroes/lancer.yaml",
         """
 extends: []
 hero:
@@ -110,7 +110,7 @@ hero:
 
     _write_yaml(
         tmp,
-        'war3/jiubing2/tasks/others/fishing.yaml',
+        "war3/jiubing2/tasks/others/fishing.yaml",
         """
 extends:
 - war3.jiubing2
@@ -125,7 +125,7 @@ this:
 
     _write_yaml(
         tmp,
-        'war3/jiubing2/tasks/others/patrol_loot.yaml',
+        "war3/jiubing2/tasks/others/patrol_loot.yaml",
         """
 extends:
 - war3.jiubing2
@@ -141,7 +141,7 @@ this:
     # 自依赖测试文件
     _write_yaml(
         tmp,
-        'self_circular.yaml',
+        "self_circular.yaml",
         """
 extends:
 - self_circular
@@ -153,7 +153,7 @@ x:
     # 菱形依赖：diamond_d → diamond_a, diamond_b → diamond_c → diamond_a, diamond_b
     _write_yaml(
         tmp,
-        'diamond_a.yaml',
+        "diamond_a.yaml",
         """
 extends: []
 a:
@@ -162,7 +162,7 @@ a:
     )
     _write_yaml(
         tmp,
-        'diamond_b.yaml',
+        "diamond_b.yaml",
         """
 extends:
 - diamond_a
@@ -172,7 +172,7 @@ b:
     )
     _write_yaml(
         tmp,
-        'diamond_c.yaml',
+        "diamond_c.yaml",
         """
 extends:
 - diamond_a
@@ -183,7 +183,7 @@ c:
     )
     _write_yaml(
         tmp,
-        'diamond_d.yaml',
+        "diamond_d.yaml",
         """
 extends:
 - diamond_c
@@ -195,7 +195,7 @@ d:
     # 空依赖文件
     _write_yaml(
         tmp,
-        'empty_deps.yaml',
+        "empty_deps.yaml",
         """
 extends: []
 e:
@@ -206,7 +206,7 @@ e:
     # 仅含控制键的文件
     _write_yaml(
         tmp,
-        'control_only.yaml',
+        "control_only.yaml",
         """
 extends:
 - base
@@ -216,7 +216,7 @@ extends:
     # 全部命名空间节点（无可继承节点）
     _write_yaml(
         tmp,
-        'war3/jiubing2/tasks/atomic/test_atomic.yaml',
+        "war3/jiubing2/tasks/atomic/test_atomic.yaml",
         """
 extends:
 - war3.jiubing2
@@ -228,7 +228,7 @@ this:
     # 同名目录文件布局：dir_same/dir_same.yaml
     _write_yaml(
         tmp,
-        'dir_same/dir_same.yaml',
+        "dir_same/dir_same.yaml",
         """
 extends: []
 same:
@@ -239,7 +239,7 @@ same:
     # base.yaml 回退布局：dir_base/base.yaml
     _write_yaml(
         tmp,
-        'dir_base/base.yaml',
+        "dir_base/base.yaml",
         """
 extends: []
 base_fallback:
@@ -314,9 +314,13 @@ class TestSplitSectionsEdge(TestEdgeBase):
 
     def test_empty_file(self):
         """空文件应返回两个空字典。"""
-        _write_yaml(self.config_dir, 'empty.yaml', """
+        _write_yaml(
+            self.config_dir,
+            "empty.yaml",
+            """
 {}
-""")
+""",
+        )
         raw = self.cfg._load_file("empty")
         inheritable, namespaced = self.cfg._split_sections(raw)
         self.assertEqual(inheritable, {})
@@ -526,7 +530,7 @@ class TestHeroShallowMerge(TestEdgeBase):
         # 在 fishing 任务中添加 hero.inventory 覆盖
         _write_yaml(
             self.config_dir,
-            'war3/jiubing2/tasks/others/fishing.yaml',
+            "war3/jiubing2/tasks/others/fishing.yaml",
             """
 extends:
 - war3.jiubing2

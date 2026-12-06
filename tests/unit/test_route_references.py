@@ -138,7 +138,7 @@ class TestRouteReferences(unittest.TestCase):
         self._write_task("others/t6.yaml", TASK_TEMPLATE.format(route="route_a"))
         self._write_task(
             "others/t6_玩家.yaml",
-            'extends:\n- war3.jiubing2.tasks.others.t6\nthis:\n  route: route_b\n',
+            "extends:\n- war3.jiubing2.tasks.others.t6\nthis:\n  route: route_b\n",
         )
         cfg = self.cfg.load_task("war3.jiubing2.tasks.others.t6_玩家")
         base_node = cfg["war3"]["jiubing2"]["tasks"]["others"]["t6"]

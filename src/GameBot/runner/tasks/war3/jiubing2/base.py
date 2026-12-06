@@ -945,10 +945,7 @@ class MultiReputationTask(MultiAtomicLoopTask):
         return f"{self.task_name}目标声望：{times}，每轮最多 {atomic_count} 个任务"
 
     def _completion_log_message(self, times: int, done: int) -> str:
-        return (
-            f"{self.task_name}结束：目标声望 {times}，"
-            f"累计 {self._format_reputation(min(done, times))}/{times}"
-        )
+        return f"{self.task_name}结束：目标声望 {times}，累计 {self._format_reputation(min(done, times))}/{times}"
 
     def _report_progress(self, done: int, times: int):
         """报告声望进度到浮窗：只更新本城市对应行，保留其他城市行不变。"""

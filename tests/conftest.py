@@ -233,18 +233,26 @@ this:
   task_times: 1
 """,
     )
-    _write_yaml_helper(config_dir, "circular_a.yaml", """
+    _write_yaml_helper(
+        config_dir,
+        "circular_a.yaml",
+        """
 name: circular_a
 extends:
 - circular_b
 x:
   val: 1
-""")
-    _write_yaml_helper(config_dir, "circular_b.yaml", """
+""",
+    )
+    _write_yaml_helper(
+        config_dir,
+        "circular_b.yaml",
+        """
 name: circular_b
 extends:
 - circular_a
 y:
   val: 2
-""")
+""",
+    )
     return config_dir

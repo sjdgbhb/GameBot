@@ -274,7 +274,7 @@ class TestUserContextPatches(TestConfigBase):
         """无原生英雄任务注入方案英雄时，公共父级 hero 默认值不得反向覆盖所选英雄。"""
         _write_yaml(
             self.config_dir,
-            'war3/jiubing2/tasks/others/no_native_hero.yaml',
+            "war3/jiubing2/tasks/others/no_native_hero.yaml",
             """
 extends:
 - war3.jiubing2
@@ -388,7 +388,7 @@ class TestKkHotkeysReferenceEntity(TestConfigBase):
         """任务/英雄显式 hero.inventory_slots 优先，不被默认快捷键覆盖。"""
         _write_yaml(
             self.config_dir,
-            'war3/jiubing2/tasks/others/explicit_slots.yaml',
+            "war3/jiubing2/tasks/others/explicit_slots.yaml",
             """
 extends:
 - war3.jiubing2
@@ -440,7 +440,7 @@ class TestFilePathMapping(TestConfigBase):
         """kk → config/kk/kk.yaml 目录内同名文件布局应可完整加载。"""
         _write_yaml(
             self.config_dir,
-            'kk/kk.yaml',
+            "kk/kk.yaml",
             """
 extends: []
 this:
@@ -463,12 +463,20 @@ this:
         names = _config_names(self.config_dir)
         self.assertIn("war3", names)
         self.assertNotIn("war3.war3", names)
-        _write_yaml(self.config_dir, 'kk/kk.yaml', """
+        _write_yaml(
+            self.config_dir,
+            "kk/kk.yaml",
+            """
 extends: []
-""")
-        _write_yaml(self.config_dir, 'kk/hotkeys.yaml', """
+""",
+        )
+        _write_yaml(
+            self.config_dir,
+            "kk/hotkeys.yaml",
+            """
 extends: []
-""")
+""",
+        )
         names = _config_names(self.config_dir)
         self.assertIn("kk", names)
         self.assertIn("kk.hotkeys", names)
@@ -496,9 +504,13 @@ class TestNamespaceRoots(TestConfigBase):
 
     def test_unregistered_top_level_entry_warns(self):
         """config 目录下未登记的一级条目应告警（不静默改变合并语义）。"""
-        _write_yaml(self.config_dir, 'unreg/unreg.yaml', """
+        _write_yaml(
+            self.config_dir,
+            "unreg/unreg.yaml",
+            """
 extends: []
-""")
+""",
+        )
         with self.assertLogs("GameBot.config.system.loader", level="WARNING") as cm:
             self.cfg._ns_roots = None  # 清缓存触发重扫
             self.cfg.namespace_roots
@@ -519,38 +531,58 @@ class TestLintOwnerGuard(TestConfigBase):
         from pathlib import Path
 
         tmp = Path(tempfile.mkdtemp(prefix="lint_owner_cfg_"))
-        _write_yaml(tmp, 'base.yaml', """
+        _write_yaml(
+            tmp,
+            "base.yaml",
+            """
 extends: []
 this:
   float_window:
     y: 100
-""")
-        _write_yaml(tmp, 'war3/war3.yaml', """
+""",
+        )
+        _write_yaml(
+            tmp,
+            "war3/war3.yaml",
+            """
 extends:
 - base
 this:
   bind_mode: foreground
-""")
-        _write_yaml(tmp, 'war3/jiubing2/jiubing2.yaml', """
+""",
+        )
+        _write_yaml(
+            tmp,
+            "war3/jiubing2/jiubing2.yaml",
+            """
 extends:
 - war3
 this:
   command:
     clear_nearby: -delh
-""")
-        _write_yaml(tmp, 'kk/kk.yaml', """
+""",
+        )
+        _write_yaml(
+            tmp,
+            "kk/kk.yaml",
+            """
 extends: []
 this:
   bind_mode: foreground
-""")
-        _write_yaml(tmp, 'kk/hotkeys.yaml', """
+""",
+        )
+        _write_yaml(
+            tmp,
+            "kk/hotkeys.yaml",
+            """
 extends: []
 this:
   inventory_slots: []
-""")
+""",
+        )
         _write_yaml(
             tmp,
-            'war3/jiubing2/tasks/others/fishing.yaml',
+            "war3/jiubing2/tasks/others/fishing.yaml",
             """
 extends:
 - war3.jiubing2
@@ -576,7 +608,7 @@ this:
         """任务写 [kk] 但 extends 闭包不含 kk 时 lint 报错。"""
         fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.yaml"
         fishing.write_text(
-            'extends:\n- war3.jiubing2\nthis:\n  name: 钓鱼\n  description: 测试钓鱼\nkk:\n  bind_mode: background\n',
+            "extends:\n- war3.jiubing2\nthis:\n  name: 钓鱼\n  description: 测试钓鱼\nkk:\n  bind_mode: background\n",
             encoding="utf-8",
         )
         rc, out = self._lint()
@@ -588,15 +620,15 @@ this:
         """合法 [war3]、[base.float_window]、子任务绝对寻址不误报。"""
         fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.yaml"
         fishing.write_text(
-            'extends:\n- war3.jiubing2\n'
-            'this:\n  name: 钓鱼\n  description: 测试钓鱼\n'
-            'war3:\n  bind_mode: background\n'
-            'base:\n  float_window:\n    y: 300\n',
+            "extends:\n- war3.jiubing2\n"
+            "this:\n  name: 钓鱼\n  description: 测试钓鱼\n"
+            "war3:\n  bind_mode: background\n"
+            "base:\n  float_window:\n    y: 300\n",
             encoding="utf-8",
         )
         _write_yaml(
             self.config_dir,
-            'war3/jiubing2/tasks/festival/ingame_special.yaml',
+            "war3/jiubing2/tasks/festival/ingame_special.yaml",
             """
 extends:
 - war3.jiubing2.tasks.others.fishing

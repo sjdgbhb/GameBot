@@ -247,13 +247,17 @@ def _make_test_config_dir():
 
     _write_yaml(tmp, "base.yaml", BASE_YAML)
     _write_yaml(tmp, "war3/war3.yaml", WAR3_YAML)
-    _write_yaml(tmp, 'kk/hotkeys.yaml', """
+    _write_yaml(
+        tmp,
+        "kk/hotkeys.yaml",
+        """
 extends: []
 this:
   inventory_slots:
   - slot: 0
     hotkey: '1'
-""")
+""",
+    )
     _write_yaml(tmp, "war3/jiubing2/base.yaml", JIUBING2_YAML)
     _write_yaml(tmp, "war3/jiubing2/heroes/paladin.yaml", PALADIN_YAML)
     _write_yaml(tmp, "war3/jiubing2/heroes/hxd.yaml", HXD_YAML)

@@ -7,12 +7,11 @@ import copy
 from pathlib import Path
 from typing import Optional
 
-
 from .route_names import SystemRoute, load_system_route_index
-from .system.yaml_io import load_yaml
 from .store.repo import get_route
 from .system.core import Config
 from .system.derive import get_task_view
+from .system.yaml_io import load_yaml
 
 
 def _read_config(path: Path) -> dict:

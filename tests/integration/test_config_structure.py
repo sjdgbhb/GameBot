@@ -8,7 +8,6 @@
 - base.yaml 含 items 定义和 command 段
 """
 
-import sys
 from pathlib import Path
 
 import pytest

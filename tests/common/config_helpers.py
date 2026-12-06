@@ -34,7 +34,7 @@ def make_test_config_dir() -> Path:
     # base.yaml — 基础配置，无依赖
     write_yaml(
         tmp,
-        'base.yaml',
+        "base.yaml",
         """
 extends: []
 this:
@@ -48,7 +48,7 @@ this:
     # war3/war3.yaml — 依赖 base
     write_yaml(
         tmp,
-        'war3/war3.yaml',
+        "war3/war3.yaml",
         """
 extends:
 - base
@@ -66,7 +66,7 @@ this:
     # war3/jiubing2/jiubing2.yaml — 依赖 war3
     write_yaml(
         tmp,
-        'war3/jiubing2/jiubing2.yaml',
+        "war3/jiubing2/jiubing2.yaml",
         """
 extends:
 - war3
@@ -86,7 +86,7 @@ hero:
     # kk/hotkeys.yaml — 物品栏快捷键共享实体（纯数据，不带完整 KK 平台配置）
     write_yaml(
         tmp,
-        'kk/hotkeys.yaml',
+        "kk/hotkeys.yaml",
         """
 extends: []
 this:
@@ -101,7 +101,7 @@ this:
     # war3/jiubing2/heroes/mk.yaml — 英雄配置
     write_yaml(
         tmp,
-        'war3/jiubing2/heroes/mk.yaml',
+        "war3/jiubing2/heroes/mk.yaml",
         """
 extends: []
 hero:
@@ -116,7 +116,7 @@ hero:
     # war3/jiubing2/heroes/lancer.yaml — 另一个英雄
     write_yaml(
         tmp,
-        'war3/jiubing2/heroes/lancer.yaml',
+        "war3/jiubing2/heroes/lancer.yaml",
         """
 extends: []
 hero:
@@ -132,7 +132,7 @@ hero:
     # war3/jiubing2/tasks/others/fishing.yaml
     write_yaml(
         tmp,
-        'war3/jiubing2/tasks/others/fishing.yaml',
+        "war3/jiubing2/tasks/others/fishing.yaml",
         """
 extends:
 - war3.jiubing2
@@ -149,7 +149,7 @@ this:
     # war3/jiubing2/tasks/others/patrol_loot.yaml
     write_yaml(
         tmp,
-        'war3/jiubing2/tasks/others/patrol_loot.yaml',
+        "war3/jiubing2/tasks/others/patrol_loot.yaml",
         """
 extends:
 - war3.jiubing2
@@ -165,7 +165,7 @@ this:
     # war3/jiubing2/tasks/endless/endless_single.yaml
     write_yaml(
         tmp,
-        'war3/jiubing2/tasks/endless/endless_single.yaml',
+        "war3/jiubing2/tasks/endless/endless_single.yaml",
         """
 extends:
 - war3.jiubing2
@@ -181,7 +181,7 @@ this:
     # 循环依赖测试文件
     write_yaml(
         tmp,
-        'circular_a.yaml',
+        "circular_a.yaml",
         """
 extends:
 - circular_b
@@ -191,7 +191,7 @@ x:
     )
     write_yaml(
         tmp,
-        'circular_b.yaml',
+        "circular_b.yaml",
         """
 extends:
 - circular_a

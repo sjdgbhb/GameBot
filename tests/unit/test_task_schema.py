@@ -95,7 +95,7 @@ class TestLoadTaskSchemaIntegration(ConfigTestBase):
     def test_legacy_key_rejects_load(self):
         write_yaml(
             self.config_dir,
-            'war3/jiubing2/tasks/others/bad_task.yaml',
+            "war3/jiubing2/tasks/others/bad_task.yaml",
             """
 extends:
 - war3.jiubing2
@@ -114,7 +114,7 @@ this:
     def test_kk_override_requires_full_kk_platform(self):
         write_yaml(
             self.config_dir,
-            'war3/jiubing2/tasks/others/bad_kk_task.yaml',
+            "war3/jiubing2/tasks/others/bad_kk_task.yaml",
             """
 extends:
 - war3.jiubing2
