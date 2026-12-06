@@ -430,17 +430,8 @@ def _ensure_pyinstaller():
         return
     except ImportError:
         pass
-    print("未安装 PyInstaller，正在安装...")
-    for cmd in (
-        [sys.executable, "-m", "pip", "install", "pyinstaller"],
-        ["uv", "pip", "install", "pyinstaller"],
-    ):
-        try:
-            subprocess.check_call(cmd)
-            return
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            continue
-    print("错误：无法安装 PyInstaller，请手动安装：uv pip install pyinstaller")
+    # PyInstaller 已声明在 pyproject dev 组；禁止运行时 pip 安装（见 AGENTS.md 依赖规则）
+    print("错误：未安装 PyInstaller，请先执行 uv sync 同步依赖")
     sys.exit(1)
 
 
