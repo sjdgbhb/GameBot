@@ -4,11 +4,11 @@
 
 - **类名**：`FishingTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/others/fishing.py`
-- **配置**：`config/data/war3/jiubing2/tasks/others/fishing.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/others/fishing.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.fishing`
   （或 `uv run python main.py fishing`）
 - **依赖**：`war3.jiubing2` + `kk`（鱼竿在任务 `[hero]` 段的 inventory 里配置）
-- **多开变体**：`fishing_<玩家名>.toml`（`[this] target_player` + `[war3]`/`[kk]`
+- **多开变体**：`fishing_<玩家名>.yaml`（`this.target_player` + `war3`/`kk`
   `bind_mode="background"`），启动 `... others.fishing fishing_善木木`；
   认领失败任务直接停止
 
@@ -58,7 +58,7 @@
 
 - **类名**：`IngameSpecialTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/festival/ingame_special.py`
-- **配置**：`config/data/war3/jiubing2/tasks/festival/ingame_special.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/festival/ingame_special.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.festival.ingame_special ingame_special`
 - **依赖**：`tasks.reputation.daily_reputation` + `tasks.others.fishing` + 三个钓鱼点所属场景闭包
 

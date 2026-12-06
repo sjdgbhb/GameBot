@@ -79,5 +79,5 @@ def test_personal_composes_venomous_and_little_routes():
 def test_redundant_route_files_removed():
     """personal/snake_egg 不再是独立路线实体。"""
     routes_dir = Path("src/GameBot/config/data/war3/jiubing2/routes")
-    assert not (routes_dir / "personal.toml").exists()
-    assert not (routes_dir / "snake_egg.toml").exists()
+    assert not (routes_dir / "personal.yaml").exists()
+    assert not (routes_dir / "snake_egg.yaml").exists()

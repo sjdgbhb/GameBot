@@ -11,86 +11,83 @@
 - **物品栏配置**：每个格子的物品名（快捷键由 `kk.hotkeys.inventory_slots`
   统一映射，英雄文件不写 hotkey）
 
-## 2. 创建英雄 TOML 配置文件
+## 2. 创建英雄 YAML 配置文件
 
-在 `src/GameBot/config/data/war3/jiubing2/heroes/` 下创建 `{hero_name}.toml`。
+在 `src/GameBot/config/data/war3/jiubing2/heroes/` 下创建 `{hero_name}.yaml`。
 
 ### 最小配置（仅需物品栏）
-```toml
-############## {英雄中文名} ##############
-extends = ["war3.jiubing2"]
-
-[hero]
-name = "{英雄中文名}"
-
-inventory = [
-  {slot = 0, item = "血瓶"},
-  {slot = 5, item = "拾取"},
-]
+```yaml
+# {英雄中文名}
+extends:
+  - war3.jiubing2
+hero:
+  name: "{英雄中文名}"
+  inventory:
+    - slot: 0
+      item: 血瓶
+    - slot: 5
+      item: 拾取
 ```
 
 ### 完整配置（含技能、学习顺序等）
-```toml
-############## {英雄中文名} ##############
-extends = ["war3.jiubing2"]
+```yaml
+# {英雄中文名}
+extends:
+  - war3.jiubing2
+hero:
+  name: "{英雄中文名}"
+  floor_key: O
+  mini_coords: [186, 900]  # 通过点击小地图切换到目标英雄所在区域视角
+  coords: [1232, 446]  # 英雄在选择界面的坐标
+  load_save: "-load3"  # 存档读取指令（不配置则跳过读档）
 
-[hero]
-name = "{英雄中文名}"
-floor_key = "O"
-mini_coords = [186,900]  # 通过点击小地图来切换到目标英雄所在区域视角
-coords = [1232,446]  # 英雄在选择界面的坐标
-load_save = "-load3"       # 存档读取指令（不配置则跳过读档；不同英雄存档命令可能不同）
+  # 技能：key 为游戏内快捷键；target_type 为 self/ground/enemy/ally
+  skills:
+    - id: 0
+      desc: 技能描述
+      key: Q
+      target_type: ground
+      position: target_area
 
-# 技能
-# id: 技能池内序号（仅兼容旧引用）；desc 为技能名，路线点/任务用 skill = "desc" 引用
-# key: 游戏内快捷键
-# target_type: self(自身/无指向) | ground(地面目标) | enemy(锁头敌方) | ally(锁头友军)
-# position: target_area(目标区域) 、target（目标），具体坐标需自行抓取后在路线点设置
-skills = [
-  {id = 0, desc = '技能描述', key = "Q", target_type = "ground", position = 'target_area'},
-]
+  # 学习技能列表（按学习顺序）
+  learn_skills:
+    - index_x: 1
+      index_y: 1
 
-# 学习技能列表（按学习顺序）
-learn_skills = [
-  {index_x = 1, index_y = 1},
-]
+  # 物品栏配置（背包 1-6 格）；快捷键由 kk.hotkeys.inventory_slots 派生
+  inventory:
+    - slot: 0
+      item: 血瓶
+    - slot: 1
+      item: 水晶
+    - slot: 2
+      item: 米奈希尔传送卷轴
+    - slot: 3
+      item: 跳刀
+    - slot: 4
+      item: 宠物食物
+    - slot: 5
+      item: 拾取
 
-# 物品栏配置（背包1-6格）
-# slot: 格子编号 0~5 对应第 1~6 格
-# item: 物品名（映射表在 jiubing2.toml 的 items 中，load_task 时解析为 item_id）
-# 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots，无需在此重复配置
-inventory = [
-  {slot = 0, item = "血瓶"},
-  {slot = 1, item = "水晶"},
-  {slot = 2, item = "米奈希尔传送卷轴"},
-  {slot = 3, item = "跳刀"},
-  {slot = 4, item = "宠物食物"},
-  {slot = 5, item = "拾取"},
-]
-
-# 圣痕
-[hero.stigmata]
-is_open = true
-use_index = 1
-
-# 卡牌
-[hero.card]
-is_open = true
-use_index = [[1, 1]]
-
-# 神碎
-[hero.shard]
-is_open = true
-is_resonance = true
-is_absorb = true
-max_pages = 3
-use_index = [[1, 2]]
-absorb_index = [1, 4]
+  # 圣痕 / 卡牌 / 神碎
+  stigmata:
+    is_open: true
+    use_index: 1
+  card:
+    is_open: true
+    use_index: [[1, 1]]
+  shard:
+    is_open: true
+    is_resonance: true
+    is_absorb: true
+    max_pages: 3
+    use_index: [[1, 2]]
+    absorb_index: [1, 4]
 ```
 
 ## 3. 物品名 ↔ ID 参考表
 
-配置里写 `item = "名称"`，`load_task` 时按 `jiubing2.toml` 的 `items`
+配置里写 `item: "名称"`，`load_task` 时按 `jiubing2.yaml` 的 `items`
 解析为 `item_id`（业务侧只读 `item_id`）：
 
 | id | 名称 |
@@ -108,9 +105,9 @@ absorb_index = [1, 4]
 
 ## 4. 验证
 
-- 检查 `extends = ["war3.jiubing2"]` 是否存在（配置名由文件路径自动推导，无需顶层 `name`）
-- 检查物品栏是否包含 `item = "拾取"`（拾取）项
-- 确认在任务配置中通过 `extends = ["war3.jiubing2.heroes.{hero_name}"]` 引用此英雄
+- 检查 `extends` 是否包含 `war3.jiubing2`（配置名由文件路径自动推导，无需顶层 `name`）
+- 检查物品栏是否包含 `item: 拾取` 项
+- 确认在任务配置中通过 `extends` 加入 `war3.jiubing2.heroes.{hero_name}` 引用此英雄
 - **英雄配置互斥**：`heroes.*` 中最后加载的英雄独占生效
 
 ## 相关文档

@@ -3,7 +3,7 @@
 覆盖范围：
 - _deep_merge 边界：list 覆盖 dict、None 覆盖、空 dict 合并
 - _split_sections 边界：空文件、仅含控制键、全部命名空间节点
-- _file_path_for 回退路径：同名目录文件、base.toml 回退
+- _file_path_for 回退路径：同名目录文件、base.yaml 回退
 - _resolve_order 边界：自依赖、菱形依赖、空依赖
 - load_task 缓存失效：配置修改后缓存失效
 - _apply_user_overrides 边界：combat_mode 写入、route_scheme 写入、blackstone/forest_points
@@ -19,7 +19,7 @@ import pytest
 
 from GameBot.config import ConfigurationError
 from tests.common.config_helpers import ConfigTestBase
-from tests.common.config_helpers import write_toml as _write_toml
+from tests.common.config_helpers import write_yaml as _write_yaml
 
 pytestmark = [pytest.mark.unit, pytest.mark.config]
 
@@ -28,204 +28,222 @@ def _make_edge_config_dir() -> Path:
     """创建边界测试用的临时 config 目录。"""
     tmp = Path(tempfile.mkdtemp(prefix="jiubing2_edge_"))
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "base.toml",
+        "base.yaml",
         """
-extends = []
-[this.paths]
-log_path = "logs"
+extends: []
+this:
+  paths:
+    log_path: logs
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/war3.toml",
+        "war3/war3.yaml",
         """
-extends = ["base"]
-
-[this]
-window_class = "War3Class"
+extends:
+- base
+this:
+  window_class: War3Class
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/jiubing2/jiubing2.toml",
+        "war3/jiubing2/jiubing2.yaml",
         """
-extends = ["war3"]
-
-[this.game]
-load_war3_time = 33
-
-[hero]
-inventory = ["A", "B", "C"]
+extends:
+- war3
+this:
+  game:
+    load_war3_time: 33
+hero:
+  inventory:
+  - A
+  - B
+  - C
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "kk/hotkeys.toml",
+        "kk/hotkeys.yaml",
         """
-extends = []
-[this]
-inventory_slots = [{slot = 0, hotkey = "1"}]
+extends: []
+this:
+  inventory_slots:
+  - slot: 0
+    hotkey: '1'
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/jiubing2/heroes/mk.toml",
+        "war3/jiubing2/heroes/mk.yaml",
         """
-extends = []
-[hero]
-inventory = ["D", "E", "F"]
-attack = 100
+extends: []
+hero:
+  inventory:
+  - D
+  - E
+  - F
+  attack: 100
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/jiubing2/heroes/lancer.toml",
+        "war3/jiubing2/heroes/lancer.yaml",
         """
-extends = []
-[hero]
-inventory = ["G", "H", "I"]
-attack = 80
-defense = 50
+extends: []
+hero:
+  inventory:
+  - G
+  - H
+  - I
+  attack: 80
+  defense: 50
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/jiubing2/tasks/others/fishing.toml",
+        "war3/jiubing2/tasks/others/fishing.yaml",
         """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[this]
-name = "钓鱼"
-description = "测试钓鱼"
-
-[this.loop]
-count = 5
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 钓鱼
+  description: 测试钓鱼
+  loop:
+    count: 5
 """,
     )
 
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/jiubing2/tasks/others/patrol_loot.toml",
+        "war3/jiubing2/tasks/others/patrol_loot.yaml",
         """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
-
-[this]
-name = "巡逻拾取"
-description = "测试巡逻"
-
-[this.loop]
-count = 3
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.lancer
+this:
+  name: 巡逻拾取
+  description: 测试巡逻
+  loop:
+    count: 3
 """,
     )
 
     # 自依赖测试文件
-    _write_toml(
+    _write_yaml(
         tmp,
-        "self_circular.toml",
+        "self_circular.yaml",
         """
-extends = ["self_circular"]
-[x]
-val = 1
+extends:
+- self_circular
+x:
+  val: 1
 """,
     )
 
     # 菱形依赖：diamond_d → diamond_a, diamond_b → diamond_c → diamond_a, diamond_b
-    _write_toml(
+    _write_yaml(
         tmp,
-        "diamond_a.toml",
+        "diamond_a.yaml",
         """
-extends = []
-[a]
-val = 1
+extends: []
+a:
+  val: 1
 """,
     )
-    _write_toml(
+    _write_yaml(
         tmp,
-        "diamond_b.toml",
+        "diamond_b.yaml",
         """
-extends = ["diamond_a"]
-[b]
-val = 2
+extends:
+- diamond_a
+b:
+  val: 2
 """,
     )
-    _write_toml(
+    _write_yaml(
         tmp,
-        "diamond_c.toml",
+        "diamond_c.yaml",
         """
-extends = ["diamond_a", "diamond_b"]
-[c]
-val = 3
+extends:
+- diamond_a
+- diamond_b
+c:
+  val: 3
 """,
     )
-    _write_toml(
+    _write_yaml(
         tmp,
-        "diamond_d.toml",
+        "diamond_d.yaml",
         """
-extends = ["diamond_c"]
-[d]
-val = 4
+extends:
+- diamond_c
+d:
+  val: 4
 """,
     )
 
     # 空依赖文件
-    _write_toml(
+    _write_yaml(
         tmp,
-        "empty_deps.toml",
+        "empty_deps.yaml",
         """
-extends = []
-[e]
-val = 5
+extends: []
+e:
+  val: 5
 """,
     )
 
     # 仅含控制键的文件
-    _write_toml(
+    _write_yaml(
         tmp,
-        "control_only.toml",
+        "control_only.yaml",
         """
-extends = ["base"]
+extends:
+- base
 """,
     )
 
     # 全部命名空间节点（无可继承节点）
-    _write_toml(
+    _write_yaml(
         tmp,
-        "war3/jiubing2/tasks/atomic/test_atomic.toml",
+        "war3/jiubing2/tasks/atomic/test_atomic.yaml",
         """
-extends = ["war3.jiubing2"]
-
-[this]
-name = "测试原子任务"
+extends:
+- war3.jiubing2
+this:
+  name: 测试原子任务
 """,
     )
 
-    # 同名目录文件布局：dir_same/dir_same.toml
-    _write_toml(
+    # 同名目录文件布局：dir_same/dir_same.yaml
+    _write_yaml(
         tmp,
-        "dir_same/dir_same.toml",
+        "dir_same/dir_same.yaml",
         """
-extends = []
-[same]
-val = 10
+extends: []
+same:
+  val: 10
 """,
     )
 
-    # base.toml 回退布局：dir_base/base.toml
-    _write_toml(
+    # base.yaml 回退布局：dir_base/base.yaml
+    _write_yaml(
         tmp,
-        "dir_base/base.toml",
+        "dir_base/base.yaml",
         """
-extends = []
-[base_fallback]
-val = 20
+extends: []
+base_fallback:
+  val: 20
 """,
     )
 
@@ -296,7 +314,13 @@ class TestSplitSectionsEdge(TestEdgeBase):
 
     def test_empty_file(self):
         """空文件应返回两个空字典。"""
-        _write_toml(self.config_dir, "empty.toml", "")
+        _write_yaml(
+            self.config_dir,
+            "empty.yaml",
+            """
+{}
+""",
+        )
         raw = self.cfg._load_file("empty")
         inheritable, namespaced = self.cfg._split_sections(raw)
         self.assertEqual(inheritable, {})
@@ -331,28 +355,28 @@ class TestFilePathForEdge(TestEdgeBase):
     """_file_path_for 回退路径测试。"""
 
     def test_standard_path(self):
-        """标准路径：config_dir / a / b / c.toml。"""
+        """标准路径：config_dir / a / b / c.yaml。"""
         path = self.cfg._file_path_for("war3.jiubing2.tasks.others.fishing")
         self.assertTrue(path.exists())
-        self.assertEqual(path.name, "fishing.toml")
+        self.assertEqual(path.name, "fishing.yaml")
 
     def test_same_name_dir_fallback(self):
-        """回退1：config_dir / dir_same / dir_same.toml。"""
+        """回退1：config_dir / dir_same / dir_same.yaml。"""
         path = self.cfg._file_path_for("dir_same")
         self.assertTrue(path.exists())
-        self.assertEqual(path.name, "dir_same.toml")
+        self.assertEqual(path.name, "dir_same.yaml")
 
     def test_base_toml_fallback(self):
-        """回退2：config_dir / dir_base / base.toml。"""
+        """回退2：config_dir / dir_base / base.yaml。"""
         path = self.cfg._file_path_for("dir_base")
         self.assertTrue(path.exists())
-        self.assertEqual(path.name, "base.toml")
+        self.assertEqual(path.name, "base.yaml")
 
     def test_nonexistent_returns_standard_path(self):
         """不存在的配置名应返回标准路径（让调用方报错）。"""
         path = self.cfg._file_path_for("nonexistent.config.name")
         self.assertFalse(path.exists())
-        self.assertEqual(path.name, "name.toml")
+        self.assertEqual(path.name, "name.yaml")
 
 
 class TestResolveOrderEdge(TestEdgeBase):
@@ -504,28 +528,29 @@ class TestHeroShallowMerge(TestEdgeBase):
     def test_hero_shallow_merge_preserves_other_keys(self):
         """任务配置只写 inventory 时不应丢失英雄的 skills 等属性。"""
         # 在 fishing 任务中添加 hero.inventory 覆盖
-        _write_toml(
+        _write_yaml(
             self.config_dir,
-            "war3/jiubing2/tasks/others/fishing.toml",
+            "war3/jiubing2/tasks/others/fishing.yaml",
             """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[this]
-name = "钓鱼"
-description = "测试钓鱼"
-
-[this.loop]
-count = 5
-
-[hero]
-inventory = ["CUSTOM", "ITEM"]
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 钓鱼
+  description: 测试钓鱼
+  loop:
+    count: 5
+hero:
+  inventory:
+  - CUSTOM
+  - ITEM
 """,
         )
 
         result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         # inventory 应被覆盖
         self.assertEqual(result["hero"]["inventory"], ["CUSTOM", "ITEM"])
-        # attack 应保留（来自 mk.toml）
+        # attack 应保留（来自 mk.yaml）
         self.assertEqual(result["hero"]["attack"], 100)
 
 

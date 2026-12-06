@@ -10,7 +10,7 @@
 - 新增 **SQLite 用户配置库**（`%LOCALAPPDATA%\GameBot\user_config.db`），含三张核心表：`accounts`（KK 账号）、`profiles`（具名任务方案）、`overrides`（通用 path→value 补丁，分 global/task/account/profile 四级作用域）
 - 新增**具名任务方案（profile）**概念：用户保存"刷装备任务1/2"这类方案（绑定基础任务 + 账号 + 全部差异配置），运行时选方案直接启动，替代现有变体 TOML 机制（**BREAKING**：`<任务>_<玩家名>.toml` 变体文件机制废弃，需迁移工具）
 - 新增**通用覆盖机制**：任意配置树叶子值均可被用户层补丁覆盖（按 dot-path），替代现有 `_USER_KEY_ROUTES` 白名单 + `user_configs.json`（**BREAKING**：`user_configs.json` 格式废弃，需一次性迁移）
-- 新增 **Electron + Vue3 桌面配置器**：复用并扩展现有 Web 前端；schema 从 TOML 配置树自动生成；展示继承合并后的真实生效值并标注每层来源（provenance）；exe 用户双击即用
+- 新增 **Electron + Vue3 桌面配置器**：复用并扩展现有 Web 前端；schema 从 YAML 配置树自动生成；展示继承合并后的真实生效值并标注每层来源（provenance）；exe 用户双击即用
 - 任务启动方式变更：支持 `--profile` 参数按方案启动；多开启动不再需要预建变体文件
 - 升级保障机制：DB 与安装目录物理隔离（升级整体替换程序文件不触碰 DB）、路径迁移表、失效补丁校验与 UI 展示（永不静默删除用户数据）、配置导出/导入备份
 

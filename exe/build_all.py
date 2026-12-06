@@ -5,8 +5,8 @@
 主 EXE 为 64 位 Python 3.12（进程内 OCR 推理），大漠 COM 经 32 位 dm_bridge 子进程调用。
 全部主 EXE 共享 dm/、dm_bridge/、resources/ 和 _internal/。
 
-示例变体配置：exe 用户变体仅在文件名为 <显示名>_玩家名.toml 时进入安装包；
-真实玩家变体不进入安装包。所有打包 TOML 中的 hero.shard.is_absorb 都强制
+示例变体配置：exe 用户变体仅在文件名为 <显示名>_玩家名.yaml 时进入安装包；
+真实玩家变体不进入安装包。所有打包 YAML 中的 hero.shard.is_absorb 都强制
 改写为 false，避免分发配置误吸收覆盖神碎。
 
 最小化原则：_internal/config/data 按各任务的 extends 闭包复制（含依赖的
@@ -63,7 +63,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": True,
         "images": _ENDLESS_IMAGES,
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "单局无尽",
@@ -73,7 +73,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": True,
         "images": _ENDLESS_IMAGES,
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "钓鱼",
@@ -83,7 +83,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": False,
         "images": [],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "刷局数",
@@ -96,7 +96,7 @@ TASKS = [
             "mini_map_signal_icon.bmp",
             "end_war3_statistics.bmp",
         ],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "刷装备",
@@ -106,7 +106,7 @@ TASKS = [
         "needs_models": True,
         "needs_images": False,
         "images": [],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "升级圣痕",
@@ -116,7 +116,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": False,
         "images": [],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "每日声望",
@@ -126,7 +126,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": False,
         "images": [],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "圣骑士风龙",
@@ -141,7 +141,7 @@ TASKS = [
             "paladin_skill_w_hymn.bmp",
             "paladin_skill_t_vengeance.bmp",
         ],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "个人成就",
@@ -151,7 +151,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": False,
         "images": [],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
     {
         "name": "节日活动",
@@ -161,7 +161,7 @@ TASKS = [
         "needs_models": False,
         "needs_images": False,
         "images": [],
-        "external_task_toml": None,
+        "external_task_config": None,
     },
 ]
 
@@ -169,18 +169,18 @@ TASKS = [
 def _config_file_for(config_dir: Path, name: str) -> Path:
     """配置名 → 文件路径（与 config loader 的三级回退一致）。"""
     parts = name.split(".")
-    p = config_dir / Path(*parts[:-1]) / f"{parts[-1]}.toml"
+    p = config_dir / Path(*parts[:-1]) / f"{parts[-1]}.yaml"
     if p.exists():
         return p
-    p = config_dir / Path(*parts) / f"{parts[-1]}.toml"
+    p = config_dir / Path(*parts) / f"{parts[-1]}.yaml"
     if p.exists():
         return p
-    return config_dir / Path(*parts) / "base.toml"
+    return config_dir / Path(*parts) / "base.yaml"
 
 
 def _extends_closure_paths(config_dir: Path, seeds: list) -> set:
     """按 extends 闭包计算给定配置种子需要的文件（相对路径集合）。"""
-    import tomllib
+    from GameBot.config.system.yaml_io import load_yaml
 
     keep: set = set()
     stack, seen = list(seeds), set()
@@ -195,7 +195,7 @@ def _extends_closure_paths(config_dir: Path, seeds: list) -> set:
             continue
         keep.add(path.resolve())
         try:
-            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            data = load_yaml(path) or {}
         except Exception as e:
             print(f"  警告: 配置 {path.name} 解析失败: {e}")
             continue
@@ -216,11 +216,11 @@ def _minimal_config_paths(config_dir: Path) -> set:
     return _extends_closure_paths(config_dir, seeds)
 
 
-_ABSORB_TRUE_RE = re.compile(rb"(?m)^([ \t]*is_absorb[ \t]*=[ \t]*)true\b")
+_ABSORB_TRUE_RE = re.compile(rb"(?m)^([ \t]*is_absorb[ \t]*:[ \t]*)true\b")
 
 
-def _copy_toml_for_package(src: Path, dst: Path):
-    """复制打包用 TOML，并强制关闭神碎吸收覆盖（分发安全默认值）。"""
+def _copy_yaml_for_package(src: Path, dst: Path):
+    """复制打包用 YAML，并强制关闭神碎吸收覆盖（分发安全默认值）。"""
     data = src.read_bytes()
     fixed = _ABSORB_TRUE_RE.sub(rb"\1false", data)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -233,12 +233,12 @@ def _copy_minimal_config_data(src_dir: Path, dst_dir: Path):
     """最小化复制 config/data：仅 extends 闭包内文件，真实玩家变体不进包。"""
     keep = _minimal_config_paths(src_dir)
     copied = 0
-    for src in src_dir.rglob("*.toml"):
+    for src in src_dir.rglob("*.yaml"):
         rel = src.relative_to(src_dir)
         if rel not in keep:
             print(f"  剔除无关配置: {rel}")
             continue
-        _copy_toml_for_package(src, dst_dir / rel)
+        _copy_yaml_for_package(src, dst_dir / rel)
         copied += 1
     print(f"  覆盖: _internal/config/data/ (最小闭包 {copied} 个文件)")
 
@@ -258,7 +258,7 @@ def _generated_entries(project_root: Path) -> set:
     names = {"_internal", "dm", "dm_bridge", "resources", "build_info.json", PACKAGE_RELEASE_NOTES, *PACKAGE_DOCS}
     for task in TASKS:
         names.add(f"{task['name']}.exe")
-        ext = task.get("external_task_toml")
+        ext = task.get("external_task_config")
         if ext:
             names.add(ext[1])
     return names
@@ -552,7 +552,7 @@ def assemble(project_root: Path, exe_dir: Path):
                 print(f"  合并: _internal/ ({task['name']})")
 
     # 3.1.1 按 extends 闭包复制最小 config/data + 白名单变体 + 敏感信息剔除
-    # 各任务 spec 已打包完整 config/data（含变体 TOML），此处再以主仓库为准覆盖一次，
+    # 各任务 spec 已打包完整 config/data（含变体 YAML），此处再以主仓库为准覆盖一次，
     # 保证多个任务合并后配置齐全且为最新
     full_config_data = project_root / "src" / "GameBot" / "config" / "data"
     pkg_config_data = pkg_dir / "_internal" / "config" / "data"
@@ -624,14 +624,14 @@ def assemble(project_root: Path, exe_dir: Path):
                     shutil.copy2(src, images_dst / fname)
                     print(f"  复制: resources/images/{fname}")
 
-    # 3.5 外部任务配置（external_task_toml；用户层 TOML 机制已废——配置统一走用户配置库）
+    # 3.5 外部任务配置（external_task_config；用户层配置文件机制已废——配置统一走用户配置库）
     for task in TASKS:
-        # 外部任务配置（external_task_toml，如刷装备的 patrol_loot.toml）
-        ext = task.get("external_task_toml")
+        # 外部任务配置（external_task_config，如刷装备的 patrol_loot.yaml）
+        ext = task.get("external_task_config")
         if ext:
             ext_src = project_root / ext[0]
             if ext_src.exists():
-                _copy_toml_for_package(ext_src, pkg_dir / ext[1])
+                _copy_yaml_for_package(ext_src, pkg_dir / ext[1])
                 print(f"  复制: {ext[1]}")
 
     # 3.6 复制说明文档（README.md、使用前必看.docx）

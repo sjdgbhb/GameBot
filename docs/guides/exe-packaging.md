@@ -7,8 +7,8 @@
 - 任务定义在 `exe/build_all.py` 的 TASKS；各任务 spec/入口在 `exe/<task>/`
 - spec 不打包 `config/data/`；组装时按任务 `task_ns` 的 extends 闭包复制最小集
   （含依赖的英雄/场景/原子任务，未打包任务不进包）
-- 用户层 TOML 机制已废：用户配置统一在用户配置库（SQLite，`%LOCALAPPDATA%\GameBot\db\user_config.db`），安装包不含任何
-  用户层 config.toml/变体 TOML；所有打包 TOML 的 `hero.shard.is_absorb` 强制改写为 `false`
+- 用户层配置文件机制已废：用户配置统一在用户配置库（SQLite，`%LOCALAPPDATA%\GameBot\db\user_config.db`），安装包不含任何
+  用户层配置文件/变体文件；所有打包 YAML 的 `hero.shard.is_absorb` 强制改写为 `false`
 - EXE 方案选择窗口与浮窗共用 `runner/ui/theme.py` 暗黑配色；选择窗口/实例互斥锁
   统一在 `runner/ui/config_select.py`（读配置库列方案），exe 入口共用
   `runner/exe_entry.py::exe_entry_setup`（选择 → activate_profile → 合并 cfg）
@@ -34,8 +34,8 @@
 - `windows_capture`（WGC）是惰性导入的 Rust pyd，spec 里须 `collect_all` 收集
 - exe 入口无旧全局配置：用户覆盖与 exe 路径补丁写进任务闭包 + 常用自加载闭包缓存
   （base/kk/war3.jiubing2）；多开用用户配置 `[tasks.<组>.<任务>] target_player = "玩家名"`，
-  入口 `_remap_user_cfg` 的 NS 顶层键必须合并而非整表赋值（否则 `[war3]` 段会吞掉
+  入口 `_remap_user_cfg` 的 NS 顶层键必须合并而非整表赋值（否则 war3 节点会吞掉
   排在它前面的 `[tasks.*]` 段）
-- 物品名写法 `item = "名称"`：inventory 与 `type="item"` 动作统一在 load_task 时解析为
+- 物品名字段 `item`：inventory 与 `type: item` 动作统一在 load_task 时解析为
   `item_id`（`resolve_item_names` / `resolve_action_item_names`）；exe 入口用户覆盖后须
   再补一次解析；业务侧只读 `item_id`，无 id 兼容兜底

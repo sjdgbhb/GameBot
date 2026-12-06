@@ -3,7 +3,7 @@
 
 多开用法（本机两个玩家各跑各的多局无尽，互不干扰）：
     uv run python -m GameBot.runner.tasks.war3.jiubing2.endless.endless endless_善木木
-变体配置 tasks/endless/endless_<玩家名>.toml 需写 target_player、
+变体配置 tasks/endless/endless_<玩家名>.yaml 需写 target_player、
 [war3]/[kk] bind_mode="background"（多开必须后台绑定）等差异字段：
 - KK 侧：认领本账号房间窗口——注册表命中 kk_pid 直接按 PID 判定，未知时
   房间聊天 token 自举；认领后 kk_pid 入注册表，弹窗/掉线处理全按 PID 过滤
@@ -213,7 +213,7 @@ def main():
     setup_global_exception_hook()
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.endless.endless --profile <方案名或id>
     # 方案（profile）为唯一用户层配置入口：账号/英雄/差异参数全部来自用户配置库；
-    # 旧变体 TOML 机制已废弃（变体位置参数不再解析）。
+    # 旧变体 YAML 机制已废弃（变体位置参数不再解析）。
     if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
         print(__doc__ or "")
         print("用法: python -m GameBot.runner.tasks.war3.jiubing2.endless.endless --profile <方案名或id>")

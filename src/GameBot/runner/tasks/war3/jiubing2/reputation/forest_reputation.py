@@ -16,7 +16,7 @@ from GameBot.utils.exception_handler import setup_global_exception_hook
 
 
 class ForestReputationTask(MultiReputationTask):
-    """每日森之城声望 — 先转场至森之城，再按声望上限/每次收益反推需要完成的迅猛野兽次数。"""
+    """每日森之城声望 — 先转场至森之城，再按实际提交的森之城原子任务收益累计到目标声望。"""
 
     atomic_task_cls = SwiftBeastTask
     atomic_name = "迅猛野兽"

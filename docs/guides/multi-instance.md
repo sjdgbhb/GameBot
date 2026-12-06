@@ -2,7 +2,7 @@
 
 > 从 AGENTS.md 下沉的专题文档。仅在开发/调试多开、窗口认领、方案配置相关功能时需要阅读。
 > 原始记录时间 2026-09-15，读图期定位为 2026-09-18 实机。
-> 2026-12 更新：变体 TOML 机制废止，用户差异配置改为用户配置库方案（profile）+ 补丁。
+> 2026-12 更新：变体 YAML 机制废止，用户差异配置改为用户配置库方案（profile）+ 补丁。
 
 ## 用法
 
@@ -16,7 +16,7 @@
   保存时自动 diff 成补丁（打在原生持有该键的继承链节点）
 - **多开必须后台绑定**：`bind_mode` 在表单的"高级配置"区
   （危险字段，修改有确认弹窗）；浮窗偏移随账号 `float_y` 自动注入错开，无需手配
-- **英雄差异**：英雄适配任务是工厂层 TOML 节点（如 `wind_dragon.paladin_wind_dragon`），
+- **英雄差异**：英雄适配任务是工厂层 YAML 节点（如 `wind_dragon.paladin_wind_dragon`），
   建方案时直接选它作任务类型即可——英雄差异与玩家差异天然分离
 - **启动**：双击对应 exe → 方案选择窗口列出该任务类型的全部方案
   （按账号分互斥组排序）→ 选定后自动激活补丁上下文启动
@@ -29,19 +29,19 @@
   （`Local\GameBot_Registry` 互斥锁守护）：`instances` 存活实例注册
   （重复 target_player 拒绝启动）、`kk_owner` kk_pid→player 映射
   （进程启动时间戳防 PID 复用）、`windows` 已认领窗口 `kind:hwnd→kk_pid`
-  （IsWindow + 归属复核防 hwnd 复用）；配置项 `base.toml [this.claim_registry]`
+  （IsWindow + 归属复核防 hwnd 复用）；配置项 `base.claim_registry`（base.yaml 的 `this.claim_registry`）
 - 统一认领原语 `claim_window`：缓存复用 → 枚举候选 → IsWindow/最小化过滤 →
   per-hwnd 互斥锁 `Local\GameBot_{Kind}_{hwnd}` → 归属判定（只读）→
   未知时场景化自举 → 匹配持锁登记；超时抛 `ClaimError` 任务终止；
   单实例+单候选走快速路径跳过识别（仍持锁）
 - KK 侧归属 = `窗口 PID == kk_pid`：注册表命中直接判定；kk_pid 未知时
-  自举——房间启动发聊天 token（坐标 `kk.toml [this.multi_instance]`，
+  自举——房间启动发聊天 token（坐标 `kk.multi_instance`（kk.yaml 的 `this.multi_instance`），
   仅自举用）、大厅启动走头像下拉框 OCR（保留
   `Local\GameBot_KK_Hall_Identify_PID_{pid}` 串行锁）
 - war3 侧归属 = `ppid(war3_pid) == kk_pid`（Toolhelp32 直接父进程比对，
   纯只读零窗口操作，读图期/任意游戏阶段均可认领）；kk_pid 未知
   （游戏内启动且注册表未命中）时发聊天 token 自举（坐标
-  `war3.toml [this.multi_instance]`，仅自举用），命中后由 ppid 推出
+  `war3.multi_instance`（war3.yaml 的 `this.multi_instance`），仅自举用），命中后由 ppid 推出
   kk_pid 写注册表
 - 弹窗/掉线等 PID 过滤路径读注册表 `kk_pid`，任务层不再传 `owner_pid`
 - 多局任务局间须 `release_war3_claim`，旧 hwnd 销毁后复领新窗口

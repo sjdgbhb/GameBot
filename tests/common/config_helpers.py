@@ -1,4 +1,4 @@
-"""测试共用工具 — TOML 构造器、Config 测试基类、临时目录管理。
+"""测试共用工具 — YAML 构造器、Config 测试基类、临时目录管理。
 
 供 tests/unit/ 下所有配置相关测试复用，减少重复代码。
 """
@@ -11,12 +11,12 @@ from pathlib import Path
 from GameBot.config import Config
 
 
-def write_toml(directory: Path, relative_path: str, content: str):
-    """在 directory 下按 relative_path 写入 TOML 文件。
+def write_yaml(directory: Path, relative_path: str, content: str):
+    """在 directory 下按 relative_path 写入 YAML 文件。
 
     :param directory: 根目录
-    :param relative_path: 相对路径（如 "war3/jiubing2/heroes/mk.toml"）
-    :param content: TOML 文本内容
+    :param relative_path: 相对路径（如 "war3/jiubing2/heroes/mk.yaml"）
+    :param content: YAML 文本内容
     """
     filepath = directory / relative_path
     filepath.parent.mkdir(parents=True, exist_ok=True)
@@ -26,164 +26,177 @@ def write_toml(directory: Path, relative_path: str, content: str):
 def make_test_config_dir() -> Path:
     """创建标准测试用临时 config 目录。
 
-    包含：base.toml、war3/war3.toml、war3/jiubing2/jiubing2.toml、
+    包含：base.yaml、war3/war3.yaml、war3/jiubing2/jiubing2.yaml、
     两个英雄配置、两个任务配置、循环依赖文件。
     """
     tmp = Path(tempfile.mkdtemp(prefix="jiubing2_test_cfg_"))
 
-    # base.toml — 基础配置，无依赖
-    write_toml(
+    # base.yaml — 基础配置，无依赖
+    write_yaml(
         tmp,
-        "base.toml",
+        "base.yaml",
         """
-extends = []
-[this.paths]
-log_path = "logs"
-
-[this.dm]
-version = "3.1233"
+extends: []
+this:
+  paths:
+    log_path: logs
+  dm:
+    version: '3.1233'
 """,
     )
 
-    # war3/war3.toml — 依赖 base
-    write_toml(
+    # war3/war3.yaml — 依赖 base
+    write_yaml(
         tmp,
-        "war3/war3.toml",
+        "war3/war3.yaml",
         """
-extends = ["base"]
-
-[this]
-window_class = "War3Class"
-window_title = "Warcraft III"
-client_size = [1902, 1033]
-key_time = 0.05
-general_time = 0.3
+extends:
+- base
+this:
+  window_class: War3Class
+  window_title: Warcraft III
+  client_size:
+  - 1902
+  - 1033
+  key_time: 0.05
+  general_time: 0.3
 """,
     )
 
-    # war3/jiubing2/jiubing2.toml — 依赖 war3
-    write_toml(
+    # war3/jiubing2/jiubing2.yaml — 依赖 war3
+    write_yaml(
         tmp,
-        "war3/jiubing2/jiubing2.toml",
+        "war3/jiubing2/jiubing2.yaml",
         """
-extends = ["war3"]
-
-[this.game]
-load_war3_time = 33
-
-[this.command]
-clear_nearby = "-delh"
-
-[hero]
-inventory = ["A", "B", "C"]
+extends:
+- war3
+this:
+  game:
+    load_war3_time: 33
+  command:
+    clear_nearby: -delh
+hero:
+  inventory:
+  - A
+  - B
+  - C
 """,
     )
 
-    # kk/hotkeys.toml — 物品栏快捷键共享实体（纯数据，不带完整 KK 平台配置）
-    write_toml(
+    # kk/hotkeys.yaml — 物品栏快捷键共享实体（纯数据，不带完整 KK 平台配置）
+    write_yaml(
         tmp,
-        "kk/hotkeys.toml",
+        "kk/hotkeys.yaml",
         """
-extends = []
-[this]
-inventory_slots = [
-  {slot = 0, hotkey = "1"},
-  {slot = 1, hotkey = "2"},
-]
+extends: []
+this:
+  inventory_slots:
+  - slot: 0
+    hotkey: '1'
+  - slot: 1
+    hotkey: '2'
 """,
     )
 
-    # war3/jiubing2/heroes/mk.toml — 英雄配置
-    write_toml(
+    # war3/jiubing2/heroes/mk.yaml — 英雄配置
+    write_yaml(
         tmp,
-        "war3/jiubing2/heroes/mk.toml",
+        "war3/jiubing2/heroes/mk.yaml",
         """
-extends = []
-[hero]
-inventory = ["D", "E", "F"]
-attack = 100
+extends: []
+hero:
+  inventory:
+  - D
+  - E
+  - F
+  attack: 100
 """,
     )
 
-    # war3/jiubing2/heroes/lancer.toml — 另一个英雄
-    write_toml(
+    # war3/jiubing2/heroes/lancer.yaml — 另一个英雄
+    write_yaml(
         tmp,
-        "war3/jiubing2/heroes/lancer.toml",
+        "war3/jiubing2/heroes/lancer.yaml",
         """
-extends = []
-[hero]
-inventory = ["G", "H", "I"]
-attack = 80
-defense = 50
+extends: []
+hero:
+  inventory:
+  - G
+  - H
+  - I
+  attack: 80
+  defense: 50
 """,
     )
 
-    # war3/jiubing2/tasks/others/fishing.toml
-    write_toml(
+    # war3/jiubing2/tasks/others/fishing.yaml
+    write_yaml(
         tmp,
-        "war3/jiubing2/tasks/others/fishing.toml",
+        "war3/jiubing2/tasks/others/fishing.yaml",
         """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[this]
-name = "钓鱼"
-description = "测试钓鱼任务"
-
-[this.loop]
-count = 5
-interval = 2.0
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 钓鱼
+  description: 测试钓鱼任务
+  loop:
+    count: 5
+    interval: 2.0
 """,
     )
 
-    # war3/jiubing2/tasks/others/patrol_loot.toml
-    write_toml(
+    # war3/jiubing2/tasks/others/patrol_loot.yaml
+    write_yaml(
         tmp,
-        "war3/jiubing2/tasks/others/patrol_loot.toml",
+        "war3/jiubing2/tasks/others/patrol_loot.yaml",
         """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
-
-[this]
-name = "巡逻拾取"
-description = "测试巡逻拾取任务"
-
-[this.loop]
-count = 10
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.lancer
+this:
+  name: 巡逻拾取
+  description: 测试巡逻拾取任务
+  loop:
+    count: 10
 """,
     )
 
-    # war3/jiubing2/tasks/endless/endless_single.toml
-    write_toml(
+    # war3/jiubing2/tasks/endless/endless_single.yaml
+    write_yaml(
         tmp,
-        "war3/jiubing2/tasks/endless/endless_single.toml",
+        "war3/jiubing2/tasks/endless/endless_single.yaml",
         """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[this]
-name = "单局无尽"
-description = "测试单局无尽任务"
-
-[this.loop]
-count = 1
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 单局无尽
+  description: 测试单局无尽任务
+  loop:
+    count: 1
 """,
     )
 
     # 循环依赖测试文件
-    write_toml(
+    write_yaml(
         tmp,
-        "circular_a.toml",
+        "circular_a.yaml",
         """
-extends = ["circular_b"]
-[x]
-val = 1
+extends:
+- circular_b
+x:
+  val: 1
 """,
     )
-    write_toml(
+    write_yaml(
         tmp,
-        "circular_b.toml",
+        "circular_b.yaml",
         """
-extends = ["circular_a"]
-[y]
-val = 2
+extends:
+- circular_a
+y:
+  val: 2
 """,
     )
 

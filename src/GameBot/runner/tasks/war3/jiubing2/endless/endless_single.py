@@ -3,7 +3,7 @@
 
 多开用法（本机两个玩家各跑各的单局无尽，互不干扰）：
     uv run python -m GameBot.runner.tasks.war3.jiubing2.endless.endless_single endless_single_善木木
-变体配置 tasks/endless/endless_single_<玩家名>.toml 需写 target_player、
+变体配置 tasks/endless/endless_single_<玩家名>.yaml 需写 target_player、
 [war3] bind_mode="background"（多开必须后台绑定）等差异字段。
 局内任务认领：启动时已在游戏内，默认发聊天 token，OCR 聊天区"玩家名：token"
 回显定归属；认领失败任务停止，避免误操作另一账号窗口。

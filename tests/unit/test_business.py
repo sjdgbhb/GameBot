@@ -370,9 +370,9 @@ class TestPatrolLootConfigDefaults(unittest.TestCase):
         self.assertEqual(task.combat_timeout, 60)
 
     def test_read_item_name_defaults_match_config(self):
-        """_read_item_name 的默认 offset_y/area_height 应与 jiubing2.toml 一致。"""
+        """_read_item_name 的默认 offset_y/area_height 应与 jiubing2.yaml 一致。"""
         task = self._make_task()
-        # item_text_cfg 为空时，应使用与 jiubing2.toml [item_text] 一致的默认值
+        # item_text_cfg 为空时，应使用与 jiubing2.yaml [item_text] 一致的默认值
         self.assertEqual(task.item_text_cfg.get("offset_y", 50), 50)
         self.assertEqual(task.item_text_cfg.get("area_height", 60), 60)
 

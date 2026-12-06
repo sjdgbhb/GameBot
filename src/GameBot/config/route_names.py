@@ -1,9 +1,9 @@
 """路线命名唯一性约束 — 系统路线索引与用户路线撞名检测。
 
 系统路线有两类物理来源：
-- 执行路线：`data/war3/jiubing2/routes/<id>.toml`，文件名即路线 id；
-- 导航路线：`data/war3/jiubing2/scenes/<场景>.toml` 的
-  `[this.edges.routes.<路线id>]`，全局 id 为 `<场景>.<路线id>`。
+- 执行路线：`data/war3/jiubing2/routes/<id>.yaml`，文件名即路线 id；
+- 导航路线：`data/war3/jiubing2/scenes/<场景>.yaml` 的
+  `this.edges.routes.<路线id>`，全局 id 为 `<场景>.<路线id>`。
 
 本模块只做命名空间索引与冲突检测，不消费路线内容。
 """
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import tomllib
+from .system.yaml_io import load_yaml
 
 
 class RouteNameConflictError(ValueError):
@@ -35,9 +35,8 @@ def default_config_dir() -> Path:
     return Path(__file__).parent / "data"
 
 
-def _load_toml(path: Path) -> dict:
-    with open(path, "rb") as f:
-        return tomllib.load(f)
+def _load_config(path: Path) -> dict:
+    return load_yaml(path)
 
 
 def _add_system_route(index: dict[str, SystemRoute], route: SystemRoute) -> None:
@@ -58,8 +57,8 @@ def load_system_route_index(config_dir: Optional[Path] = None) -> dict[str, Syst
 
     routes_dir = root / "war3" / "jiubing2" / "routes"
     if routes_dir.is_dir():
-        for path in sorted(routes_dir.glob("*.toml")):
-            raw = _load_toml(path)
+        for path in sorted(routes_dir.glob("*.yaml")):
+            raw = _load_config(path)
             node = raw.get("this") or {}
             rid = path.stem
             _add_system_route(
@@ -74,8 +73,8 @@ def load_system_route_index(config_dir: Optional[Path] = None) -> dict[str, Syst
 
     scenes_dir = root / "war3" / "jiubing2" / "scenes"
     if scenes_dir.is_dir():
-        for path in sorted(scenes_dir.glob("*.toml")):
-            raw = _load_toml(path)
+        for path in sorted(scenes_dir.glob("*.yaml")):
+            raw = _load_config(path)
             scene_node = raw.get("this") or {}
             entries = (scene_node.get("edges") or {}).get("routes") or {}
             if not isinstance(entries, dict):

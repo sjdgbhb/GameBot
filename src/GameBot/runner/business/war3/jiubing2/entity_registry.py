@@ -372,13 +372,13 @@ class EntityRegistry:
 
     @classmethod
     def load_all(cls) -> "EntityRegistry":
-        """全量校验入口：加载全部 scenes/*.toml 合并后严格构建（工具/集成测试用）。"""
+        """全量校验入口：加载全部 scenes/*.yaml 合并后严格构建（工具/集成测试用）。"""
         from GameBot.config import config
 
         merged = copy.deepcopy(config.load_task("war3.jiubing2"))
         scenes = merged["war3"]["jiubing2"].setdefault("scenes", {})
         scenes_dir = config.config_dir / "war3" / "jiubing2" / "scenes"
-        for path in sorted(scenes_dir.glob("*.toml")):
+        for path in sorted(scenes_dir.glob("*.yaml")):
             sid = path.stem
             loaded = config.load_task(f"{_SCENES_PREFIX}.{sid}")
             node = loaded.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(sid)

@@ -56,7 +56,7 @@ def run_with_float_window(
     :param countdown_seconds: 启动前倒计时秒数
     :param win_x: 浮窗 x 坐标（优先级高于 float_cfg）
     :param win_y: 浮窗 y 坐标（优先级高于 float_cfg）
-    :param float_cfg: 浮窗配置字典（如 base.toml 中的 [float_window]），从中读取 x/y
+    :param float_cfg: 浮窗配置字典（如 base.yaml 中的 float_window），从中读取 x/y
     """
     win_w_cfg = None
     if float_cfg:

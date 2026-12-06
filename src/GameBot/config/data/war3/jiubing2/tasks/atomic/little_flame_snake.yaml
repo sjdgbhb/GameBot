@@ -1,0 +1,17 @@
+# =============================================================================
+# 小炎蛇（LV4）原子任务配置
+# 任务流程：走到村民杰菲特 → 点技能格接 → 沿路线清怪 → OCR 检测完成 → 回 NPC 交
+# NPC 坐标、技能格等场景信息见 scenes/kami_village.yaml
+
+# 前置要求：本局游戏内必须完成至少一次「毒蛇」任务才能接取
+# 接取前会检查 _prerequisite_done 标志，由 MultiAtomicLoopTask 在编排时设置
+# =============================================================================
+extends: [war3.jiubing2.scenes.kami_village, war3.jiubing2.heroes.hxd]
+this:
+  name: 小炎蛇（LV4）
+  route: little_flame_snake  # 路线实体引用，点位内容见 routes/little_flame_snake.yaml
+  respawn_type: boss # Boss；刷新秒数取九兵公共规则 respawn_time.boss
+  description: 在卡米村接取小炎蛇任务，沿路线击杀目标怪物并回村提交。
+  approach:
+    walk_mode: 0  # 走到任务 NPC（杰菲特）的走法：右键点地面（英雄通常已在 NPC 旁）
+    walk_time: 1 # 走到 NPC 附近的等待时间（秒）

@@ -26,6 +26,7 @@ import tomllib
 
 from .store import connect, create_account, create_profile, create_route, upsert_override
 from .store.repo import get_account, get_route, list_profiles, update_account, update_route
+from .system.yaml_io import load_yaml
 
 # 变体 TOML 顶级段 → 补丁路径前缀的映射（[this] 单独处理）
 _SECTION_PREFIX = {
@@ -60,24 +61,36 @@ def _flatten(prefix: str, value: Any) -> List[Tuple[str, Any]]:
 
 
 def _load_toml(path: Path) -> dict:
+    """读取旧版 TOML 变体输入（仅迁移工具使用，不参与运行时配置加载）。"""
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
-def scan_variant_files(tasks_dir: Path) -> List[dict]:
-    """扫描任务目录，识别玩家变体文件。
+def _load_factory_task(path: Path) -> dict:
+    """读取当前出厂任务配置（YAML）；缺失时返回空 dict。"""
+    if not path.exists():
+        return {}
+    return load_yaml(path)
 
-    判定：同目录存在 `<base>.toml` 且文件名为 `<base>_<后缀>`；
+
+def scan_variant_files(tasks_dir: Path) -> List[dict]:
+    """扫描任务目录，识别旧版 TOML 玩家变体文件。
+
+    判定：同目录存在 `<base>.yaml`/`<base>.toml` 且文件名为 `<base>_<后缀>.toml`；
     后缀含英雄名（heroes 目录 stem）的段为英雄适配段；
     玩家变体 = 链上任意文件 [this] 含 target_player。
     返回 [{path, group, stem, base_stem, hero, player_hint}]。
     """
     heroes_dir = tasks_dir.parent / "heroes"
-    hero_names = {p.stem for p in heroes_dir.glob("*.toml")} if heroes_dir.exists() else set()
+    hero_names = (
+        {p.stem for p in heroes_dir.glob("*.yaml")} | {p.stem for p in heroes_dir.glob("*.toml")}
+        if heroes_dir.exists()
+        else set()
+    )
     variants = []
     for group_dir in sorted(tasks_dir.iterdir()):
         if not group_dir.is_dir():
             continue
-        stems = {p.stem for p in group_dir.glob("*.toml")}
+        stems = {p.stem for p in group_dir.glob("*.yaml")} | {p.stem for p in group_dir.glob("*.toml")}
         for f in sorted(group_dir.glob("*.toml")):
             stem = f.stem
             # 最长基任务名优先（endless_single_善木木 的基是 endless_single 而非 endless）
@@ -189,11 +202,27 @@ def leaf_to_patch_path(leaf: str, task_ns: str) -> str:
 
 
 def _task_file_for(data_dir: Path, task_path: str) -> Path:
+    """当前出厂任务文件路径；迁移夹具中的旧 TOML 仅作历史输入兜底。"""
     parts = task_path.split(".")
     if len(parts) < 2:
         return data_dir / "__missing__"
     group, stem = parts[-2:]
-    return data_dir / "war3" / "jiubing2" / "tasks" / group / f"{stem}.toml"
+    base = data_dir / "war3" / "jiubing2" / "tasks" / group / stem
+    yaml_path = base.with_suffix(".yaml")
+    if yaml_path.exists():
+        return yaml_path
+    toml_path = base.with_suffix(".toml")
+    if toml_path.exists():
+        return toml_path
+    return yaml_path
+
+
+def _load_task_file(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    if path.suffix == ".yaml":
+        return load_yaml(path)
+    return _load_toml(path)
 
 
 def _task_chain_nodes(data_dir: Path, task_path: str) -> list[str]:
@@ -210,7 +239,7 @@ def _task_chain_nodes(data_dir: Path, task_path: str) -> list[str]:
             return
         seen.add(node)
         path = _task_file_for(data_dir, node)
-        data = _load_toml(path) if path.exists() else {}
+        data = _load_task_file(path)
         for dep in data.get("extends", []) or []:
             if dep.startswith("war3.jiubing2.tasks."):
                 walk(dep)
@@ -230,7 +259,7 @@ def route_reference_patch_path(task_path: str, data_dir: Optional[Path] = None) 
     root = Path(data_dir) if data_dir is not None else Path(__file__).parent / "data"
     for node in reversed(_task_chain_nodes(root, task_path)):
         path = _task_file_for(root, node)
-        if path.exists() and "route" in (_load_toml(path).get("this") or {}):
+        if path.exists() and "route" in (_load_task_file(path).get("this") or {}):
             return node + ".route"
     return task_path + ".route"
 
@@ -322,7 +351,11 @@ def migrate_variants(
 ) -> dict:
     """迁移全部玩家变体，返回统计。"""
     heroes_dir = tasks_dir.parent / "heroes"
-    hero_names = {p.stem for p in heroes_dir.glob("*.toml")} if heroes_dir.exists() else set()
+    hero_names = (
+        {p.stem for p in heroes_dir.glob("*.yaml")} | {p.stem for p in heroes_dir.glob("*.toml")}
+        if heroes_dir.exists()
+        else set()
+    )
     stats = {"accounts": 0, "profiles": 0, "patches": 0, "skipped": 0, "warnings": []}
 
     for v in scan_variant_files(tasks_dir):

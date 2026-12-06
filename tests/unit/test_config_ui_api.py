@@ -35,7 +35,7 @@ def seeded(client):
 
 class TestSchema:
     def test_schema_includes_new_field_without_code_change(self, client):
-        """4.1 验证：TOML 加字段后 API 自动包含（lru_cache 按进程缓存，重启进程即生效）。"""
+        """4.1 验证：YAML 加字段后 API 自动包含（lru_cache 按进程缓存，重启进程即生效）。"""
         r = client.get("/api/schema/endless.endless")
         assert r.status_code == 200
         fields = r.json()["fields"]

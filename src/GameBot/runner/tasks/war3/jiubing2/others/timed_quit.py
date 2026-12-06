@@ -12,7 +12,7 @@
 
 多开用法（本机多个玩家各跑各的定时退出，互不干扰）：
     uv run python -m GameBot.runner.tasks.war3.jiubing2.others.timed_quit timed_quit_善木木
-变体配置 tasks/others/timed_quit_<玩家名>.toml 写 target_player、
+变体配置 tasks/others/timed_quit_<玩家名>.yaml 写 target_player、
 [war3] bind_mode="background"（多开必须后台绑定；局内任务不写 [kk] bind_mode）：
 - War3 侧按 `ppid(war3_pid) == kk_pid` 直接父进程比对认领（纯只读，
   读图期窗口零操作），kk_pid 未知时发聊天 token 自举
@@ -58,7 +58,7 @@ class TimedQuitTask:
     def _parse_quit_time(value) -> datetime:
         """解析 quit_time 配置为一次性触发的退出时间（年月日时分）。
 
-        支持 TOML 原生 datetime 或字符串 "YYYY-MM-DD HH:MM[:SS]"；
+        支持 YAML 原生 datetime 或字符串 "YYYY-MM-DD HH:MM[:SS]"；
         兼容旧格式 HH:MM[:SS]（当日该时刻，已过则次日）。
         """
         if isinstance(value, datetime):

@@ -1,0 +1,70 @@
+# =============================================================================
+# 圣骑士风龙挂机任务配置
+# 挂机逻辑：不做按键计时，轮询检测技能图标——图标与就绪态图片匹配（未变灰）
+# 即施放；冷却中图标变灰不匹配则跳过。被控制吞掉的按键下一轮检测自然补上。
+# 技能面板坐标由 jiubing2.yaml 的 [skill_panel]（first_coords + gap_x/gap_y）计算，
+# 因此运行时强制对齐客户区尺寸（war3.client_size，默认 1902x1033）。
+# uv run python -m GameBot.runner.tasks.war3.jiubing2.wind_dragon.paladin_wind_dragon
+# =============================================================================
+extends: [war3.jiubing2.heroes.paladin, war3.jiubing2.scenes.wind_dragon]
+hero:
+  inventory:
+    - slot: 4
+      item: 宠物食物
+this:
+  name: 圣骑士风龙
+  description: 圣骑士风龙挂机：检测技能图标就绪即施放，冷却自动跳过。
+  pet_feed_interval: 100  # “喂宠物的时间是否到了”的检测间隔（秒），0 关闭；实际喂食间隔由 pet.feeding_interval（分钟）控制
+  boss_open_timeout: 10 # 到位后在裂隙区域找图开 boss 的最长等待（秒），超时未找到则跳过直接挂机
+  boss_reopen_timeout: 10 # 开 boss 流程总超时（秒）：循环右击确认裂隙消失的上限；
+  # 超时仍见裂隙则放弃本轮，施法阶段的存续检测会驱动下一轮重试
+  open_boss: true # 是否执行开 boss 流程：false 跳过开 boss 与 boss 存续检测
+  # （单机测试地图限制开 boss 时用——存续文本缺失会导致无限重开、永不施法）
+  # boss 存续判定：施法阶段 OCR 屏幕提示文本，命中说明正在打 boss（不再复检裂隙）；
+  # 连续 boss_alive_timeout 秒未命中判 boss 已死，结束本轮重新走位开 boss
+  boss_alive_text: 风神的幻影 # boss 存续提示文本关键词（OCR 子串匹配）
+  boss_alive_timeout: 5 # 连续未命中超过该秒数判 boss 已死
+  boss_alive_interval: 1 # OCR 检测间隔（秒）
+  # boss_alive_area = [110,351,500,644]  # OCR 检测区域（客户区坐标），缺省沿用 jiubing2 prompt_text 提示区
+  mouse_avoid_pos: [200, 200] # 找图检测前的鼠标避让位置（防光标/tooltip 遮挡）
+  mouse_avoid_wait: 0.15 # 鼠标避让后等待画面稳定的时间（秒）
+  rift_click_wait: 1.0 # 右击裂隙后等待走位/触发开怪的时间（秒）
+  ready_delay: 1 # 就绪延迟（秒）：图标检测就绪后等待该时长二次确认再施放；
+  # 图标在 CD 末尾会提前近似就绪态，防抖可减少提前施放吞键与重按
+  cast_settle: 0.5 # 施放后等图标变灰的上限（秒），即两次施放的最小间隔；
+  # 变灰即提前返回。图标变灰存在施法动画/UI 延迟（实测 ~2s），
+  # 调太小会让下一键落在上一技能动画内
+  poll_interval: 0.2 # 无技能就绪时的轮询间隔（秒），控制"冷却完毕→施放"的感知延迟
+  gray_confirm_delay: 0.06 # 变灰二次确认间隔（秒）：找图偶发漏检，连续两次变灰才确认进入 CD
+  cast_watch_interval: 0.05 # 施放后等待图标变灰的轮询间隔（秒）
+  cast_confirm_time: 3 # 施放确认窗口（秒）：按键后需观察到图标变灰才算生效。
+  # 注意：窗口必须大于技能最大"变灰延迟"（施法动画/UI 延迟，实测 ~2s），
+  # 窗口内图标仍就绪不会重按（防误按冷却中技能）；
+  # 超时仍未变灰才判按键被吞（提前于冷却结束/被控制），重按
+  f1_min_interval: 1 # 两次 F1 最小间隔（秒），防止被判定双击 F1 镜头跳英雄
+  reselect_idle_time: 10 # 连续无技能就绪超过该秒数时按一次 F1（防选中丢失卡死）
+  # 技能图标检测参数（冷却时图标变灰，与就绪态图片不匹配）
+  icon_sim: 0.95 # 找图相似度
+  icon_delta_color: '101010' # 找图色差
+  # 以技能格中心为中心的检测半径 [半宽, 半高]。
+  # 注意：检测区域必须大于图标本身（当前图标约 56~64 × 40~45），
+  # 区域比图片小时 FindPic 永远无法匹配。默认 40x30 = 80x60 区域。
+  icon_search_half: [40, 30]
+  # 指向性技能施放瞄准点（客户区坐标）：本任务风龙战斗位置固定，统一瞄准点；
+  # 缺省/"center" 取客户区中心
+  cast_target_coords: [595, 921]
+  # 技能列表：按顺序轮询检测，就绪即放
+  #   skill — 技能名，引用英雄技能池（heroes paladin.yaml [hero] skills 的 desc）；
+  #           key/image/targeted/grid 由技能池自动带出（grid 为键位固定面板位置）
+  skills:
+    - skill: 光明礼赞  # W，地面目标区域
+    - skill: 降临  # Q，自身
+    - skill: 神圣复仇  # T，自身
+  loop:
+    count: 10  # 最大打 boss 轮数：一轮 = 走位开 boss + 打到 boss 死，0 不限
+  approach:
+    walk_mode: 2  # 走到裂隙附近的走法：M+左键
+    walk_time: 1 # 走到裂隙附近的等待时间（秒）
+# 后台绑定：覆盖命名空间级默认值（war3.yaml/kk.yaml 默认 foreground）
+war3:
+  bind_mode: background

@@ -1,4 +1,4 @@
-"""测试共用的物品定义表（与 jiubing2.toml items 的 id/key 一致，测试不读真实 TOML）。"""
+"""测试共用的物品定义表（与 jiubing2.yaml items 的 id/key 一致，测试不读真实 YAML）。"""
 
 import copy
 

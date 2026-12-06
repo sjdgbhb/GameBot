@@ -19,195 +19,218 @@ from GameBot.config import Config
 
 pytestmark = [pytest.mark.unit]
 
-# ── 测试用 TOML 文件内容 ──
+# ── 测试用 YAML 文件内容 ──
 
-BASE_TOML = """
-extends = []
-[this.paths]
-log_path = "logs"
-
-[this.dm]
-version = "3.1233"
+BASE_YAML = """
+extends: []
+this:
+  paths:
+    log_path: logs
+  dm:
+    version: '3.1233'
 """
 
-WAR3_TOML = """
-extends = ["base"]
-
-[this]
-window_class = "War3Class"
-window_title = "Warcraft III"
-client_size = [1902, 1033]
-key_time = 0.05
-general_time = 0.3
-small_window_response_time = 0.5
+WAR3_YAML = """
+extends:
+- base
+this:
+  window_class: War3Class
+  window_title: Warcraft III
+  client_size:
+  - 1902
+  - 1033
+  key_time: 0.05
+  general_time: 0.3
+  small_window_response_time: 0.5
 """
 
-JIUBING2_TOML = """
-extends = ["war3"]
-
-[this.game]
-load_war3_time = 33
-
-[this.command]
-clear_nearby = "-delh"
-
-[hero]
-inventory = ["A", "B", "C"]
-
-[this.atomic_task]
-accept_text = "已领取"
-complete_text = "前往任务发布者处完成任务"
-monitor_interval = 0.2
-
-[this.prompt_text]
-area_coords = [100, 100, 800, 600]
+JIUBING2_YAML = """
+extends:
+- war3
+this:
+  game:
+    load_war3_time: 33
+  command:
+    clear_nearby: -delh
+  atomic_task:
+    accept_text: 已领取
+    complete_text: 前往任务发布者处完成任务
+    monitor_interval: 0.2
+  prompt_text:
+    area_coords:
+    - 100
+    - 100
+    - 800
+    - 600
+hero:
+  inventory:
+  - A
+  - B
+  - C
 """
 
-PALADIN_TOML = """
-extends = ["war3.jiubing2"]
-[[hero.inventory]]
-id = 6
-hotkey = "4"
-[[hero.inventory]]
-id = 9
-hotkey = "5"
-[[hero.inventory]]
-id = 0
-hotkey = "6"
-
-[hero]
-attack = 120
+PALADIN_YAML = """
+extends:
+- war3.jiubing2
+hero:
+  inventory:
+  - id: 6
+    hotkey: '4'
+  - id: 9
+    hotkey: '5'
+  - id: 0
+    hotkey: '6'
+  attack: 120
 """
 
-BLACKSTONE_CITY_TOML = """
-extends = ["war3.jiubing2"]
-
-[this]
-name = "黑石城"
-layer = "ingame"
-
-[this.anchors.guard_captain]
-name = "守卫队长"
-desc = "黑石城守卫队长"
-mini_coords = [254, 867]
-coords = [1018, 369]
-walk_mode = 2
-time = 0.5
+BLACKSTONE_CITY_YAML = """
+extends:
+- war3.jiubing2
+this:
+  name: 黑石城
+  layer: ingame
+  anchors:
+    guard_captain:
+      name: 守卫队长
+      desc: 黑石城守卫队长
+      mini_coords:
+      - 254
+      - 867
+      coords:
+      - 1018
+      - 369
+      walk_mode: 2
+      time: 0.5
 """
 
-KAMI_VILLAGE_TOML = """
-extends = ["war3.jiubing2"]
-
-[this]
-name = "卡米村"
-layer = "ingame"
-
-[this.anchors.jephite]
-name = "杰菲特"
-desc = "村民杰菲特"
-mini_coords = [332, 845]
-coords = [1146, 245]
-walk_offset = [-100, 0]
-walk_mode = 0
-time = 0.5
+KAMI_VILLAGE_YAML = """
+extends:
+- war3.jiubing2
+this:
+  name: 卡米村
+  layer: ingame
+  anchors:
+    jephite:
+      name: 杰菲特
+      desc: 村民杰菲特
+      mini_coords:
+      - 332
+      - 845
+      coords:
+      - 1146
+      - 245
+      walk_offset:
+      - -100
+      - 0
+      walk_mode: 0
+      time: 0.5
 """
 
-FOREST_CITY_TOML = """
-extends = ["war3.jiubing2"]
-
-[this]
-name = "森之城"
-layer = "ingame"
-
-[this.anchors.diana]
-name = "狄安娜"
-desc = "月之女祭司狄安娜"
-mini_coords = [230, 986]
-coords = [936, 432]
-walk_mode = 2
-time = 0.5
+FOREST_CITY_YAML = """
+extends:
+- war3.jiubing2
+this:
+  name: 森之城
+  layer: ingame
+  anchors:
+    diana:
+      name: 狄安娜
+      desc: 月之女祭司狄安娜
+      mini_coords:
+      - 230
+      - 986
+      coords:
+      - 936
+      - 432
+      walk_mode: 2
+      time: 0.5
 """
 
-MENETHIL_TOML = """
-extends = ["war3.jiubing2"]
-
-[this]
-name = "米奈希尔"
-layer = "ingame"
-
-[this.anchors.forest_waygate]
-name = "远古森林入口传送圈"
-mini_coords = [100, 900]
-coords = [500, 400]
-
-[this.edges.teleport.forest_waygate]
-desc = "远古森林入口传送圈"
-trigger = "walk"
-walk_mode = 2
-time = 3
+MENETHIL_YAML = """
+extends:
+- war3.jiubing2
+this:
+  name: 米奈希尔
+  layer: ingame
+  anchors:
+    forest_waygate:
+      name: 远古森林入口传送圈
+      mini_coords:
+      - 100
+      - 900
+      coords:
+      - 500
+      - 400
+  edges:
+    teleport:
+      forest_waygate:
+        desc: 远古森林入口传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 3
 """
 
-GATE_HARASSMENT_TOML = """
-extends = ["war3.jiubing2.scenes.blackstone_city"]
-
-[this]
-name = "城门骚扰"
-description = "测试原子任务"
+GATE_HARASSMENT_YAML = """
+extends:
+- war3.jiubing2.scenes.blackstone_city
+this:
+  name: 城门骚扰
+  description: 测试原子任务
 """
 
-SWIFT_BEAST_TOML = """
-extends = ["war3.jiubing2.scenes.forest_city", "war3.jiubing2.heroes.hxd"]
-
-[this]
-name = "迅猛野兽"
-description = "测试原子任务"
+SWIFT_BEAST_YAML = """
+extends:
+- war3.jiubing2.scenes.forest_city
+- war3.jiubing2.heroes.hxd
+this:
+  name: 迅猛野兽
+  description: 测试原子任务
 """
 
-DAILY_REPUTATION_TOML = """
-extends = ["war3.jiubing2.tasks.atomic.blackstone_gate_harassment", "war3.jiubing2.tasks.atomic.swift_beast", "war3.jiubing2.scenes.menethil", "war3.jiubing2.heroes.paladin"]
-
-[this]
-name = "每日声望"
-description = "测试每日声望编排"
-clear_nearby_interval = 120
-
-[this.orchestration.transfer_to_forest]
-enabled = true
-destination = "forest_city.*"
-
-[this.orchestration.blackstone]
-enabled = true
-name = "每日黑石城声望"
-target_reputation = 150
-reputation_per_run = 5
-
-[this.orchestration.blackstone.loop]
-interval = 1.5
-
-[this.orchestration.forest]
-enabled = true
-name = "每日森之城声望"
-target_reputation = 150
-reputation_per_run = 10
-
-[this.orchestration.forest.loop]
-interval = 60
+DAILY_REPUTATION_YAML = """
+extends:
+- war3.jiubing2.tasks.atomic.blackstone_gate_harassment
+- war3.jiubing2.tasks.atomic.swift_beast
+- war3.jiubing2.scenes.menethil
+- war3.jiubing2.heroes.paladin
+this:
+  name: 每日声望
+  description: 测试每日声望编排
+  clear_nearby_interval: 120
+  orchestration:
+    transfer_to_forest:
+      enabled: true
+      destination: forest_city.*
+    blackstone:
+      enabled: true
+      name: 每日黑石城声望
+      target_reputation: 150
+      reputation_per_run: 5
+      loop:
+        interval: 1.5
+    forest:
+      enabled: true
+      name: 每日森之城声望
+      target_reputation: 150
+      reputation_per_run: 10
+      loop:
+        interval: 60
 """
 
 # heroes.hxd — swift_beast 依赖（被 paladin 互斥）
-HXD_TOML = """
-extends = ["war3.jiubing2"]
-[[hero.inventory]]
-id = 0
-hotkey = "6"
-
-[hero]
-attack = 90
+HXD_YAML = """
+extends:
+- war3.jiubing2
+hero:
+  inventory:
+  - id: 0
+    hotkey: '6'
+  attack: 90
 """
 
 
-def _write_toml(directory, relative_path, content):
-    """在 directory 下按 relative_path 写入 TOML 文件。"""
+def _write_yaml(directory, relative_path, content):
+    """在 directory 下按 relative_path 写入 YAML 文件。"""
     from pathlib import Path
 
     filepath = Path(directory) / relative_path
@@ -216,25 +239,35 @@ def _write_toml(directory, relative_path, content):
 
 
 def _make_test_config_dir():
-    """创建一个独立的临时 config 目录，包含每日声望任务所需的所有 TOML 文件。"""
+    """创建一个独立的临时 config 目录，包含每日声望任务所需的所有 YAML 文件。"""
     import tempfile
     from pathlib import Path
 
     tmp = Path(tempfile.mkdtemp(prefix="jiubing2_test_rep_"))
 
-    _write_toml(tmp, "base.toml", BASE_TOML)
-    _write_toml(tmp, "war3/war3.toml", WAR3_TOML)
-    _write_toml(tmp, "kk/hotkeys.toml", 'extends = []\n[this]\ninventory_slots = [{slot = 0, hotkey = "1"}]\n')
-    _write_toml(tmp, "war3/jiubing2/base.toml", JIUBING2_TOML)
-    _write_toml(tmp, "war3/jiubing2/heroes/paladin.toml", PALADIN_TOML)
-    _write_toml(tmp, "war3/jiubing2/heroes/hxd.toml", HXD_TOML)
-    _write_toml(tmp, "war3/jiubing2/scenes/blackstone_city.toml", BLACKSTONE_CITY_TOML)
-    _write_toml(tmp, "war3/jiubing2/scenes/kami_village.toml", KAMI_VILLAGE_TOML)
-    _write_toml(tmp, "war3/jiubing2/scenes/forest_city.toml", FOREST_CITY_TOML)
-    _write_toml(tmp, "war3/jiubing2/scenes/menethil.toml", MENETHIL_TOML)
-    _write_toml(tmp, "war3/jiubing2/tasks/atomic/blackstone_gate_harassment.toml", GATE_HARASSMENT_TOML)
-    _write_toml(tmp, "war3/jiubing2/tasks/atomic/swift_beast.toml", SWIFT_BEAST_TOML)
-    _write_toml(tmp, "war3/jiubing2/tasks/reputation/daily_reputation.toml", DAILY_REPUTATION_TOML)
+    _write_yaml(tmp, "base.yaml", BASE_YAML)
+    _write_yaml(tmp, "war3/war3.yaml", WAR3_YAML)
+    _write_yaml(
+        tmp,
+        "kk/hotkeys.yaml",
+        """
+extends: []
+this:
+  inventory_slots:
+  - slot: 0
+    hotkey: '1'
+""",
+    )
+    _write_yaml(tmp, "war3/jiubing2/base.yaml", JIUBING2_YAML)
+    _write_yaml(tmp, "war3/jiubing2/heroes/paladin.yaml", PALADIN_YAML)
+    _write_yaml(tmp, "war3/jiubing2/heroes/hxd.yaml", HXD_YAML)
+    _write_yaml(tmp, "war3/jiubing2/scenes/blackstone_city.yaml", BLACKSTONE_CITY_YAML)
+    _write_yaml(tmp, "war3/jiubing2/scenes/kami_village.yaml", KAMI_VILLAGE_YAML)
+    _write_yaml(tmp, "war3/jiubing2/scenes/forest_city.yaml", FOREST_CITY_YAML)
+    _write_yaml(tmp, "war3/jiubing2/scenes/menethil.yaml", MENETHIL_YAML)
+    _write_yaml(tmp, "war3/jiubing2/tasks/atomic/blackstone_gate_harassment.yaml", GATE_HARASSMENT_YAML)
+    _write_yaml(tmp, "war3/jiubing2/tasks/atomic/swift_beast.yaml", SWIFT_BEAST_YAML)
+    _write_yaml(tmp, "war3/jiubing2/tasks/reputation/daily_reputation.yaml", DAILY_REPUTATION_YAML)
 
     return tmp
 

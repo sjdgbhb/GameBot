@@ -18,7 +18,7 @@ from PyInstaller.utils.hooks import collect_submodules
 block_cipher = None
 project_root = Path(os.getcwd()).resolve()
 
-# 完整出厂配置树：任务/英雄/场景/物品表全部 TOML
+# 完整出厂配置树：任务/英雄/场景/物品表全部 YAML
 datas = [(str(project_root / 'src' / 'GameBot' / 'config' / 'data'), 'GameBot/config/data'),
          (str(project_root / 'src' / 'GameBot' / 'config_ui' / 'config_ui.toml'), 'GameBot/config_ui'),
          (str(project_root / 'src' / 'GameBot' / 'config_ui' / 'frontend' / 'dist'), 'GameBot/config_ui/frontend/dist')]
@@ -26,8 +26,7 @@ binaries = []
 
 # uvicorn/fastapi 的懒加载子模块 PyInstaller 探测不全
 hiddenimports = collect_submodules('uvicorn') + [
-    'tomli',
-    'tomlkit',
+    'ruamel.yaml',
     'sqlite3',
 ]
 

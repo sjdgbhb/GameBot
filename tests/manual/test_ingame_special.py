@@ -1,7 +1,7 @@
 """局内特殊任务冒烟测试 — 黑石声望 1 次 + 森之城声望 1 次 + 抛竿 1 次。
 
 通过覆盖 [this.reputation] / [this.fishing] 段实现少量次数（与任务自身的
-覆盖机制同一条链路），不修改任务 TOML：
+覆盖机制同一条链路），不修改任务 YAML：
 - 黑石城声望：target_reputation 5 ÷ 每次 +5 = 1 次城门骚扰
 - 森之城声望：target_reputation 10 ÷ 每次 +10 = 1 次迅猛野兽
 - 钓鱼：max_times = 1，抛 1 竿

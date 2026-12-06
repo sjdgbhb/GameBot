@@ -82,7 +82,7 @@ UI 组件与图标使用 **Naive UI**——暗色主题为一等公民、主题�
 
 ### 5. Schema 自动生成替代硬编码表单
 
-从 TOML 配置树推导：值的 Python 类型 → 表单控件类型；TOML 注释 → 字段说明；新增任务/字段自动可配。loader 需增强为**注释保留解析**（tomlkit 替换/补充现有解析，仅用于 schema 提取，不改写文件）。结构化字段（points/inventory/hero）由 path 命名约定映射到专用编辑器组件。
+从 YAML 配置树推导：值的 Python 类型 → 表单控件类型；YAML 注释 → 字段说明；新增任务/字段自动可配。loader 需增强为**注释保留解析**（ruamel.yaml round-trip 替换/补充现有解析，仅用于 schema 提取，不改写文件）。结构化字段（points/inventory/hero）由 path 命名约定映射到专用编辑器组件。
 
 ### 6. 升级与失效处理
 
@@ -176,7 +176,7 @@ UI 组件与图标使用 **Naive UI**——暗色主题为一等公民、主题�
 
 ## Risks / Trade-offs
 
-- [注释保留解析依赖 tomlkit 与现有 loader 行为分叉] → schema 提取单独走 tomlkit 只读路径，加载链路不动；两路径只对注释/类型元数据有差异，值语义一致有测试保障
+- [注释保留解析依赖 ruamel.yaml 与现有 loader 行为分叉] → schema 提取单独走 ruamel.yaml round-trip 只读路径，加载链路不动；两路径只对注释/类型元数据有差异，值语义一致有测试保障
 - [语义变更类冲突无法自动检测] → 接受为固有局限；发版时在 CHANGELOG 明确标注，配置器启动校验报告兜底可见性
 - [Electron 引入 Node 工具链，构建/分发复杂度上升] → 配置器独立分发，与现有 exe 7z 流程解耦；electron-builder 单独 CI 步骤
 - [patch path 漂移（重构重命名后迁移表遗漏）] → 失效补丁 UI 展示 + 永不静默删除，用户可人工重新指定；路径重构本身是低频事件
@@ -195,5 +195,5 @@ UI 组件与图标使用 **Naive UI**——暗色主题为一等公民、主题�
 ## Open Questions
 
 - Electron 与 Python 后端的具体桥接方式（spawn 子进程 + loopback HTTP vs python-shell stdio）——实施时按原型验证决定，不影响架构分层
-- schema 自动生成中"注释即说明"对存量 TOML 注释质量的依赖程度——实施时盘点，必要时补注释
+- schema 自动生成中"注释即说明"对存量 YAML 注释质量的依赖程度——实施时盘点，必要时补注释
 - 配置器分发形态（独立安装包 vs 与任务 exe 同 7z 附带）——打包阶段决定

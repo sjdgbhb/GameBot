@@ -48,7 +48,7 @@ def player_matches(owner: str, target: str) -> bool:
 
 
 def _base_claim_registry_cfg() -> dict:
-    """读取 base.toml 的机器级认领注册表配置；失败时按空配置走默认路径。"""
+    """读取 base.yaml 的机器级认领注册表配置；失败时按空配置走默认路径。"""
     try:
         from GameBot.config.system.core import config
 
@@ -58,10 +58,10 @@ def _base_claim_registry_cfg() -> dict:
 
 
 def get_registry(business, cfg: dict) -> ClaimRegistry:
-    """取业务对象持有的共享注册表（惰性创建，配置项见 base.toml [this.claim_registry]）。
+    """取业务对象持有的共享注册表（惰性创建，配置项见 base.yaml 的 this.claim_registry）。
 
     war3/kk 命名空间不包含 base 的机器级配置；业务对象只持有平台命名空间时，
-    这里回退读取 base.toml。调用方若显式传入 claim_registry 段，则显式值优先。
+    这里回退读取 base.yaml。调用方若显式传入 claim_registry 段，则显式值优先。
     """
     reg = getattr(business, "_claim_registry_obj", None)
     if reg is None:

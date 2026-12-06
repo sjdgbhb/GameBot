@@ -24,13 +24,13 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - 详见 [架构总览](docs/architecture/overview.md) → 双环境隔离
 
 ## 编码规范
-- 配置值不要硬编码在代码中，应从 TOML 配置文件读取
+- 配置值不要硬编码在代码中，应从 YAML 配置文件读取
 - 物品快捷键从英雄配置的 `inventory` 列表获取，不要硬编码
 - 代码引用物品用 `ItemTable` key（如 `ItemTable.from_cfg(cfg).item_id("pet_food")`），禁止写数字 id
 - 修改代码前先阅读相关配置文件和业务层代码
-- 遵循现有 TOML 配置继承机制；任务代码取自身参数用 `get_task_view(cfg, task_name)`（旧 `cfg["task"]` 已废弃）
-- TOML 数组表禁用 `[[...]]` 扁平展开写法，统一用紧凑内联表数组（`points = [ {k = v, ...}, ]`，每条目一行；含嵌套数组的长条目可只在数组值内部换行）
-- 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 TOML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
+- 遵循现有 YAML 配置继承机制；任务代码取自身参数用 `get_task_view(cfg, task_name)`（旧 `cfg["task"]` 已废弃）
+- YAML 列表条目统一使用缩进块序列；短坐标对可用 flow 风格（如 `coords: [302, 897]`），嵌套结构保持缩进清晰、不写成单行巨型 flow
+- 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 YAML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
 - 详见 [配置系统](docs/modules/config.md) → 配置调用规范
 
 ## 实机测试规则
@@ -43,6 +43,9 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - **main 分支的合并永远由用户本人在网页端手动操作**，即使用户同意也不代劳
 - push 本身也需用户明确要求才执行
 - **shell 命令统一用 PowerShell，禁止使用 `bash`**：本机 bash 入口实为 WSL Ubuntu 24.04（用户 test，HOME=/home/test，Linux 版 git），读不到 `C:\Users\admin\.gitconfig`（LFS filter、提交身份），且跨文件系统操作仓库——用 bash 执行 `git add` 会把 LFS 大文件实体（100MB+ onnx）直接提交进库并产生行尾噪音；其他工具也可能因 HOME 错误读到错误配置
+  - **强制机制**：`.devin/hooks.v1.json` 挂了 PreToolUse 钩子 `.devin/hooks/force-powershell.ps1`——未指定 `shell_flavor` 的 exec 调用会被透明改写为 powershell，显式用 bash/zsh/fish 会被直接阻断；该钩子随 `.devin/` 入库，新会话自动生效（hook 配置在会话启动时加载，不热重载）
+  - 注意：hook command 中脚本路径写死了 `D:\GameBot`，项目目录搬家需同步修改；hook 失效属于静默退化（报错不阻断操作），不能因此放松手动遵守
+  - Windows 坑：PowerShell 5.x 把无 BOM 的 `.ps1` 当 ANSI 读，脚本含中文会直接解析失败——`.ps1` 文件必须存 UTF-8 BOM 或用纯英文
 - 详见 [项目组织与治理规范](docs/guides/project-organization.md) §5
 
 ## OpenSpec（规格驱动开发）

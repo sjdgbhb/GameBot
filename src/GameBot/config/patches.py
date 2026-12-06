@@ -1,7 +1,7 @@
-"""补丁应用引擎 — 在 TOML 继承链合并结果上按作用域优先级应用用户补丁。
+"""补丁应用引擎 — 在 YAML 继承链合并结果上按作用域优先级应用用户补丁。
 
 合并顺序（越具体越优先）：
-    TOML 继承链 → global → task:<task> → account:<nick> → profile:<id>
+    YAML 继承链 → global → task:<task> → account:<nick> → profile:<id>
 
 覆盖语义：
 - 叶子值直接替换；结构化子树（dict/list）整树替换，不做逐元素合并——
@@ -86,7 +86,7 @@ def apply_patches(
     失效补丁跳过并（有 conn 时）标记 orphaned 写回库，不中断加载；
     orphaned 补丁每次加载重新校验，重新有效则复活回 active（记录永不静默删除）。
 
-    :param result: TOML 继承链合并后的配置树
+    :param result: YAML 继承链合并后的配置树
     :param patches: list_overrides_for 返回的补丁行（含 scope/path/value/status/id）
     :param prov: provenance 字典，生效补丁追加 "<补丁:{scope}>" 来源
     :param conn: 提供时把失效/复活状态写回库
@@ -118,7 +118,7 @@ def build_layer_chain(events: List[tuple], path: str) -> List[dict]:
     """从写入事件日志提取某路径的逐层来源链（含各层原始值）。
 
     返回按写入顺序的 [{"source": 来源, "value": 该层写入值}, ...]——
-    末位为生效层；TOML 继承层在前，补丁层在后。
+    末位为生效层；YAML 继承层在前，补丁层在后。
     """
     return [{"source": source, "value": copy.deepcopy(value)} for p, source, value in (events or []) if p == path]
 

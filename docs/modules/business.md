@@ -93,22 +93,22 @@
 
 | 配置段 | 来源 | 语义 |
 |--------|------|------|
-| `war3.*` | war3.toml | 窗口设置、绑定模式、各种时间参数 |
-| `hero.*` | heroes/*.toml | 英雄技能、物品栏、圣痕、卡牌、神碎配置 |
-| `command.*` | jiubing2.toml | 游戏内聊天指令（清理附近/清理无尽/查询任务） |
-| `game.*` | jiubing2.toml | 游戏基础设置（地图名、加载时间、传送时间等） |
-| `stigmata.*` | jiubing2.toml | 圣痕系统参数 |
-| `card.*` | jiubing2.toml | 卡牌系统参数 |
-| `shard.*` | jiubing2.toml | 神碎系统参数 |
-| `pet.*` | jiubing2.toml | 宠物系统参数 |
-| `prompt_text.*` | jiubing2.toml | 屏幕提示文本 OCR 区域 |
-| `atomic_task.*` | jiubing2.toml | 原子任务通用配置（接取/完成文本、监测间隔） |
+| `war3.*` | war3.yaml | 窗口设置、绑定模式、各种时间参数 |
+| `hero.*` | heroes/*.yaml | 英雄技能、物品栏、圣痕、卡牌、神碎配置 |
+| `command.*` | jiubing2.yaml | 游戏内聊天指令（清理附近/清理无尽/查询任务） |
+| `game.*` | jiubing2.yaml | 游戏基础设置（地图名、加载时间、传送时间等） |
+| `stigmata.*` | jiubing2.yaml | 圣痕系统参数 |
+| `card.*` | jiubing2.yaml | 卡牌系统参数 |
+| `shard.*` | jiubing2.yaml | 神碎系统参数 |
+| `pet.*` | jiubing2.yaml | 宠物系统参数 |
+| `prompt_text.*` | jiubing2.yaml | 屏幕提示文本 OCR 区域 |
+| `atomic_task.*` | jiubing2.yaml | 原子任务通用配置（接取/完成文本、监测间隔） |
 
 ## 禁忌
 
 - ❌ 不要在业务代码中调用 `config.load_task`（通过依赖注入接收配置 dict）
 - ❌ 不要硬编码物品快捷键（从英雄配置的 inventory 获取）
-- ❌ 不要硬编码坐标（从配置读取，坐标基于 war3.toml 的 client_size）
+- ❌ 不要硬编码坐标（从配置读取，坐标基于 war3.yaml 的 client_size）
 - ❌ 不要在文字监测线程中使用大漠 COM（用 OCR 子进程）
 - ❌ 不要在业务对象中包含任务循环逻辑（循环编排是任务层的事）
 

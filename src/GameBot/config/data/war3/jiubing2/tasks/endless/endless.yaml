@@ -1,0 +1,46 @@
+# =============================================================================
+# 多局无尽，刷积分任务配置
+# 不能多开，多开通过配置器按方案启动（方案绑定账号，--profile 入口）
+# 启动要求：创建好自己的密码房即可开始运行
+# =============================================================================
+# extends 负责把依赖的 YAML 加载到 cfg 树中，代码负责从各命名空间分别取值
+extends: [war3.jiubing2.tasks.endless.endless_single, kk, war3.jiubing2.scenes.menethil, war3.jiubing2.scenes.palace]
+this:
+  name: 多局无尽
+  difficulty: 普通  # 开局难度（多局任务专有——脚本在 war3 大厅选择；局内/单局任务由玩家手动选择，无此参数）
+  wait_time: 180 # 重置 cd 等待时间（秒）
+  # 前台或后台模式
+  description: 循环进行多局无尽模式，每局按配置难度和层数挂机。
+  loop:
+    count: 8
+war3:
+  bind_mode: background  # 后台模式，默认使用前台，即foreground
+kk:
+  bind_mode: background  # 后台模式，默认使用前台，即foreground
+# 圣痕
+hero:
+  stigmata:
+    is_open: true  # 是否使用圣痕
+    use_index: 1 # 使用第几套圣痕
+  # 卡牌
+  card:
+    is_open: true  # 是否装备卡牌
+    use_index: # 示例：[1, 1] 即第1行第1列的卡牌
+      - [1, 1]
+      - [1, 2]
+      - [2, 2]
+      - [5, 2]
+      - [5, 5]
+      - [4, 5]
+  # 神碎配置
+  shard:
+    is_open: true  # 是否装备神碎
+    is_resonance: true # 是否激活神碎共鸣
+    is_absorb: false # 是否吸收覆盖神碎
+    max_pages: 3 # 神碎最大可用页数
+    use_index: # 示例：[1, 2] 即第1页第2行
+      - [1, 2]
+      - [1, 3]
+      - [1, 4]
+      - [3, 1]
+    absorb_index: [1, 1] # 在第几页第几行吸收神碎，会自动覆盖当前位置神碎，务必慎重！！！

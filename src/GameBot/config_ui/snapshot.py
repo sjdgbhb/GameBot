@@ -1,4 +1,4 @@
-"""配置器真实数据快照导出——从 TOML 继承链合并结果生成前端原型可用的 JSON。
+"""配置器真实数据快照导出——从 YAML 继承链合并结果生成前端原型可用的 JSON。
 
 定位：
 - 原型阶段：CLI 把快照写进 frontend/src/store/snapshot.json，mock store 直接消费，
@@ -6,7 +6,7 @@
 - 后端阶段：build_snapshot() 即合并视图 API 的数据源雏形，UI 无关、可单测。
 
 导出内容：
-- items：物品表全集（jiubing2.toml items），need_target 为配置器编辑元数据；
+- items：物品表全集（jiubing2.yaml items），need_target 为配置器编辑元数据；
 - heroes：heroes/ 下全部英雄定义（物品栏/技能池/圣痕/卡牌/神碎），含空池 stub；
 - scenes：场景 key→中文名；
 - game：难度关键词与默认难度；
@@ -49,7 +49,7 @@ def _heroes_dir() -> Path:
 
 
 def _hero_keys() -> List[str]:
-    return sorted(p.stem for p in _heroes_dir().glob("*.toml"))
+    return sorted(p.stem for p in _heroes_dir().glob("*.yaml"))
 
 
 def _find_hero_key(cfg: dict, task_name: str) -> Optional[str]:
@@ -108,7 +108,7 @@ def build_snapshot() -> Dict[str, Any]:
 
     # 场景清单：扫描 scenes 目录逐文件加载（任务闭包只含用到的场景，不全）
     scenes_dir = _heroes_dir().parent / "scenes"
-    for p in sorted(scenes_dir.glob("*.toml")):
+    for p in sorted(scenes_dir.glob("*.yaml")):
         cfg = Config().load_task(f"war3.jiubing2.scenes.{p.stem}")
         node = cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(p.stem, {})
         scenes.append({"key": p.stem, "name": node.get("name", p.stem)})
@@ -118,7 +118,7 @@ def build_snapshot() -> Dict[str, Any]:
     atomic_tasks: List[dict] = []
     atomic_dir = _heroes_dir().parent / "tasks" / "atomic"
     scene_ns = "war3.jiubing2.scenes."
-    for p in sorted(atomic_dir.glob("*.toml")):
+    for p in sorted(atomic_dir.glob("*.yaml")):
         key = p.stem
         task_name = f"war3.jiubing2.tasks.atomic.{key}"
         cfg = Config().load_task(task_name)
@@ -151,7 +151,7 @@ def build_snapshot() -> Dict[str, Any]:
     for type_key, task_name in _SNAPSHOT_TASKS.items():
         cfg = Config().load_task(task_name)
         view = get_task_view(cfg, task_name)
-        # 原子任务在编排配置里只存 key；UI 面向用户必须显示 TOML 中文名。
+        # 原子任务在编排配置里只存 key；UI 面向用户必须显示 YAML 中文名。
         # 名称从继承闭包中的 atomic 任务视图补齐，不新增前端硬编码映射。
         atomic_defs = cfg.get("war3", {}).get("jiubing2", {}).get("tasks", {}).get("atomic", {})
 

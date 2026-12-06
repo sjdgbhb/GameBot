@@ -23,46 +23,43 @@ from GameBot.config.store import connect, create_route, update_route
 pytestmark = [pytest.mark.unit, pytest.mark.config]
 
 BASE_CHAIN = {
-    "base.toml": 'extends = []\n[this.paths]\nlog_path = "logs"\n',
-    "war3/war3.toml": 'extends = ["base"]\n[this]\nwindow_class = "War3Class"\n',
-    "war3/jiubing2/jiubing2.toml": 'extends = ["war3"]\n[this.game]\nload_war3_time = 33\n',
+    "base.yaml": "extends: []\nthis:\n  paths:\n    log_path: logs\n",
+    "war3/war3.yaml": "extends:\n- base\nthis:\n  window_class: War3Class\n",
+    "war3/jiubing2/jiubing2.yaml": "extends:\n- war3\nthis:\n  game:\n    load_war3_time: 33\n",
 }
 
-ROUTE_A = """extends = []
-[this]
-name = "路线A"
-type = "execution"
-
-[[this.points]]
-desc = "点1"
-mini_coords = [1, 2]
-coords = [3, 4]
-time = 5
-
-[[this.points]]
-desc = "点2"
-mini_coords = [5, 6]
-coords = [7, 8]
-time = 3
+ROUTE_A = """extends: []
+this:
+  name: 路线A
+  type: execution
+  points:
+  - desc: 点1
+    mini_coords: [1, 2]
+    coords: [3, 4]
+    time: 5
+  - desc: 点2
+    mini_coords: [5, 6]
+    coords: [7, 8]
+    time: 3
 """
 
-ROUTE_B = """extends = []
-[this]
-name = "路线B"
-type = "execution"
-
-[[this.points]]
-desc = "B点"
-mini_coords = [9, 9]
-coords = [9, 9]
-time = 1
+ROUTE_B = """extends: []
+this:
+  name: 路线B
+  type: execution
+  points:
+  - desc: B点
+    mini_coords: [9, 9]
+    coords: [9, 9]
+    time: 1
 """
 
-TASK_TEMPLATE = """extends = ["war3.jiubing2"]
-[this]
-name = "测试任务"
-description = "路线引用测试任务"
-route = "{route}"
+TASK_TEMPLATE = """extends:
+- war3.jiubing2
+this:
+  name: 测试任务
+  description: 路线引用测试任务
+  route: "{route}"
 """
 
 
@@ -78,8 +75,8 @@ class TestRouteReferences(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="route_ref_test_"))
         for rel, content in BASE_CHAIN.items():
             _write(self.tmp, rel, content)
-        _write(self.tmp, "war3/jiubing2/routes/route_a.toml", ROUTE_A)
-        _write(self.tmp, "war3/jiubing2/routes/route_b.toml", ROUTE_B)
+        _write(self.tmp, "war3/jiubing2/routes/route_a.yaml", ROUTE_A)
+        _write(self.tmp, "war3/jiubing2/routes/route_b.yaml", ROUTE_B)
         self.cfg = Config(str(self.tmp))
 
     def tearDown(self):
@@ -91,7 +88,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_hit_injects_points(self):
         """命中：route 引用注入路线 points，desc 序列一致。"""
-        self._write_task("others/t1.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("others/t1.yaml", TASK_TEMPLATE.format(route="route_a"))
         cfg = self.cfg.load_task("war3.jiubing2.tasks.others.t1")
         node = cfg["war3"]["jiubing2"]["tasks"]["others"]["t1"]
         pts = node.get("points")
@@ -101,7 +98,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_missing_route_raises_with_context(self):
         """缺失：引用不存在的路线报错，信息含任务路径与路线 id。"""
-        self._write_task("others/t2.toml", TASK_TEMPLATE.format(route="no_such"))
+        self._write_task("others/t2.yaml", TASK_TEMPLATE.format(route="no_such"))
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.others.t2")
         msg = str(ctx.exception)
@@ -111,8 +108,8 @@ class TestRouteReferences(unittest.TestCase):
     def test_inline_points_conflict_raises(self):
         """冲突：route 引用与内联 points 并存报错。"""
         self._write_task(
-            "others/t3.toml",
-            TASK_TEMPLATE.format(route="route_a") + '\n[[this.points]]\ndesc = "x"\n',
+            "others/t3.yaml",
+            TASK_TEMPLATE.format(route="route_a") + "\n  points:\n  - desc: x\n",
         )
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.others.t3")
@@ -120,28 +117,28 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_non_execution_type_rejected(self):
         """类型：导航路线不能被任务引用。"""
-        nav = ROUTE_A.replace('type = "execution"', 'type = "navigation"')
-        _write(self.tmp, "war3/jiubing2/routes/nav_route.toml", nav)
-        self._write_task("others/t4.toml", TASK_TEMPLATE.format(route="nav_route"))
+        nav = ROUTE_A.replace("type: execution", "type: navigation")
+        _write(self.tmp, "war3/jiubing2/routes/nav_route.yaml", nav)
+        self._write_task("others/t4.yaml", TASK_TEMPLATE.format(route="nav_route"))
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.others.t4")
         self.assertIn("execution", str(ctx.exception))
 
     def test_route_file_extends_rejected(self):
         """纯度：路线文件非空 extends 报错。"""
-        bad = ROUTE_A.replace("extends = []", 'extends = ["war3.jiubing2"]')
-        _write(self.tmp, "war3/jiubing2/routes/bad_extends.toml", bad)
-        self._write_task("others/t5.toml", TASK_TEMPLATE.format(route="bad_extends"))
+        bad = ROUTE_A.replace("extends: []", "extends:\n- war3.jiubing2")
+        _write(self.tmp, "war3/jiubing2/routes/bad_extends.yaml", bad)
+        self._write_task("others/t5.yaml", TASK_TEMPLATE.format(route="bad_extends"))
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.others.t5")
         self.assertIn("extends", str(ctx.exception))
 
     def test_variant_override_route(self):
         """继承：基任务引用 route_a、变体覆盖为 route_b，各自节点注入各自路线。"""
-        self._write_task("others/t6.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("others/t6.yaml", TASK_TEMPLATE.format(route="route_a"))
         self._write_task(
-            "others/t6_玩家.toml",
-            'extends = ["war3.jiubing2.tasks.others.t6"]\n[this]\nroute = "route_b"\n',
+            "others/t6_玩家.yaml",
+            "extends:\n- war3.jiubing2.tasks.others.t6\nthis:\n  route: route_b\n",
         )
         cfg = self.cfg.load_task("war3.jiubing2.tasks.others.t6_玩家")
         base_node = cfg["war3"]["jiubing2"]["tasks"]["others"]["t6"]
@@ -151,7 +148,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_injected_points_are_copies(self):
         """注入为深拷贝：改注入结果不污染路线文件缓存。"""
-        self._write_task("others/t7.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("others/t7.yaml", TASK_TEMPLATE.format(route="route_a"))
         cfg = self.cfg.load_task("war3.jiubing2.tasks.others.t7")
         node = cfg["war3"]["jiubing2"]["tasks"]["others"]["t7"]
         node["points"][0]["desc"] = "已篡改"
@@ -161,7 +158,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_patch_override_route_injects_patched_route_points(self):
         """补丁覆盖 route 引用后，注入的是新引用路线的 points。"""
-        self._write_task("others/t8.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("others/t8.yaml", TASK_TEMPLATE.format(route="route_a"))
         self.cfg.set_user_context(
             patches=[
                 {
@@ -180,7 +177,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_user_route_injected_with_configurator_connection(self):
         """配置器路径：系统层未命中时接通 SQLite 用户层并注入 points。"""
-        self._write_task("others/t9.toml", TASK_TEMPLATE.format(route="user_route"))
+        self._write_task("others/t9.yaml", TASK_TEMPLATE.format(route="user_route"))
         conn = connect(self.tmp / "user_routes.db")
         try:
             create_route(
@@ -204,7 +201,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_user_route_snapshot_for_task_process(self):
         """任务进程路径：set_user_context 固化用户路线快照，运行期间不回读库。"""
-        self._write_task("others/t10.toml", TASK_TEMPLATE.format(route="snapshot_route"))
+        self._write_task("others/t10.yaml", TASK_TEMPLATE.format(route="snapshot_route"))
         conn = connect(self.tmp / "snapshot_routes.db")
         create_route(
             conn,
@@ -227,7 +224,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_patch_can_switch_reference_to_user_route(self):
         """补丁把 route 改指用户路线时，注入用户路线 points。"""
-        self._write_task("others/t11.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("others/t11.yaml", TASK_TEMPLATE.format(route="route_a"))
         conn = connect(self.tmp / "patched_user_routes.db")
         create_route(
             conn,
@@ -257,7 +254,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_user_navigation_route_rejected_for_task_points(self):
         """用户导航路线不能被任务当作执行路线引用。"""
-        self._write_task("others/t12.toml", TASK_TEMPLATE.format(route="user_nav"))
+        self._write_task("others/t12.yaml", TASK_TEMPLATE.format(route="user_nav"))
         self.cfg.set_user_context(
             routes=[{"id": "user_nav", "name": "用户导航", "type": "navigation", "content": {"points": []}}]
         )
@@ -267,35 +264,38 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_atomic_route_requires_exactly_one_first_kill_marker(self):
         """原子任务路线必须显式标记唯一第一个杀怪点，否则执行间隔无法可靠计时。"""
-        self._write_task("atomic/t13.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("atomic/t13.yaml", TASK_TEMPLATE.format(route="route_a"))
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.atomic.t13")
         self.assertIn("first_kill", str(ctx.exception))
 
     def test_atomic_route_with_first_kill_marker_loads(self):
         """原子任务路线包含唯一 first_kill 标记时正常注入。"""
-        marked = ROUTE_A.replace("time = 5\n", "time = 5\nfirst_kill = true\n", 1)
-        _write(self.tmp, "war3/jiubing2/routes/atomic_route.toml", marked)
-        self._write_task("atomic/t15.toml", TASK_TEMPLATE.format(route="atomic_route"))
+        marked = ROUTE_A.replace("time: 5\n", "time: 5\n    first_kill: true\n", 1)
+        _write(self.tmp, "war3/jiubing2/routes/atomic_route.yaml", marked)
+        self._write_task("atomic/t15.yaml", TASK_TEMPLATE.format(route="atomic_route"))
         cfg = self.cfg.load_task("war3.jiubing2.tasks.atomic.t15")
         node = cfg["war3"]["jiubing2"]["tasks"]["atomic"]["t15"]
         self.assertTrue(node["points"][0]["first_kill"])
 
     def test_route_segment_reference_injects_points(self):
         """编排任务 route_segments 中的 route 引用也注入 points，路线组合由配置显式表达。"""
-        marked = ROUTE_A.replace("time = 5\n", "time = 5\nfirst_kill = true\n", 1)
-        _write(self.tmp, "war3/jiubing2/routes/atomic_route.toml", marked)
+        marked = ROUTE_A.replace("time: 5\n", "time: 5\n    first_kill: true\n", 1)
+        _write(self.tmp, "war3/jiubing2/routes/atomic_route.yaml", marked)
         self._write_task(
-            "achievements/composed.toml",
-            'extends = ["war3.jiubing2"]\n'
-            "[this]\n"
-            'name = "编排"\n'
-            'description = "编排测试"\n'
-            "[this.orchestration]\n"
-            'atomic_tasks = [{key = "a"}]\n'
-            "[[this.orchestration.route_segments]]\n"
-            'route = "atomic_route"\n'
-            'tasks = ["a"]\n',
+            "achievements/composed.yaml",
+            """extends:
+- war3.jiubing2
+this:
+  name: 编排
+  description: 编排测试
+  orchestration:
+    atomic_tasks:
+    - key: a
+    route_segments:
+    - route: atomic_route
+      tasks: [a]
+""",
         )
         cfg = self.cfg.load_task("war3.jiubing2.tasks.achievements.composed")
         node = cfg["war3"]["jiubing2"]["tasks"]["achievements"]["composed"]
@@ -306,16 +306,19 @@ class TestRouteReferences(unittest.TestCase):
     def test_route_segment_requires_exactly_one_first_kill_marker(self):
         """编排路线片段也是原子杀怪路线，必须标记唯一 first_kill。"""
         self._write_task(
-            "achievements/composed_bad.toml",
-            'extends = ["war3.jiubing2"]\n'
-            "[this]\n"
-            'name = "编排"\n'
-            'description = "编排测试"\n'
-            "[this.orchestration]\n"
-            'atomic_tasks = [{key = "a"}]\n'
-            "[[this.orchestration.route_segments]]\n"
-            'route = "route_a"\n'
-            'tasks = ["a"]\n',
+            "achievements/composed_bad.yaml",
+            """extends:
+- war3.jiubing2
+this:
+  name: 编排
+  description: 编排测试
+  orchestration:
+    atomic_tasks:
+    - key: a
+    route_segments:
+    - route: route_a
+      tasks: [a]
+""",
         )
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.achievements.composed_bad")
@@ -323,19 +326,23 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_route_segment_tasks_must_cover_atomic_tasks(self):
         """route_segments 的任务映射不能漏掉 atomic_tasks，也不能引用未知任务。"""
-        marked = ROUTE_A.replace("time = 5\n", "time = 5\nfirst_kill = true\n", 1)
-        _write(self.tmp, "war3/jiubing2/routes/atomic_route.toml", marked)
+        marked = ROUTE_A.replace("time: 5\n", "time: 5\n    first_kill: true\n", 1)
+        _write(self.tmp, "war3/jiubing2/routes/atomic_route.yaml", marked)
         self._write_task(
-            "achievements/composed_unknown.toml",
-            'extends = ["war3.jiubing2"]\n'
-            "[this]\n"
-            'name = "编排"\n'
-            'description = "编排测试"\n'
-            "[this.orchestration]\n"
-            'atomic_tasks = [{key = "a"}, {key = "b"}]\n'
-            "[[this.orchestration.route_segments]]\n"
-            'route = "atomic_route"\n'
-            'tasks = ["a", "unknown"]\n',
+            "achievements/composed_unknown.yaml",
+            """extends:
+- war3.jiubing2
+this:
+  name: 编排
+  description: 编排测试
+  orchestration:
+    atomic_tasks:
+    - key: a
+    - key: b
+    route_segments:
+    - route: atomic_route
+      tasks: [a, unknown]
+""",
         )
         with self.assertRaises(ConfigurationError) as ctx:
             self.cfg.load_task("war3.jiubing2.tasks.achievements.composed_unknown")
@@ -343,7 +350,7 @@ class TestRouteReferences(unittest.TestCase):
 
     def test_user_navigation_routes_passed_as_registry_metadata(self):
         """4.3：任务进程用户路线快照中的 navigation 路线进入闭包元数据，供 EntityRegistry 合并。"""
-        self._write_task("others/t14.toml", TASK_TEMPLATE.format(route="route_a"))
+        self._write_task("others/t14.yaml", TASK_TEMPLATE.format(route="route_a"))
         nav = {
             "id": "forest_city.custom",
             "type": "navigation",

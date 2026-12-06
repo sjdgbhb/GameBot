@@ -1,22 +1,18 @@
 """真实配置文件结构验证集成测试。
 
-验证 src/GameBot/config/data/ 下的所有 TOML 配置文件：
-- TOML 语法合法（可被 tomllib 解析）
-- 任务 TOML 的 _find_task_section() 能正确提取 name 字段
+验证 src/GameBot/config/data/ 下的所有 YAML 配置文件：
+- YAML 语法合法（可被 YAML 解析器解析）
+- 任务 YAML 的 _find_task_section() 能正确提取 name 字段
 - extends 声明的继承路径都有对应文件存在
-- 英雄 TOML 的 inventory 格式合法
-- base.toml 含 items 定义和 command 段
+- 英雄 YAML 的 inventory 格式合法
+- base.yaml 含 items 定义和 command 段
 """
 
-import sys
 from pathlib import Path
 
 import pytest
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+from GameBot.config.system.yaml_io import load_yaml
 
 pytestmark = [pytest.mark.integration]
 
@@ -33,7 +29,7 @@ _SCENES_DIR = _JIUBING2_DIR / "scenes"
 
 
 def _find_task_section(data: dict) -> dict:
-    """在 TOML 的 [this] 段中找到任务节点。"""
+    """在 YAML 的 [this] 段中找到任务节点。"""
     return data.get("this", {}) if isinstance(data.get("this"), dict) else {}
 
 
@@ -41,273 +37,257 @@ def _resolve_dependency_path(dep: str) -> Path | None:
     """将依赖名（如 war3.jiubing2.heroes.mk）解析为配置文件路径。
 
     支持三种形式：
-    - war3.jiubing2.heroes.mk → war3/jiubing2/heroes/mk.toml
-    - war3.jiubing2 → war3/jiubing2/jiubing2.toml 或 war3/jiubing2/base.toml
-    - base → base.toml
+    - war3.jiubing2.heroes.mk → war3/jiubing2/heroes/mk.yaml
+    - war3.jiubing2 → war3/jiubing2/jiubing2.yaml 或 war3/jiubing2/base.yaml
+    - base → base.yaml
     """
     parts = dep.split(".")
-    # 尝试 parts/path/to/file.toml
-    candidate = _CONFIG_DIR.joinpath(*parts).with_suffix(".toml")
+    # 尝试 parts/path/to/file.yaml
+    candidate = _CONFIG_DIR.joinpath(*parts).with_suffix(".yaml")
     if candidate.exists():
         return candidate
-    # 尝试目录下的 base.toml（如 war3.jiubing2 → war3/jiubing2/base.toml）
-    candidate = _CONFIG_DIR.joinpath(*parts, "base").with_suffix(".toml")
+    # 尝试目录下的 base.yaml（如 war3.jiubing2 → war3/jiubing2/base.yaml）
+    candidate = _CONFIG_DIR.joinpath(*parts, "base").with_suffix(".yaml")
     if candidate.exists():
         return candidate
-    # 尝试目录下的 index.toml
-    candidate = _CONFIG_DIR.joinpath(*parts, "index").with_suffix(".toml")
+    # 尝试目录下的 index.yaml
+    candidate = _CONFIG_DIR.joinpath(*parts, "index").with_suffix(".yaml")
     if candidate.exists():
         return candidate
-    # 尝试目录本身存在（无 TOML 但有子目录，如 war3 → war3/ 目录）
+    # 尝试目录本身存在（无 YAML 但有子目录，如 war3 → war3/ 目录）
     candidate_dir = _CONFIG_DIR.joinpath(*parts)
     if candidate_dir.is_dir():
         return candidate_dir
     return None
 
 
-# ── TOML 合法性 ──
+# ── YAML 合法性 ──
 
 
-class TestTomlValidity:
-    """所有 TOML 配置文件应能被 tomllib 正确解析。"""
+class TestYamlValidity:
+    """所有 YAML 配置文件应能被 YAML 解析器正确解析。"""
 
     @staticmethod
-    def _all_toml_files() -> list:
-        """收集 config/data/ 下所有 .toml 文件。"""
-        return sorted(_CONFIG_DIR.rglob("*.toml"))
+    def _all_yaml_files() -> list:
+        """收集 config/data/ 下所有 .yaml 文件。"""
+        return sorted(_CONFIG_DIR.rglob("*.yaml"))
 
-    def test_all_toml_files_parseable(self):
-        """所有 TOML 文件应能被 tomllib 解析，无语法错误。"""
-        files = self._all_toml_files()
-        assert len(files) > 0, "config/data/ 下应存在 TOML 配置文件"
+    def test_all_yaml_files_parseable(self):
+        """所有 YAML 文件应能被 YAML 解析器解析，无语法错误。"""
+        files = self._all_yaml_files()
+        assert len(files) > 0, "config/data/ 下应存在 YAML 配置文件"
         errors = []
-        for toml_path in files:
+        for yaml_path in files:
             try:
-                with open(toml_path, "rb") as f:
-                    tomllib.load(f)
+                load_yaml(yaml_path)
             except Exception as e:
-                errors.append(f"{toml_path.relative_to(_CONFIG_DIR)}: {e}")
-        assert not errors, "以下 TOML 文件解析失败:\n" + "\n".join(errors)
+                errors.append(f"{yaml_path.relative_to(_CONFIG_DIR)}: {e}")
+        assert not errors, "以下 YAML 文件解析失败:\n" + "\n".join(errors)
 
-    def test_base_toml_exists(self):
-        """jiubing2/jiubing2.toml 应存在且可解析。"""
-        base_path = _JIUBING2_DIR / "jiubing2.toml"
-        assert base_path.exists(), "war3/jiubing2/jiubing2.toml 应存在"
-        with open(base_path, "rb") as f:
-            data = tomllib.load(f)
+    def test_base_yaml_exists(self):
+        """jiubing2/jiubing2.yaml 应存在且可解析。"""
+        base_path = _JIUBING2_DIR / "jiubing2.yaml"
+        assert base_path.exists(), "war3/jiubing2/jiubing2.yaml 应存在"
+        data = load_yaml(base_path)
         assert isinstance(data, dict)
 
-    def test_root_base_toml_exists(self):
-        """根 base.toml 应存在且含 [dm] 段。"""
-        root_base = _CONFIG_DIR / "base.toml"
-        assert root_base.exists(), "config/data/base.toml 应存在"
-        with open(root_base, "rb") as f:
-            data = tomllib.load(f)
-        assert "dm" in data.get("this", {}), "base.toml 应含 [this.dm] 段"
+    def test_root_base_yaml_exists(self):
+        """根 base.yaml 应存在且含 [dm] 段。"""
+        root_base = _CONFIG_DIR / "base.yaml"
+        assert root_base.exists(), "config/data/base.yaml 应存在"
+        data = load_yaml(root_base)
+        assert "dm" in data.get("this", {}), "base.yaml 应含 [this.dm] 段"
 
 
-# ── 任务 TOML 结构验证 ──
+# ── 任务 YAML 结构验证 ──
 
 
-class TestTaskTomlStructure:
-    """所有任务 TOML 应含 name 字段且 extends 路径存在。"""
+class TestTaskYamlStructure:
+    """所有任务 YAML 应含 name 字段且 extends 路径存在。"""
 
     @staticmethod
-    def _all_task_tomls() -> list:
-        """收集 tasks/ 下所有 .toml 文件。"""
-        return sorted(_TASKS_DIR.rglob("*.toml"))
+    def _all_task_yamls() -> list:
+        """收集 tasks/ 下所有 .yaml 文件。"""
+        return sorted(_TASKS_DIR.rglob("*.yaml"))
 
-    def test_all_task_tomls_have_name(self):
-        """每个任务 TOML 的 _find_task_section 应返回含 name 的字典。
+    def test_all_task_yamls_have_name(self):
+        """每个任务 YAML 的 _find_task_section 应返回含 name 的字典。
 
         变体配置（无顶层 name，文件名即配置名）的 [this] 只写差异字段，不要求 name。
         """
-        files = self._all_task_tomls()
-        assert len(files) >= 10, f"tasks/ 下应至少有 10 个 TOML 文件，实际 {len(files)}"
+        files = self._all_task_yamls()
+        assert len(files) >= 10, f"tasks/ 下应至少有 10 个 YAML 文件，实际 {len(files)}"
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             section = _find_task_section(data)
             if isinstance(section, dict) and "name" in section:
                 continue
-            # 变体配置（<基础任务>_<后缀>.toml，extends 同目录基础任务）：[this] 只写差异字段，不要求 name
-            stem_base = toml_path.stem.rsplit("_", 1)[0]
-            if (toml_path.parent / f"{stem_base}.toml").exists():
+            # 变体配置（<基础任务>_<后缀>.yaml，extends 同目录基础任务）：[this] 只写差异字段，不要求 name
+            stem_base = yaml_path.stem.rsplit("_", 1)[0]
+            if (yaml_path.parent / f"{stem_base}.yaml").exists():
                 continue
-            rel = toml_path.relative_to(_TASKS_DIR)
+            rel = yaml_path.relative_to(_TASKS_DIR)
             missing.append(str(rel))
-        assert not missing, f"以下任务 TOML 缺少 name 字段: {missing}"
+        assert not missing, f"以下任务 YAML 缺少 name 字段: {missing}"
 
-    def test_all_task_tomls_have_extends(self):
-        """每个任务 TOML 应声明 extends。"""
-        files = self._all_task_tomls()
+    def test_all_task_yamls_have_extends(self):
+        """每个任务 YAML 应声明 extends。"""
+        files = self._all_task_yamls()
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             deps = data.get("extends")
             if not isinstance(deps, list) or len(deps) == 0:
-                rel = toml_path.relative_to(_TASKS_DIR)
+                rel = yaml_path.relative_to(_TASKS_DIR)
                 missing.append(str(rel))
-        assert not missing, f"以下任务 TOML 缺少 extends: {missing}"
+        assert not missing, f"以下任务 YAML 缺少 extends: {missing}"
 
     def test_task_extends_resolve_to_files(self):
         """每个任务声明的 extends 路径都应存在对应文件。"""
-        files = self._all_task_tomls()
+        files = self._all_task_yamls()
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             deps = data.get("extends", [])
             for dep in deps:
                 if not isinstance(dep, str):
                     continue
                 resolved = _resolve_dependency_path(dep)
                 if resolved is None:
-                    rel = toml_path.relative_to(_TASKS_DIR)
+                    rel = yaml_path.relative_to(_TASKS_DIR)
                     missing.append(f"{rel} -> {dep} (未找到对应文件)")
         assert not missing, "以下依赖路径未找到对应文件:\n" + "\n".join(missing)
 
     def test_no_top_level_name(self):
-        """任何配置 TOML 不应声明顶层 name（配置名由文件路径自动推导，顶层 name 已废弃）。"""
+        """任何配置 YAML 不应声明顶层 name（配置名由文件路径自动推导，顶层 name 已废弃）。"""
         bad = []
-        for toml_path in sorted(_CONFIG_DIR.rglob("*.toml")):
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in sorted(_CONFIG_DIR.rglob("*.yaml")):
+            data = load_yaml(yaml_path)
             if "name" in data:
-                bad.append(str(toml_path.relative_to(_CONFIG_DIR)))
-        assert not bad, f"以下 TOML 声明了已废弃的顶层 name: {bad}"
+                bad.append(str(yaml_path.relative_to(_CONFIG_DIR)))
+        assert not bad, f"以下 YAML 声明了已废弃的顶层 name: {bad}"
 
 
-# ── 英雄 TOML 结构验证 ──
+# ── 英雄 YAML 结构验证 ──
 
 
-class TestHeroTomlStructure:
-    """所有英雄 TOML 应含 [hero] 段且 inventory 格式合法。"""
+class TestHeroYamlStructure:
+    """所有英雄 YAML 应含 [hero] 段且 inventory 格式合法。"""
 
     @staticmethod
-    def _all_hero_tomls() -> list:
-        return sorted(_HEROES_DIR.glob("*.toml"))
+    def _all_hero_yamls() -> list:
+        return sorted(_HEROES_DIR.glob("*.yaml"))
 
-    def test_all_hero_tomls_have_hero_section(self):
-        """每个英雄 TOML 应含 [hero] 段。"""
-        files = self._all_hero_tomls()
+    def test_all_hero_yamls_have_hero_section(self):
+        """每个英雄 YAML 应含 [hero] 段。"""
+        files = self._all_hero_yamls()
         assert len(files) >= 10, f"heroes/ 下应至少有 10 个英雄，实际 {len(files)}"
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             if "hero" not in data or not isinstance(data["hero"], dict):
-                missing.append(toml_path.name)
-        assert not missing, f"以下英雄 TOML 缺少 [hero] 段: {missing}"
+                missing.append(yaml_path.name)
+        assert not missing, f"以下英雄 YAML 缺少 [hero] 段: {missing}"
 
     def test_all_heroes_have_name(self):
         """每个英雄应含 name 字段。"""
-        files = self._all_hero_tomls()
+        files = self._all_hero_yamls()
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             hero = data.get("hero", {})
             if not hero.get("name"):
-                missing.append(toml_path.name)
-        assert not missing, f"以下英雄 TOML 缺少 hero.name: {missing}"
+                missing.append(yaml_path.name)
+        assert not missing, f"以下英雄 YAML 缺少 hero.name: {missing}"
 
     def test_all_heroes_have_floor_key(self):
         """每个英雄应含 floor_key 字段。"""
-        files = self._all_hero_tomls()
+        files = self._all_hero_yamls()
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             hero = data.get("hero", {})
             if not hero.get("floor_key"):
-                missing.append(toml_path.name)
-        assert not missing, f"以下英雄 TOML 缺少 hero.floor_key: {missing}"
+                missing.append(yaml_path.name)
+        assert not missing, f"以下英雄 YAML 缺少 hero.floor_key: {missing}"
 
     def test_hero_inventory_format_valid(self):
         """英雄 inventory 中每项应含 slot 和 item_id / item（配置层会解析 item 为 item_id）。"""
-        files = self._all_hero_tomls()
+        files = self._all_hero_yamls()
         invalid = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             inventory = data.get("hero", {}).get("inventory", [])
             if not inventory:
                 continue
             for item in inventory:
                 if not isinstance(item, dict):
-                    invalid.append(f"{toml_path.name}: inventory 项非 dict")
+                    invalid.append(f"{yaml_path.name}: inventory 项非 dict")
                 elif "slot" not in item or ("item_id" not in item and "item" not in item):
-                    invalid.append(f"{toml_path.name}: inventory 项缺少 slot 或 item_id/item")
+                    invalid.append(f"{yaml_path.name}: inventory 项缺少 slot 或 item_id/item")
         assert not invalid, "以下英雄 inventory 格式不合法:\n" + "\n".join(invalid)
 
     def test_hero_extends_include_jiubing2(self):
         """每个英雄应声明 extends 含 war3.jiubing2。"""
-        files = self._all_hero_tomls()
+        files = self._all_hero_yamls()
         missing = []
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
             deps = data.get("extends", [])
             if "war3.jiubing2" not in deps:
-                missing.append(toml_path.name)
+                missing.append(yaml_path.name)
         assert not missing, f"以下英雄缺少 war3.jiubing2 extends: {missing}"
 
 
-# ── jiubing2.toml 结构验证 ──
+# ── jiubing2.yaml 结构验证 ──
 
 
-class TestBaseTomlStructure:
-    """jiubing2/jiubing2.toml 应含必需的配置段。"""
+class TestBaseYamlStructure:
+    """jiubing2/jiubing2.yaml 应含必需的配置段。"""
 
     def test_base_has_command_section(self):
-        """jiubing2.toml 应含 [this.command] 段。"""
-        with open(_JIUBING2_DIR / "jiubing2.toml", "rb") as f:
-            data = tomllib.load(f)
+        """jiubing2.yaml 应含 [this.command] 段。"""
+        data = load_yaml(_JIUBING2_DIR / "jiubing2.yaml")
         this = data.get("this", {})
-        assert "command" in this, "jiubing2.toml 应含 [this.command] 段"
+        assert "command" in this, "jiubing2.yaml 应含 [this.command] 段"
         cmd = this["command"]
         assert isinstance(cmd, dict)
         assert "clear_nearby" in cmd, "command 应含 clear_nearby"
 
     def test_base_has_items_section(self):
-        """jiubing2.toml 应含 items 物品定义表（[this] 下）。"""
-        with open(_JIUBING2_DIR / "jiubing2.toml", "rb") as f:
-            data = tomllib.load(f)
+        """jiubing2.yaml 应含 items 物品定义表（[this] 下）。"""
+        data = load_yaml(_JIUBING2_DIR / "jiubing2.yaml")
         this = data.get("this", {})
-        assert "items" in this, "jiubing2.toml 的 [this] 应含 items 段"
+        assert "items" in this, "jiubing2.yaml 的 [this] 应含 items 段"
         items = this["items"]
         assert isinstance(items, list) and len(items) > 0, "items 应为非空列表"
         for item in items:
             assert "id" in item and "name" in item, f"物品定义缺少 id/name: {item}"
 
     def test_base_has_game_section(self):
-        """jiubing2.toml 应含 [this.game] 段。"""
-        with open(_JIUBING2_DIR / "jiubing2.toml", "rb") as f:
-            data = tomllib.load(f)
+        """jiubing2.yaml 应含 [this.game] 段。"""
+        data = load_yaml(_JIUBING2_DIR / "jiubing2.yaml")
         this = data.get("this", {})
-        assert "game" in this, "jiubing2.toml 应含 [this.game] 段"
+        assert "game" in this, "jiubing2.yaml 应含 [this.game] 段"
         game = this["game"]
         assert isinstance(game, dict)
         assert "load_war3_time" in game, "game 应含 load_war3_time"
 
 
-# ── 场景 TOML 结构验证 ──
+# ── 场景 YAML 结构验证 ──
 
 
-class TestSceneTomlStructure:
-    """场景 TOML 应可解析且含基本结构。"""
+class TestSceneYamlStructure:
+    """场景 YAML 应可解析且含基本结构。"""
 
-    def test_all_scene_tomls_parseable(self):
-        """所有场景 TOML 应可解析。"""
-        files = sorted(_SCENES_DIR.glob("*.toml"))
+    def test_all_scene_yamls_parseable(self):
+        """所有场景 YAML 应可解析。"""
+        files = sorted(_SCENES_DIR.glob("*.yaml"))
         assert len(files) >= 3, f"scenes/ 下应至少有 3 个场景，实际 {len(files)}"
-        for toml_path in files:
-            with open(toml_path, "rb") as f:
-                data = tomllib.load(f)
-            assert isinstance(data, dict), f"{toml_path.name} 解析结果应为 dict"
+        for yaml_path in files:
+            data = load_yaml(yaml_path)
+            assert isinstance(data, dict), f"{yaml_path.name} 解析结果应为 dict"
 
 
 # ── 无尽任务优化配置加载验证 ──
@@ -318,11 +298,10 @@ class TestEndlessOptimizationConfig:
 
     # I-01: kk.create_room 配置可加载
     def test_kk_create_room_config_loads(self):
-        """kk/kk.toml 中 [kk.create_room] 配置段应可加载且含必需字段。"""
-        kk_path = _CONFIG_DIR / "kk" / "kk.toml"
-        assert kk_path.exists(), "kk/kk.toml 应存在"
-        with open(kk_path, "rb") as f:
-            data = tomllib.load(f)
+        """kk/kk.yaml 中 [kk.create_room] 配置段应可加载且含必需字段。"""
+        kk_path = _CONFIG_DIR / "kk" / "kk.yaml"
+        assert kk_path.exists(), "kk/kk.yaml 应存在"
+        data = load_yaml(kk_path)
         kk = data.get("this", {})
         create_room = kk.get("create_room", {})
         assert "dialog_window_size" in create_room, "kk.create_room 应含 dialog_window_size"
@@ -332,10 +311,9 @@ class TestEndlessOptimizationConfig:
 
     # I-04: kk.main 配置可加载
     def test_kk_main_config_loads(self):
-        """kk/kk.toml 中 [kk.main] 配置段应可加载。"""
-        kk_path = _CONFIG_DIR / "kk" / "kk.toml"
-        with open(kk_path, "rb") as f:
-            data = tomllib.load(f)
+        """kk/kk.yaml 中 [kk.main] 配置段应可加载。"""
+        kk_path = _CONFIG_DIR / "kk" / "kk.yaml"
+        data = load_yaml(kk_path)
         kk = data.get("this", {})
         main = kk.get("main", {})
         assert "window_size" in main, "kk.main 应含 window_size"
@@ -346,10 +324,9 @@ class TestEndlessOptimizationConfig:
 
     # I-01b: kk.room 配置可加载
     def test_kk_room_config_loads(self):
-        """kk/kk.toml 中 [kk.room] 配置段应可加载（房间不再 OCR 玩家名）。"""
-        kk_path = _CONFIG_DIR / "kk" / "kk.toml"
-        with open(kk_path, "rb") as f:
-            data = tomllib.load(f)
+        """kk/kk.yaml 中 [kk.room] 配置段应可加载（房间不再 OCR 玩家名）。"""
+        kk_path = _CONFIG_DIR / "kk" / "kk.yaml"
+        data = load_yaml(kk_path)
         kk = data.get("this", {})
         room = kk.get("room", {})
         assert "window_size" in room, "kk.room 应含 window_size"
@@ -358,11 +335,10 @@ class TestEndlessOptimizationConfig:
     # I-02: war3.multi_instance 配置可加载（聊天 token 自举参数；loading_page 已随
     # 注册表+PPID 认领协议移除，加载页只读认领约束不复存在）
     def test_war3_multi_instance_config_loads(self):
-        """war3.toml 中 [war3.multi_instance] 配置段应可加载。"""
-        war3_path = _CONFIG_DIR / "war3" / "war3.toml"
-        assert war3_path.exists(), "war3/war3.toml 应存在"
-        with open(war3_path, "rb") as f:
-            data = tomllib.load(f)
+        """war3.yaml 中 [war3.multi_instance] 配置段应可加载。"""
+        war3_path = _CONFIG_DIR / "war3" / "war3.yaml"
+        assert war3_path.exists(), "war3/war3.yaml 应存在"
+        data = load_yaml(war3_path)
         war3 = data.get("this", {})
         multi = war3.get("multi_instance", {})
         assert "chat_area_coords" in multi, "war3.multi_instance 应含 chat_area_coords（token 自举用）"
@@ -370,10 +346,9 @@ class TestEndlessOptimizationConfig:
 
     # I-02b: base.claim_registry 配置可加载
     def test_base_claim_registry_config_loads(self):
-        """base.toml 中 [this.claim_registry] 配置段应可加载。"""
-        base_path = _CONFIG_DIR / "base.toml"
-        with open(base_path, "rb") as f:
-            data = tomllib.load(f)
+        """base.yaml 中 [this.claim_registry] 配置段应可加载。"""
+        base_path = _CONFIG_DIR / "base.yaml"
+        data = load_yaml(base_path)
         cr = data.get("this", {}).get("claim_registry", {})
         assert "lock_timeout_ms" in cr, "base.claim_registry 应含 lock_timeout_ms"
 
@@ -384,7 +359,7 @@ class TestEndlessOptimizationConfig:
 class TestTaskConfigClosure:
     """经 load_task 加载的任务配置闭包完整性验证。
 
-    防止「TOML 语法/文件都存在，但合并后缺运行时依赖节点」类问题
+    防止「YAML 语法/文件都存在，但合并后缺运行时依赖节点」类问题
     （如 ForestReputationTask 需要 scenes.menethil.teleport.forest_waygate，
     依赖未声明时运行到转场才抛 KeyError）。
     """
@@ -404,9 +379,9 @@ class TestTaskConfigClosure:
     }
 
     @staticmethod
-    def _task_name(toml_path: Path) -> str:
-        """TOML 路径 → 配置名（tasks/atomic/foo.toml → war3.jiubing2.tasks.atomic.foo）。"""
-        rel = toml_path.relative_to(_JIUBING2_DIR).with_suffix("")
+    def _task_name(yaml_path: Path) -> str:
+        """YAML 路径 → 配置名（tasks/atomic/foo.yaml → war3.jiubing2.tasks.atomic.foo）。"""
+        rel = yaml_path.relative_to(_JIUBING2_DIR).with_suffix("")
         return "war3.jiubing2." + ".".join(rel.parts)
 
     @staticmethod
@@ -420,12 +395,12 @@ class TestTaskConfigClosure:
         return node
 
     def test_all_tasks_load_without_error(self):
-        """每个任务 TOML 应能通过 load_task 完整加载，且合并后含任务节点和 name。"""
+        """每个任务 YAML 应能通过 load_task 完整加载，且合并后含任务节点和 name。"""
         from GameBot.config import config
 
         errors = []
-        for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
-            name = self._task_name(toml_path)
+        for yaml_path in sorted(_TASKS_DIR.rglob("*.yaml")):
+            name = self._task_name(yaml_path)
             try:
                 cfg = config.load_task(name)
             except Exception as e:
@@ -442,8 +417,8 @@ class TestTaskConfigClosure:
         from GameBot.config import config
 
         missing = []
-        for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
-            name = self._task_name(toml_path)
+        for yaml_path in sorted(_TASKS_DIR.rglob("*.yaml")):
+            name = self._task_name(yaml_path)
             cfg = config.load_task(name)
             hero = cfg.get("hero", {})
             if hero.get("inventory") and not hero.get("inventory_slots"):
@@ -459,8 +434,8 @@ class TestTaskConfigClosure:
             "war3.jiubing2.tasks.others.game_count",
         }
         errors = []
-        for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
-            name = self._task_name(toml_path)
+        for yaml_path in sorted(_TASKS_DIR.rglob("*.yaml")):
+            name = self._task_name(yaml_path)
             cfg = config.load_task(name)
             actual = has_full_kk_platform(cfg)
             expected = name in expected_full_kk
@@ -538,8 +513,8 @@ class TestTaskModuleKkConsistency:
         from GameBot.config import config, has_full_kk_platform
 
         rows = []
-        for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
-            task_name = TestTaskConfigClosure._task_name(toml_path)
+        for yaml_path in sorted(_TASKS_DIR.rglob("*.yaml")):
+            task_name = TestTaskConfigClosure._task_name(yaml_path)
             module = _runner_module_for_task(task_name)
             if module is None:
                 continue  # 无一一对应模块的配置不参与该守卫

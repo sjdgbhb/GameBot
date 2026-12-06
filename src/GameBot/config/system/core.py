@@ -1,18 +1,18 @@
 """配置系统核心 — Config 单例类，组合所有 mixin，提供配置加载和访问接口。
 
 继承规则：
-1. 依赖继承：配置文件通过 name 声明自身命名空间、extends = ["tasks.xxx", "heroes.yyy"] 声明继承，
+1. 依赖继承：配置文件的命名空间由路径推导、extends 列表声明继承，
    按深度优先后序展开为线性加载顺序（每个文件只加载一次，类似 Python import），
    同名可继承节点深度合并（未覆盖的字段从父配置继承，已覆盖的字段递归覆盖）。
-   文件内使用 [this] 简写代替完整命名空间前缀。
-2. 命名空间约定：config 目录下的一级文件夹名和顶层 .toml 文件名构成命名空间根
-   （如 war3、base、kk、web）。TOML 顶层键命中命名空间根的（如 [war3]）
+   文件内使用 this 简写代替完整命名空间前缀。
+2. 命名空间约定：config 目录下的一级文件夹名和顶层 .yaml 文件名构成命名空间根
+   （如 war3、base、kk、web）。YAML 顶层键命中命名空间根的（如 war3）
    保留在路径下；hero 是唯一保留在顶层的键（局内唯一英雄，任务层横向覆盖英雄层）。
-   其余裸键不再提升到顶层（旧"共享区"已废弃）——请用 [this.xxx] 归入自身命名空间。
-   不递归扫描子目录——新建子目录不会改变现有 TOML 的合并语义。
+   其余裸键不再提升到顶层（旧"共享区"已废弃）——请用 this.xxx 归入自身命名空间。
+   不递归扫描子目录——新建子目录不会改变现有 YAML 的合并语义。
 3. 英雄互斥：一场游戏只能玩一个英雄。heroes.* 配置互斥生效——加载顺序中最后一个
    英雄配置整体替换之前英雄贡献的顶层节点。
-4. [hero] 浅合并：[hero] 是顶层键但做浅合并处理——合并顶层子键（skills/
+4. hero 浅合并：hero 是顶层键但做浅合并处理——合并顶层子键（skills/
    inventory/stigma/cards 等），每个子键完全覆盖（不递归）。任务配置只写
    inventory 不会丢失英雄的 skills 等属性。
 5. 结果结构：类 JSON 字典。hero 在顶层，其余配置保留在各自命名空间路径下
@@ -46,7 +46,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     """全局配置单例 — 通过多继承组合各 mixin 的能力。
 
     职责划分（mixin 模块）：
-    - ConfigLoaderMixin   — TOML 文件加载缓存、命名空间拆分
+    - ConfigLoaderMixin   — YAML 文件加载缓存、命名空间拆分
     - ConfigResolverMixin — DFS 后序依赖解析、循环依赖检测
     - ConfigBuilderMixin  — 合并构建、深度合并、英雄互斥
 
@@ -61,7 +61,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
 
     _instance: Optional["Config"] = None
     _instance_lock = threading.Lock()  # 单例创建锁，保证多线程下只创建一个实例
-    _loaded_files: Dict[str, dict]  # 配置名 -> 原始 TOML 解析结果（缓存）
+    _loaded_files: Dict[str, dict]  # 配置名 -> 原始 YAML 解析结果（缓存）
     _task_configs: Dict[
         str, Tuple[dict, Dict[str, List[str]], list]
     ]  # 任务名 -> (合并后配置快照, provenance, 写入事件日志)
@@ -150,7 +150,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         self._task_configs.clear()  # 上下文变更，缓存全部失效
 
     def clear_user_context(self) -> None:
-        """清除用户层上下文（恢复纯 TOML 继承链加载）。"""
+        """清除用户层上下文（恢复纯 YAML 继承链加载）。"""
         self._user_ctx = None
         self._task_configs.clear()
 
@@ -162,7 +162,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
 
         用户层补丁：进程经 set_user_context 设置上下文后，合并链末尾自动
         应用四级作用域补丁快照（global→task→account→profile）并注入
-        target_player/英雄替换；无上下文时返回纯 TOML 继承链结果。
+        target_player/英雄替换；无上下文时返回纯 YAML 继承链结果。
         """
         if task_name in self._task_configs:
             return self._task_configs[task_name][0]
@@ -196,7 +196,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     ) -> Tuple[dict, Dict[str, List[str]], list]:
         """合并管线（load_task 与配置器 load_task_with_profile 共用的唯一真相）：
 
-        DFS 依赖解析 → 英雄替换 → TOML 合并（provenance+事件）→ 用户层补丁
+        DFS 依赖解析 → 英雄替换 → YAML 合并（provenance+事件）→ 用户层补丁
         （含失效校验）→ route 引用注入 → target_player 派生 → 派生步骤。
 
         :param conn: 提供时补丁校验结果（orphaned/复活）写回库——仅配置器路径；
@@ -367,7 +367,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     def _resolve_route_references(self, config: dict, prov=None, *, conn=None, user_routes: Optional[list] = None):
         """将任务节点的 route 路线引用解析为路线 points 注入（原地修改）。
 
-        路线是一等实体：系统路线定义在 war3/jiubing2/routes/<id>.toml（纯数据文件，
+        路线是一等实体：系统路线定义在 war3/jiubing2/routes/<id>.yaml（纯数据文件，
         不参与 extends 合并闭包，按引用按需加载）；用户路线存 SQLite。任务以
         route = "<id>" 引用，禁止再内联 points。变体覆盖 route 键时各自节点注入
         各自路线的 points，get_task_view 沿链合并后末位节点生效——与现有标量覆盖语义一致。
@@ -628,7 +628,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     def _inject_inventory_slots(self, config: dict, prov=None):
         """将补丁后的 kk.hotkeys.inventory_slots 派生为 hero.inventory_slots。
 
-        kk/hotkeys.toml 定义默认的格子→快捷键映射；英雄/任务/用户补丁显式提供
+        kk/hotkeys.yaml 定义默认的格子→快捷键映射；英雄/任务/用户补丁显式提供
         hero.inventory_slots 时优先，运行时消费方仍只读 hero.inventory_slots。
         """
         kk_cfg = config.get("kk", {})
@@ -674,7 +674,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
     def get_write_events(self, task_name: str) -> list:
         """返回写入事件日志：[(dot_path, 来源, 写入值快照), ...]（按写入顺序）。
 
-        TOML 继承层在前、补丁层在后——供 UI 查询逐层来源链（含各层原始值）。
+        YAML 继承层在前、补丁层在后——供 UI 查询逐层来源链（含各层原始值）。
 
         :param task_name: 任务/配置名（须先 load_task）
         """

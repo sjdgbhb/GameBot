@@ -19,7 +19,7 @@ from typing import Optional, Tuple
 
 from .repo import mark_orphaned
 
-# 默认迁移表位置：随程序版本发布（出厂层，与 TOML 配置同目录）
+# 默认迁移表位置：随程序版本发布（出厂层，与 YAML 配置同目录）
 DEFAULT_MIGRATIONS_FILE = Path(__file__).parent.parent / "data" / "path_migrations.json"
 
 

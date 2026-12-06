@@ -9,8 +9,8 @@
     uv run python tests/manual/test_dm_host_flow_kk.py --mouse windows3 --keypad windows
 
 配置来源：
-- src/GameBot/config/data/kk/kk.toml
-- src/GameBot/config/data/war3/jiubing2/jiubing2.toml
+- src/GameBot/config/data/kk/kk.yaml
+- src/GameBot/config/data/war3/jiubing2/jiubing2.yaml
 """
 
 import argparse
@@ -378,7 +378,7 @@ def run_host_flow(
 def main() -> int:
     parser = argparse.ArgumentParser(description="KK 房主完整流程测试")
     parser.add_argument("--delay", type=int, default=5, help="启动前等待秒数（默认 5）")
-    parser.add_argument("--map-name", type=str, default=None, help="搜索的地图名（默认读取 jiubing2.toml）")
+    parser.add_argument("--map-name", type=str, default=None, help="搜索的地图名（默认读取 jiubing2.yaml）")
     parser.add_argument("--password", type=str, default=None, help="房间密码（默认读取 kk.create_room.password）")
     parser.add_argument("--display", type=str, default=None, help="绑定 display（默认读取 kk.bind_background.display）")
     parser.add_argument("--mouse", type=str, default=None, help="绑定 mouse（默认读取 kk.bind_background.mouse）")

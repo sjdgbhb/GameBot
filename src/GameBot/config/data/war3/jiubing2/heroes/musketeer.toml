@@ -1,7 +1,0 @@
-############## 火枪 ##############
-extends = ["war3.jiubing2"]
-
-
-[hero]
-name = "火枪"
-floor_key = "P"

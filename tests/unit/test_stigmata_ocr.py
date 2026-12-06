@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.unit]
 
 from GameBot.runner.tasks.war3.jiubing2.others.upgrade_stigmata import UpgradeStigmataTask
 
-# 与 jiubing2.toml 中 stigmata.term_limit 保持一致
+# 与 jiubing2.yaml 中 stigmata.term_limit 保持一致
 TERM_LIMIT = {
     "生命值": 350,
     "魔法值": 350,
@@ -35,7 +35,7 @@ TERM_LIMIT = {
     "暴击几率": 5,
 }
 
-# 与 upgrade_stigmata.toml 中 term_short / pos_labels 保持一致
+# 与 upgrade_stigmata.yaml 中 term_short / pos_labels 保持一致
 TERM_SHORT = {
     "生命值": "生命",
     "魔法值": "魔法",

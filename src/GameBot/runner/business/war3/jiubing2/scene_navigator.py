@@ -160,7 +160,7 @@ class SceneNavigator:
             else:
                 raise RuntimeError(f"{label}包含未知导航边类型 {edge.kind!r}")
 
-    # 中文路线名 → menethil.toml 中 anchors.resurrection_stone.skill 英文键名映射
+    # 中文路线名 → menethil.yaml 中 anchors.resurrection_stone.skill 英文键名映射
     ROUTE_SCHEME_TO_SKILL_KEY = {
         "奇异之地": "strange_land",
         "荒漠废墟": "unknown_cave",
@@ -170,7 +170,7 @@ class SceneNavigator:
         """TP 至米奈希尔 → 走到复活石 NPC → 点击传送至对应区域。
 
         :param route_scheme: 路线方案名称（中文，如 "奇异之地" 或 "荒漠废墟"，
-            通过 ROUTE_SCHEME_TO_SKILL_KEY 映射到 menethil.toml 中的英文技能键）
+            通过 ROUTE_SCHEME_TO_SKILL_KEY 映射到 menethil.yaml 中的英文技能键）
         :param stop_event: 停止事件
         """
         logger.info(f"传送至巡逻区域：{route_scheme}")
@@ -198,7 +198,7 @@ class SceneNavigator:
         self.dm.left_click()
         self._war3.interruptible_wait(self.war3_cfg["small_window_response_time"], stop_event)
 
-        # 3. 点击对应技能格传送（技能格由 menethil.toml 中 anchors.resurrection_stone.skill 映射配置）
+        # 3. 点击对应技能格传送（技能格由 menethil.yaml 中 anchors.resurrection_stone.skill 映射配置）
         skill = stone_cfg.get("skill", {})
         skill_key = self.ROUTE_SCHEME_TO_SKILL_KEY.get(route_scheme, route_scheme)
         grid = skill.get(skill_key)

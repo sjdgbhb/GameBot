@@ -65,14 +65,14 @@
 
 | 配置项 | 位置 | 语义 |
 |--------|------|------|
-| `base.dm.version` | base.toml `[this.dm]` | 期望的大漠插件版本 |
-| `base.dm.dll_path` | base.toml `[this.dm]` | 大漠 DLL 所在目录 |
-| `base.dm.python_path` | base.toml `[this.dm]` | 可选：32位Python路径（默认自动检测 .venv-dm） |
-| `war3.bind_mode` | war3.toml | 绑定模式开关：foreground / background（任务/变体写 [war3] 段 bind_mode 覆盖） |
-| `war3.bind_foreground.*` | war3.toml | 前台绑定参数（normal 系鼠标/键盘；display 仅大漠输入注入配套用，截图走 WGC） |
-| `war3.bind_background.*` | war3.toml | 后台绑定参数（dx 系鼠标/键盘 + windows 键盘；display 仅保留配套，截图走 WGC） |
-| `war3.wgc_min_interval_ms` | war3.toml | WGC 最小出帧间隔（毫秒） |
-| `base.paths.screenshot_path` | base.toml `[this.paths]` | 调试截图输出目录 |
+| `base.dm.version` | base.yaml `this.dm` | 期望的大漠插件版本 |
+| `base.dm.dll_path` | base.yaml `this.dm` | 大漠 DLL 所在目录 |
+| `base.dm.python_path` | base.yaml `this.dm` | 可选：32位Python路径（默认自动检测 .venv-dm） |
+| `war3.bind_mode` | war3.yaml | 绑定模式开关：foreground / background（任务/补丁写 war3.bind_mode 覆盖） |
+| `war3.bind_foreground.*` | war3.yaml | 前台绑定参数（normal 系鼠标/键盘；display 仅大漠输入注入配套用，截图走 WGC） |
+| `war3.bind_background.*` | war3.yaml | 后台绑定参数（dx 系鼠标/键盘 + windows 键盘；display 仅保留配套，截图走 WGC） |
+| `war3.wgc_min_interval_ms` | war3.yaml | WGC 最小出帧间隔（毫秒） |
+| `base.paths.screenshot_path` | base.yaml `this.paths` | 调试截图输出目录 |
 
 ## 禁忌
 

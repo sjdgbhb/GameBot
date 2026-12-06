@@ -1,9 +1,0 @@
-############## 弓箭手 ##############
-extends = ["war3.jiubing2"]
-
-[hero]
-name = "弓箭手"
-floor_key = "P"
-mini_coords = [186,900]
-coords = [907,384]
-load_save = "-load1"
