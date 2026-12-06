@@ -28,15 +28,15 @@
    - 预判收竿（按实测填充周期提前按键）
    - OCR `prompt_text.last_area_coords` 区域检测成功文本（去重计数）
    - 每次收竿后按 `clear_nearby_probability` 概率发送清屏指令
-3. 达到 `max_times` 抛竿次数后停止
+3. 达到 `loop.count` 抛竿次数后停止
 
 ## 关键配置
 
 | 配置项 | 说明 |
 |--------|------|
 | `mode` | 中钩检测方式：0 = 找色，1 = 找图（未命中找色兜底） |
-| `max_times` | 最大抛竿次数 |
-| `fishing_interval_time` | 每次钓鱼间隔（秒） |
+| `loop.count` | 最大抛竿次数 |
+| `loop.interval` | 每次钓鱼间隔（秒） |
 | `hook_coords` | 抛竿点击坐标 |
 | `is_test_check` | 测试模式：抛竿后框选检测区域，用于校准 `status_area_coords` |
 | `clear_nearby_probability` | 每次收竿后清理附近物品的概率（0~1） |
@@ -51,5 +51,51 @@
 
 ## 停止条件
 
-- 达到 `max_times` 抛竿次数
+- 达到 `loop.count` 抛竿次数
 - 收到停止信号（小键盘减号 / 浮窗 ✕ 按钮）
+
+## 声望钓鱼（局内特殊）
+
+- **类名**：`IngameSpecialTask`
+- **源码**：`src/GameBot/runner/tasks/war3/jiubing2/festival/ingame_special.py`
+- **配置**：`config/data/war3/jiubing2/tasks/festival/ingame_special.toml`
+- **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.festival.ingame_special ingame_special`
+- **依赖**：`tasks.reputation.daily_reputation` + `tasks.others.fishing` + 三个钓鱼点所属场景闭包
+
+### 功能
+
+组合编排：每日声望（黑石城 + 森之城）→ 移动到所选钓鱼点 → 调用 `FishingTask` 钓鱼。
+`orchestration.reputation.enabled` / `orchestration.fishing.enabled` 可分别开关声望与钓鱼阶段。
+
+### 钓鱼点选择
+
+`orchestration.fishing.selected` 在 `spots[]` 中三选一。每个 spot 只声明 `destination`；
+移动路径不在任务配置里手写，而是由 `EntityRegistry` 的导航图自动搜索：
+物品边（传送卷 `landing`）→ 场景内路线边（`edges.routes`）→ 传送边（`edges.teleport`）。
+
+当前拓扑下推导出的路径为：
+
+| key | 钓鱼点 destination | 自动推导路径 |
+|-----|-------------------|--------------|
+| `menethil` | `menethil.fishing_spot` | `menethil_scroll` → `menethil.menethil_fishing_spot` |
+| `forest_city` | `forest_city.fishing_spot` | `forest_entrance_scroll` → `menethil.forest_waygate` 路线 → `menethil.forest_waygate` 传送边 → `forest_city.fishing_spot` |
+| `kami_village` | `kami_village.fishing_spot` | `kami_village_scroll` → `kami_village.kami_fishing_spot` |
+
+运行层在创建大漠客户端前会按当前背包旅行物品预检路径；配置闭包、路线/传送边
+或旅行物品不满足时会直接报错终止，避免声望全部做完后才发现鱼点不可达。
+
+### 起点约束
+
+- 独立 `FishingTask` 不负责移动鱼点，仍需玩家提前把英雄移动到鱼点附近。
+- `IngameSpecialTask` 不依赖声望结束时的位置：钓鱼阶段总会先从保守起点 `ingame.*`
+  重新寻路并执行完整路径，通过对应传送卷轴把英雄重置到目标区域，再走路线/传送边到鱼点。
+- 组合任务物品栏必须同时携带所选鱼点路径需要的传送卷轴与鱼竿。
+
+### 关键配置
+
+| 配置项 | 说明 |
+|--------|------|
+| `orchestration.fishing.selected` | 当前钓鱼点 key |
+| `orchestration.fishing.spots[]` | 可选钓鱼点方案：`key/label/destination`（路径自动推导） |
+| `tasks.others.fishing.loop.count` | 钓鱼阶段抛竿次数（绝对寻址覆盖钓鱼子任务） |
+

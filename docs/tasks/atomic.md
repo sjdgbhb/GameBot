@@ -1,17 +1,32 @@
-﻿# 原子任务
+# 原子任务
 
-原子任务是可被其他任务复用的最底层任务单元。每个原子任务完成一次完整的"接取 → 执行 → 提交"流程。
+原子任务是可被其他任务复用的最底层任务单元。每个原子任务完成一次完整的“接取 → 执行 → 提交验证”流程。
 
-源码位于 `src/GameBot/runner/tasks/war3/jiubing2/atomic/`，
-配置位于 `config/data/war3/jiubing2/tasks/atomic/`。
+源码位于 `src/GameBot/runner/tasks/war3/jiubing2/atomic/`，配置位于 `config/data/war3/jiubing2/tasks/atomic/`。
 
-## 通用特性（AtomicTaskBase）
+## 通用规则（AtomicTaskBase / AtomicLoopTask）
 
-- **事件中断移动**：`move_to_minimap_point` 接受 `stop_event` 参数，OCR 检测到完成立即中断
-- **放弃遗留任务**：接取被拒且提示区命中 `atomic_task.already_accepted_text`
-  （"已经接取"，上次遗留未完成）时，自动 `-rw` 打开任务弹窗 → 点击任务名 →
-  点击确认弹窗"放弃"按钮（`task_popup.abandon_keyword`）→ 等待
-  `atomic_task.abandon_wait_time` 秒后重接一次；非"已接取"原因直接判失败
+原子任务的循环不按“尝试次数”结束，而是按 `-rw` 确认的成功提交次数达标才结束；失败尝试不计数。
+
+1. **执行间隔**
+   - 怪物刷新秒数属于九兵游戏公共规则，集中配置在 `war3.jiubing2.respawn_time`：`normal = 60`、`elite = 120`、`boss = 300`。
+   - 具体原子任务只声明 `respawn_type`（`normal` / `elite` / `boss`），不在任务配置里复制公共秒数。
+   - 计时使用路线中第一个杀怪点的保守完成时间：该点 hard wait 与动作结束后记录，通常晚于真实击杀，宁可多等也不提前。原子杀怪路线必须且只能有一个 `first_kill = true` 点；配置加载时会强制校验。
+   - 首次执行视为已刷新；之后接取或继续执行前都必须检查间隔，避免任务怪未刷新。
+2. **进行中状态**
+   - 接取前先用 `-rw` 检查同一任务是否已接取；已接取但未完成的任务继续完成，**不放弃重接**。
+   - 进程重启或状态不确定时，也以 `-rw` 弹窗中的任务行作为权威状态。
+3. **接取验证**
+   - 是否接取成功只以 `-rw` 弹窗按任务名确认的结果为准，不再用 OCR 屏幕提示文本“已接取/已领取”判断。
+   - 点击接取后必须再次用 `-rw` 按任务名确认；任务行未出现则本次接取失败。
+   - 弹窗行中的 `当前/目标` 数量用于记录进度日志。
+4. **提交验证**
+   - 屏幕上的“前往任务发布者处完成任务”只用于提前中断杀怪路线，不作为最终完成判据。
+   - 回到 NPC 后必须用 `-rw` 按任务名检查：任务行消失才表示提交成功并计数。
+   - 任务行仍在且显示未完成：本次不成功、不计数，等待任务执行间隔后继续完成。
+   - 任务行显示“已完成”但尚未消失：说明只剩提交未确认，下一轮直接补提交。
+
+> `first_kill` 是路线点属性，是否标记取决于路线用途：会重复击杀同一批怪物的路线需要它，例如毒蛇、蛇蛋共享路线、小炎蛇、迅猛野兽、城门骚扰、刷装备；用途是避免第二轮到达同一杀怪点时怪物尚未刷新。`endless_main`、升级圣痕移动路线不是重复杀怪路线，因此没有、也不需要 `first_kill`。
 
 ## 迅猛野兽
 
@@ -20,13 +35,11 @@
 - **配置**：`config/data/war3/jiubing2/tasks/atomic/swift_beast.toml`
 - **场景**：森之城
 - **NPC**：月之女祭司狄安娜
+- **刷新类型**：`respawn_type = "elite"`（公共规则 120 秒）
 
 ### 流程
 
-1. 走到狄安娜附近（小地图导航）
-2. 点击 NPC → 点击迅猛野兽任务格 → OCR 检测“已领取”
-3. 沿路线点推进，后台 OCR 实时监测"前往任务发布者处完成任务"提示
-4. 检测到完成后立即中断移动，返回最后一个路线点（NPC 附近）自动提交任务
+走到狄安娜 → 接取前 `-rw` 检查 → 点击任务格 → 接取后 `-rw` 确认 → 沿路线清怪 → 回 NPC → 提交后 `-rw` 确认任务行消失。
 
 ## 城门骚扰
 
@@ -35,17 +48,44 @@
 - **配置**：`config/data/war3/jiubing2/tasks/atomic/blackstone_gate_harassment.toml`
 - **场景**：黑石城
 - **NPC**：守卫队长
+- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
 
-### 流程
+流程与迅猛野兽一致，仅 NPC、场景、路线点不同。任务进度行可显示数量（例如 `当前/目标`），运行层会用该数量辅助日志判断。
 
-1. 走到守卫队长附近（小地图导航）
-2. 点击 NPC → 点击城门骚扰任务格 → OCR 检测“已领取”
-3. 沿路线点推进，后台 OCR 实时监测"前往任务发布者处完成任务"提示
-4. 检测到完成后立即中断移动，返回最后一个路线点（NPC 附近）自动提交任务
+## 水晶矿区
 
-### 关键特性
+- **类名**：`CrystalMiningTask`
+- **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/crystal_mining.py`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/crystal_mining.toml`
+- **场景**：黑石城
+- **NPC**：水晶矿区负责人（`blackstone_city.crystal_mining_leader`）
+- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
 
-与迅猛野兽任务结构完全一致，仅 NPC、场景、路线点不同。
+使用 `crystal_mining` 矿区路线。矿区坐标与部分路线参数仍是未实测占位，实机使用前需校准。
+
+## 快速爆破
+
+- **类名**：`QuickDemolitionTask`
+- **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/quick_demolition.py`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/quick_demolition.toml`
+- **场景**：黑石城
+- **NPC**：水晶矿区负责人（`blackstone_city.crystal_mining_leader`）
+- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
+
+与水晶矿区共享同一矿区、同一 `crystal_mining` 路线；组合方案中两个原子任务映射到同一路线片段。
+
+## 黑魔
+
+- **类名**：`BlackMagicTask`
+- **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/black_magic.py`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/black_magic.toml`
+- **场景**：森之城
+- **NPC**：德鲁伊大祭司（`forest_city.druid_high_priest`）
+- **技能格**：`[1, 1]`
+- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
+
+黑魔可单独使用 `black_magic` 路线，也可与迅猛野兽组合；组合时使用独立的
+`swift_beast_black_magic` 路线，而不是拼接两条单独路线。相关坐标与路线仍有未实测占位。
 
 ## 毒蛇
 
@@ -55,11 +95,9 @@
 - **场景**：卡米村
 - **NPC**：村民杰菲特
 - **技能格**：`[1, 1]`
-- **刷新**：60 秒（`respawn_time = 60`）
+- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
 
-### 流程
-
-走到村民杰菲特 → 点技能格接取 → 沿农场路线清毒蛇 → OCR 检测完成 → 回 NPC 提交。
+路线第一个杀怪点是“毒蛇1”（`first_kill = true`），不是路线第一个点“农场上部”。
 
 ## 蛇蛋
 
@@ -69,15 +107,9 @@
 - **场景**：卡米村
 - **NPC**：村民杰菲特
 - **技能格**：`[1, 2]`
-- **刷新**：60 秒（`respawn_time = 60`，共享毒蛇刷新）
+- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒，共享毒蛇刷新）
 
-### 流程
-
-走到村民杰菲特 → 点技能格接取 → 沿农场路线杀毒蛇掉落蛇蛋 → OCR 检测完成 → 回 NPC 提交。
-
-### 注意
-
-蛇蛋通过杀毒蛇掉落完成，农场共 6 只毒蛇，大概率完成，小概率差一两个（超时后未完成的不会自动提交）。
+蛇蛋与毒蛇共用 `routes/venomous_snake.toml`；农场共 6 只毒蛇，大概率完成，小概率会差一两个。未完成时任务继续保留，等待执行间隔后再走路线，不放弃重接。
 
 ## 小炎蛇（LV4）
 
@@ -87,30 +119,30 @@
 - **场景**：卡米村
 - **NPC**：村民杰菲特
 - **技能格**：`[1, 3]`
-- **刷新**：300 秒（`respawn_time = 300`）
+- **刷新类型**：`respawn_type = "boss"`（公共规则 300 秒）
 - **前置要求**：本局必须完成至少一次毒蛇才能接取
 
 ### 前置机制
 
 - `LittleFlameSnakeTask.prerequisite_done` 类属性默认 `False`
-- `MultiAtomicLoopTask` 提交毒蛇后设置为 `True`
-- 接取前检查该标志，未完成则跳过
+- `MultiAtomicLoopTask` 在毒蛇经 `-rw` 确认提交后设置为 `True`
+- 接取前检查该标志，未完成则跳过新接取；已遗留接取的小炎蛇仍继续完成
 
 ## 关键配置
 
 | 配置项 | 说明 |
 |--------|------|
-| `points` | 路线点列表（mini_coords / coords / desc / time / walk_mode） |
-| `accept_timeout` | 接取任务检测超时（秒） |
-| `route_complete_timeout` | 路线走完后等待完成的兜底超时（秒） |
-| `complete_check_interval` | 完成检测轮询间隔（秒） |
-| `respawn_time` | 杀怪后刷新间隔（秒），用于冷却判断 |
+| `route` | 执行路线实体引用；路线点由配置引擎注入为 `points` |
+| `first_kill` | 路线点标记：第一个杀怪点；点位执行完成后记录保守计时起点 |
+| `respawn_type` | 首杀/任务怪物类型；实际秒数读九兵公共规则 `war3.jiubing2.respawn_time` |
+| `approach.walk_mode` / `approach.walk_time` | 接近任务 NPC 的走法与等待时间；当前所有原子任务统一为 `walk_mode = 0`、`walk_time = 1` |
+| 路线点 `actions` | 战斗行为（自动攻击/技能动作按路线点显式编排） |
 
 ## 被谁复用
 
 | 上游任务 | 原子任务 |
 |----------|----------|
-| `ForestReputationTask` | `SwiftBeastTask` |
-| `BlackstoneReputationTask` | `GateHarassmentTask` |
-| `UpgradeStigmataTask` | `GateHarassmentTask` |
+| `ForestReputationTask` | `SwiftBeastTask` / `BlackMagicTask`（按 variant 可组合） |
+| `BlackstoneReputationTask` | `GateHarassmentTask` 或 `CrystalMiningTask` + `QuickDemolitionTask`（按 variant） |
+| `UpgradeStigmataTask` | `GateHarassmentTask` / `CrystalMiningTask` / `QuickDemolitionTask`（按机会任务配置） |
 | `PersonalAchievementTask` | `VenomousSnakeTask` + `SnakeEggTask` + `LittleFlameSnakeTask` |

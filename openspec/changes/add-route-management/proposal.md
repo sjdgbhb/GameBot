@@ -34,7 +34,7 @@
 
 - **配置系统**：`src/GameBot/config/data/war3/jiubing2/routes/` 新增系统路线 TOML；任务 TOML 内联 points 删除改引用；配置构建期增加路线引用解析步骤
 - **用户层**：`config-ui-redesign` 的 SQLite 用户库新增路线实体存储（用户路线是实体而非 dot-path 补丁——路线本身有 id/名/内容，不是某个叶子值的覆盖）
-- **任务运行层**：`endless_single`、`patrol_loot`、atomic 系列、`achievements/personal` 等读 `points` 的任务改为消费解析后的路线数据；`patrol_loot` 的 `route_presets`/`route_scheme` 机制废弃并入统一引用
+- **任务运行层**：`endless_single`、`patrol_loot`、atomic 系列等读 `points` 的任务改为消费解析后的路线数据；`achievements/personal` 作为多原子编排按接取结果动态组合原子路线；`patrol_loot` 的 `route_presets`/`route_scheme` 机制废弃并入统一引用
 - **Web/config_ui 端**：路线 CRUD/fork/引用检查 API；路线管理页 + 任务页编辑器接入引用模型 + 影响范围提示
 - **依赖顺序**：本变更依赖 `config-ui-redesign`（SQLite 用户层、方案机制）与 `add-entity-registry`（导航路线模型）先行落地；实施顺序在 design.md 明确
 - **环境**：仅主环境 `.venv`（配置解析、FastAPI、SQLite、前端）；不触碰 `.venv-dm`/dm_bridge，不涉及输入注入或截图，与"双环境隔离""禁止 dx 截图"约束无冲突

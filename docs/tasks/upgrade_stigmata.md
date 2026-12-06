@@ -14,14 +14,14 @@
 
 ## 功能
 
-每完成一次城门骚扰任务获得一次圣痕升级机会（机会不可叠加），故采用"城门骚扰 → 走到圣痕 NPC → 升级一次"交替循环，直至所有待升级词条达标。
+每完成一次黑石城原子任务获得一次圣痕升级机会（机会不可叠加），故采用“机会任务 → 走到圣痕 NPC → 升级一次 → 返回该任务的发布 NPC”交替循环，直至所有待升级词条达标。默认机会任务是城门骚扰，可通过 `opportunity.atomic_task` 替换为其他黑石城原子任务。
 
 ## 流程
 
 1. 绑定窗口，预热 OCR，启动 `TextMonitor` 常驻监测
 2. 交替循环：
-   - **城门骚扰**：执行一次 `GateHarassmentTask` 获取升级机会
-     （接取被拒且提示"已经接取"时，自动 -rw 放弃遗留任务、等待冷却后重接）
+   - **机会任务**：执行一次配置的原子任务（默认 `GateHarassmentTask`）获取升级机会
+     （接取前后都用 -rw 按任务名确认；遗留未完成时继续完成，不放弃重接，并按第一个杀怪点等待执行间隔）
    - **圣痕升级**：
      - 走到圣痕 NPC（小地图导航）
      - 点击选中 NPC（技能板翻页重置为第 1 页）
@@ -47,10 +47,12 @@
 | 配置项 | 说明 |
 |--------|------|
 | `term_limit` | 词条上限表（jiubing2.toml `[this.stigmata.term_limit]`），未配置的词条仅占位不升级 |
-| `combat_mode` | 战斗模式：`auto_attack`（全程平A）/ `cast_skills`（自动施法） |
+| 路线点 `actions` | 战斗行为：平A/技能动作按路线点显式编排 |
 | `success_text` / `fail_text` | 升级成功/失败提示文本 |
 | `result_timeout` / `result_check_interval` | 升级结果检测超时 / 回退检测间隔 |
-| `loop_interval_time` | 循环间隔时间（秒） |
+| `loop.interval` | 循环间隔时间（秒） |
 | `clear_nearby_probability` | 路线点清理附近物品概率（0~1） |
-| `points` | 2 个路线点：城门骚扰完成→圣痕 NPC、升级后→返回守卫队长 |
+| `opportunity.atomic_task` / `opportunity.route` | 获取升级机会的原子任务与其任务路线；必须是黑石城原子任务/路线 |
+| `route` / `points` | 圣痕往返路线，必须 2 点：机会任务完成→圣痕 NPC、升级后→返回该机会任务的发布 NPC |
+| 路线 `return_anchor` | 圣痕往返路线第二段返回的 NPC 锚点；必须与机会原子任务的 `npc_anchor` 一致，否则配置加载直接报错 |
 | `term_short` / `pos_labels` | 浮窗显示用词条缩写 / 位置标签 |

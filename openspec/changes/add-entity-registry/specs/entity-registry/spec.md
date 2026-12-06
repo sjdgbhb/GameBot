@@ -11,12 +11,13 @@
 
 系统 SHALL 以 `war3/jiubing2/jiubing2.toml` 的 `items` 表作为物品定义的唯一来源。每个物品条目
 MUST 包含数字 `id`、稳定字符串 `key`（ASCII 小写下划线）、显示名 `name`、冷却秒数 `cd`（非负数，
-不设缺省值）；可选字段为 `landing`（使用后到达的位置，只有传送类物品有）、`aliases`（旧名/别名列表）。
+不设缺省值）；可选字段为 `landing`（使用后到达的位置，只有传送类物品有）、`delay`（使用到落点的耗时，
+作为物品边代价）、`aliases`（旧名/别名列表）。
 `landing` 必须是注册表能解析的具体位置。数字 `id` 作为持久化标识，不得重新编号。
 
 #### Scenario: 传送卷带落点
 - **WHEN** 查询 key 为 `menethil_scroll` 的物品
-- **THEN** 系统返回 id=4、显示名"米奈希尔传送卷轴"、`landing` 解析为 `米奈希尔.落点`（id 形式 `menethil.landing`）、`cd` 为配置值
+- **THEN** 系统返回 id=4、显示名"米奈希尔传送卷轴"、`landing` 解析为 `米奈希尔.米奈希尔复活石`（id 形式 `menethil.resurrection_stone`）、`cd` 为配置值
 
 #### Scenario: 落点引用未知锚点
 - **WHEN** 某物品的 `landing` 指向闭包内场景中不存在的锚点
@@ -214,7 +215,9 @@ MUST NOT 用作任何 id、显示名或别名。
 系统 SHALL 支持在场景 TOML 中用以 id 为键的表 `[this.edges.routes.<路线id>]` 声明路线，以
 `<场景id>.<路线id>` 引用。路线 MUST 只走场景内：`from` MUST 为声明场景内的具体锚点或
 `<本场景>.*` 区域起点（表示"场景内任意位置 → to"的接近走段），`to` MUST 为声明场景内
-的具体锚点（跨场景移动拆为"路线→传送边→路线"由编排器拼接）。
+的具体锚点。路线按声明方向执行；`points` 顺序本身就是移动脚本，MUST NOT 默认可逆。
+跨场景移动 MUST 由局内导航图在物品边、场景内路线边与传送边上自动寻路拼接，而不是由任务配置
+手写 `steps`。
 `time`（预计耗时秒数，选路代价）与 `walk_mode` MUST 写在路线级；`points` MUST 为可选——
 缺省表示"用 `to` 锚点的接近数据直接走"（锚点需带 `mini_coords`/`coords`，`walk_offset` 可选）。
 显式 `points` 时每个点 MUST 恰好是以下三种之一：
@@ -256,7 +259,7 @@ MUST NOT 用作任何 id、显示名或别名。
 
 #### Scenario: 迁入鱼点路线
 - **WHEN** 查询路线 `forest_city.fishing_spot`
-- **THEN** 起点为 `森之城.*`、终点为 `森之城.鱼点`，路线级 `time = 15`、`walk_mode = 2`，
+- **THEN** 起点为 `forest_city.menethil_waygate`、终点为 `森之城.鱼点`，路线级 `time = 15`、`walk_mode = 2`，
   唯一的点是原 `ingame_special.fishing_spot` 的坐标
 
 #### Scenario: 传送引用不存在
@@ -273,11 +276,12 @@ MUST NOT 用作任何 id、显示名或别名。
 
 ### Requirement: 传送边
 
-系统 SHALL 把 `[this.edges.teleport.<id>]` 条目视为一条"当前场景 `.*` → `to`"的传送边（圈内任意
-位置可接近触发）：条目写边字段——`trigger`（`walk`=踩圈即传 / `click`=右键物体）、
-`walk_mode`/`time`（走到圈的走法与转场耗时——走法与耗时是边属性）、可选
-`to = "<场景>.<锚点>"`（通常指向对侧的圈锚点）、`desc`；圈的位置写在同键 `anchors.<id>` 上
-（`mini_coords`/`coords`，传送点解析时自动合并，边上也可写坐标覆盖，双写须与锚点一致）。
+系统 SHALL 把 `[this.edges.teleport.<id>]` 条目视为一条"同键传送圈锚点 → `to`"的有向传送边；
+英雄必须先通过场景内路线到达圈，不能从场景任意位置隐式触发。条目写边字段——
+`trigger`（`walk`=踩圈即传 / `click`=右键物体）、`walk_mode`/`time`（走到圈的走法与转场耗时——
+走法与耗时是边属性）、可选 `to = "<场景>.<锚点>"`（通常指向对侧的圈锚点）、`desc`；
+圈的位置写在同键 `anchors.<id>` 上（`mini_coords`/`coords`，传送点解析时自动合并，
+边上也可写坐标覆盖，双写须与锚点一致）。
 两个方向各自的条目互相 `to` 才构成双向传送；单侧写 `to` 时该方向 MUST 视为单向边。
 `to` 引用闭包外场景按延迟校验处理。系统 SHALL 提供按条目引用解析 `to` 为落点状态的接口。
 
@@ -290,12 +294,45 @@ MUST NOT 用作任何 id、显示名或别名。
 - **WHEN** 某传送条目的 `to` 写成 `forest_city.*`（区域）
 - **THEN** 构建注册表报错，提示 to 须为具体位置
 
+### Requirement: 局内导航寻路
+
+系统 SHALL 把局内移动统一构造成有向带权导航图，并提供 `find_path(start, destination, allowed_items)`：
+- 有 `landing` 的物品生成物品边：起点为落点场景所属层级的区域（当前为 `ingame.*`），终点为落点，
+  代价为 `delay`；`allowed_items` 不是 `None` 时按传入集合过滤物品边（空集合表示无旅行物品可用）
+- 场景内路线生成路线边：方向为声明的 `from → to`，代价为路线 `time`，MUST NOT 默认可逆
+- 显式写 `to` 的传送条目生成传送边：起点为同键传送圈锚点，终点为 `to`，代价为传送 `time`；
+  `reach` 枢纽声明与无 `to` 的 click 条目 MUST NOT 作为可执行寻路边
+- 搜索结果第一排序键 MUST 为总耗时，第二排序键 MUST 为边数；目的地为区域时，到达该区域覆盖的任一状态即成功
+
+系统 SHALL 提供 `SceneNavigator.travel_to(destination, start="ingame.*")` 统一执行入口：任务只声明目的地，
+不再维护 `steps` 清单；执行时按背包中可解析快捷键的旅行物品过滤物品边。`travel_to` 自行准备并绑定 war3
+窗口；若调用方已处于绑定上下文，则 MUST 使用 `travel_to_in_current_binding` 复用同一寻路执行能力，不得嵌套绑定。
+
+#### Scenario: 森之城鱼点自动成路
+- **WHEN** 从 `ingame.*` 寻路到 `forest_city.fishing_spot`，背包可用 `forest_entrance_scroll`
+- **THEN** 路径依次为 `forest_entrance_scroll` 物品边、`menethil.forest_waygate` 路线边、
+  `menethil.forest_waygate` 传送边、`forest_city.fishing_spot` 路线边
+
+#### Scenario: 区域目的地提前达成
+- **WHEN** 从 `forest_city.menethil_waygate` 寻路到 `forest_city.*`
+- **THEN** 返回空路径，执行侧不准备窗口也不绑定窗口
+
+#### Scenario: 背包缺少可用旅行物品
+- **WHEN** 从 `ingame.*` 寻路到 `forest_city.*`，但背包没有可用 `forest_entrance_scroll`
+- **THEN** 寻路报错，提示当前闭包、路线/传送边或可用旅行物品无法组成可达路径，且不触碰窗口
+
+#### Scenario: 进入皇宫复用导航图
+- **WHEN** 无尽任务已绑定 war3 窗口后进入皇宫
+- **THEN** 系统按 `ingame.* → palace.menethil_waygate` 自动寻路执行，当前拓扑为
+  `menethil_scroll` → `menethil.palace_waygate` 路线 → `menethil.palace_waygate` 传送边，
+  且不嵌套绑定窗口
+
 ### Requirement: 接近走段（区域起点路线）
 
 场景内路线的 `from` SHALL 允许 `<本场景>.*` 区域起点，表示"场景内任意位置 → `to` 锚点"
 的接近走段（业务导航用，如卷轴落地→复活石）；其他场景/层级的区域起点 MUST 报错。
 `walk_mode`/`time` 是边属性（MUST NOT 写在锚点上）。任务积木内部的接/交走段 MUST 写在
-任务自身配置（`[[this.points]]` / `npc_walk_*`），MUST NOT 在场景文件重复定义。
+任务自身配置（`points` / `npc_walk_*`），MUST NOT 在场景文件重复定义。
 消费方通过 `scene_anchor_view`（锚点位置 + 接近路线参数合并视图）读取走路参数；
 路线内 `npc` 点的 `walk_mode`/`time` MUST 取路线级值。
 
@@ -351,25 +388,25 @@ MUST NOT 标 `todo`；现有用 `# TODO` 注释标出的数据 MUST 保持原注
 - **WHEN** 原 `ingame_special.fishing_spot` 迁入路线 `forest_city.fishing_spot`
 - **THEN** 该路线的点不带 `todo`，原 `# TODO` 注释随数据一起迁过去
 
-### Requirement: 局内特殊任务按路线走到鱼点
+### Requirement: 局内特殊任务自动寻路到鱼点
 
-系统 SHALL 让局内特殊任务在钓鱼前执行路线 `forest_city.fishing_spot`，不再读取任务配置中的
-`fishing_spot` 段；外部行为（钓鱼前在森之城内走到鱼点，然后在同一绑定上下文中开始钓鱼）
-MUST 与迁移前一致。任务 MUST 在构造时构建注册表并取出该路线，路线不可用或配置错误时在声望流程开始前
-报错终止。前提：war3 窗口已由 `claim_window` 认领（PID 过滤与 per-hwnd 命名互斥锁已生效），
-路线只在该已认领窗口的绑定上下文中执行。
+系统 SHALL 让局内特殊任务在钓鱼前按所选钓鱼点的 `destination` 自动寻路，不再读取任务配置中的
+`fishing_spot` 段或旅行 `steps`；钓鱼点方案只保留 `key`/`label`/`destination`。任务 MUST 在构造时
+构建注册表，并按当前背包可执行的旅行物品预检 `ingame.* → destination` 路径，路径不可用或配置错误时
+在声望流程开始前报错终止。前提：war3 窗口已由 `claim_window` 认领（PID 过滤与 per-hwnd 命名互斥锁已生效），
+导航只在该已认领窗口的绑定上下文中执行。
 
 #### Scenario: 声望结束后去钓鱼
 - **WHEN** 局内特殊任务在 `enable_reputation` 与 `enable_fishing` 都开启时完成每日声望
-- **THEN** 任务按路线 `forest_city.fishing_spot` 的点走到鱼点，再开始钓鱼循环
+- **THEN** 任务按所选钓鱼点 `destination` 自动寻路到鱼点，再开始钓鱼循环
 
-#### Scenario: 路线不可用时提前终止
-- **WHEN** 任务配置闭包中路线 `forest_city.fishing_spot` 不可用
+#### Scenario: 路径不可用时提前终止
+- **WHEN** 任务配置闭包中所选钓鱼点目的地不可达（缺少路线/传送边或旅行物品）
 - **THEN** 任务在构造阶段报错终止，不执行每日声望
 
-#### Scenario: 多开变体走路线
+#### Scenario: 多开变体走自动路径
 - **WHEN** 两个 `ingame_special_<玩家名>` 变体同时运行，各自完成认领
-- **THEN** 每个实例只在自己认领的 war3 窗口上执行路线，不操作另一实例的窗口
+- **THEN** 每个实例只在自己认领的 war3 窗口上执行导航路径，不操作另一实例的窗口
 
 ### Requirement: 外部接口兼容
 

@@ -51,3 +51,11 @@
 - [x] 7.2 TOML 数据修订：`menethil.landing` → `menethil.resurrection_stone`（物品表 landing 引用同步）；`menethil.forest_waygate` 加 `to = "forest_city.menethil_waygate"`、`palace_waygate` 加 `to = "palace.entrance"`；`forest_city` 加 `[this.edges.teleport.menethil_waygate]`（trigger=walk，[260,993]/[1326,280]，to = `menethil.forest_waygate`）+ `edges.routes.diana`（from=menethil_waygate, to=diana, time=5, walk_mode=2）；删除 `routes.forest_city_diana` 与 `routes.palace_entrance`（传送边已覆盖）；`blackstone_city` 补 `stigmata` 锚点；`diana.time=5` 迁入 `routes.diana.time`；`fishing_spot` 坐标上收到锚点、路线起点改 `diana`（声望循环停在狄安娜交任务后衔接钓鱼，传送圈→鱼点由 routes.diana + routes.fishing_spot 组合，time 标 todo 待实测）；各场景 npcs 数据与 `resurrection_stone.point/skill`、`endless_npc.point/skill` 并入 `anchors`（任务格/board/skill/boss_rift 交互字段随锚点条目），消费方 `scenes.*.npcs.*`/`scenes.*.resurrection_stone.*`/`scenes.*.endless_npc.*` 读取路径同步改到 `scenes.*.anchors.*`
 - [x] 7.3 `npcs.*.time`/`walk_mode` 标记弃用（过渡期保留可读）；消费方（daily_reputation/upgrade_stigmata 走位）改造挪到 `add-block-orchestration` 4.2
 - [x] 7.4 修订后回归：`entity_registry check` 通过；`uv run python -m pytest`、`ruff check`、`config lint` 全绿；同步 `docs/modules/config.md` 与 spec.md 中被修订的条目
+
+## 8. 统一导航图寻路（移除任务内联 steps）
+
+- [x] 8.1 `EntityRegistry` 新增 `NavigationEdge`/`NavigationPath` 与 `navigation_edges`：物品 `landing`、场景内路线、显式 `to` 传送边统一成有向带权图；实现 `find_path`（总耗时优先、边数次之、区域目的地覆盖即达、`allowed_items` 过滤）；补 `tests/unit/test_entity_registry.py` 路径搜索用例与 `tests/integration/test_entity_registry.py` 真实三鱼点/进森路径断言
+- [x] 8.2 `SceneNavigator` 新增 `travel_to`：按背包可解析快捷键的旅行物品自动寻路、自准备/绑定窗口并逐边执行；同一寻路执行能力供已绑定上下文复用，`enter_palace` 改为自动寻路且不嵌套绑定；新增 `tests/unit/test_scene_navigator.py`
+- [x] 8.3 移除任务内联 steps：`daily_reputation.toml` 的 `transfer_to_forest` 只保留 `enabled/destination`，`ingame_special.toml` 钓鱼点只保留 `key/label/destination`；`daily_reputation.py`/`forest_reputation.py`/`ingame_special.py` 改用目的地与启动前路径预检；更新相关单测
+- [x] 8.4 同步文档与派生数据：更新 `docs/modules/config.md`、`docs/tasks/fishing.md`、`docs/tasks/reputation.md`、`docs/modules/tasks.md`；路线图渲染改为路线有向；重新生成 `config_ui/frontend/src/store/snapshot.json`；同步本变更 spec/design
+- [x] 8.5 回归验证：`uv run pytest tests/unit`、`uv run pytest tests/integration`、`entity_registry check`、`config lint`、`ruff check` 通过

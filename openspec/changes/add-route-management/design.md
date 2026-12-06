@@ -81,6 +81,7 @@ UI 进入路线编辑前调引用反查 API：扫描全部任务配置（系统�
 - **`scene` 字段不入 schema**：运行层（endless_runner/patrol_loot/base 等）均不消费 scene，按 config-ui-design §7"死参数零容忍"原则不写入 TOML；原型编辑器如保留该维度，仅作 UI 展示元数据，不落配置
 - **路线文件一文件一路线**：文件名即路线 id，与 `war3.jiubing2.routes.<id>` 配置名一一对应，加载语义最简单；实施中按此落地
 - **路线文件须声明 `extends = []`**：resolver 强制所有配置声明 extends，空声明即"纯数据无依赖"的显式表达；非空 extends 在注入时拒绝
-- **迁移结果**：11 条系统执行路线（endless_main/personal/atomic×5/patrol×3/upgrade_stigmata），迁移前后 9 个任务的有效 points 逐字段相等；唯一有意行为修正是物品名统一为物品表 canonical 名 `水晶（黄）`
+- **迁移结果**：初始迁移为 11 条系统执行路线，迁移前后 9 个任务的有效 points 逐字段相等；后续按用户确认的实体归属去重后，最终为 9 条系统执行路线（endless_main/atomic×4/patrol×3/upgrade_stigmata）。唯一有意行为修正是物品名统一为物品表 canonical 名 `水晶（黄）`
+- **个人成就路线组合**：`personal` 不是独立路线实体，而是编排层对原子任务路线的动态组合；蛇蛋与毒蛇共用 `venomous_snake` 路线（因此 `venomous_snake` 补齐毒蛇6），小炎蛇保留独立 `little_flame_snake` 路线。运行层按本轮接取任务组合路线：同一路线只走一次、中间路线去掉最终返程点、相同交界点去重；`first_kill` 由路线点声明，组合层展开为 `interval_start` 任务 key
 - **scene 无关发现**：`scene_navigator.tp_to_patrol_area` 是零调用死代码，与 route_presets 的 route_scheme 语义无关（后者已随 patrol_loot 简化移除），留待后续清理
 - **物品名修正**：endless 路线 actions 与 hxd 物品栏原先引用的 `水晶` 在 items 表中不存在；迁移时统一修为 canonical 名 `水晶（黄）`

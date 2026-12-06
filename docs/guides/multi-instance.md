@@ -25,7 +25,7 @@
 
 实现：`runner/driver/claim_registry.py` + `runner/business/claim.py::claim_window`
 
-- 机器级共享注册表 `%LOCALAPPDATA%\GameBot\claim_registry.json`
+- 机器级共享注册表 `%LOCALAPPDATA%\GameBot\cache\claim_registry.json`
   （`Local\GameBot_Registry` 互斥锁守护）：`instances` 存活实例注册
   （重复 target_player 拒绝启动）、`kk_owner` kk_pid→player 映射
   （进程启动时间戳防 PID 复用）、`windows` 已认领窗口 `kind:hwnd→kk_pid`
@@ -45,6 +45,9 @@
   kk_pid 写注册表
 - 弹窗/掉线等 PID 过滤路径读注册表 `kk_pid`，任务层不再传 `owner_pid`
 - 多局任务局间须 `release_war3_claim`，旧 hwnd 销毁后复领新窗口
+- 缓存是可重建数据，且与用户配置库 `%LOCALAPPDATA%\GameBot\db\user_config.db` 分离：
+  配置器“系统设置 → 运行缓存 → 清理缓存”会删除当前/旧版 `claim_registry` 及原子写临时文件，
+  不会触碰账号、方案、路线数据库；清理前应先停止所有脚本，切换过 KK 账号或归属异常时尤其适用
 - **认领失败抛 ClaimError 直接终止任务**——归属未确认时继续运行可能
   误操作另一账号窗口；绝不可对未认领窗口发退出键清场
 

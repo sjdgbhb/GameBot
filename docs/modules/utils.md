@@ -27,6 +27,11 @@
 - 失败时返回 None 并记录 debug 日志（不吞编程错误）
 - 兼容 tomllib（3.11+）和 tomli
 
+### 进程互斥锁（process_lock.py）
+- `NamedMutex` 封装 Windows 命名互斥锁（CreateMutexW + WaitForSingleObject）
+- 用于窗口认领、注册表读写、用户库目录搬迁等跨进程串行化场景
+- 句柄进程退出自动释放，避免崩溃后留下死锁文件
+
 ### 资源路径管理（resource_manager.py）
 - 统一管理图片、字体等资源文件的目录定位
 - 按图片名返回绝对路径（带缓存）
