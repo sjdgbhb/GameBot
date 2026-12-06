@@ -4,7 +4,7 @@
 
 运行：uv run python tests/manual/test_window_diff.py
 前提：KK 主界面和房间窗口都已打开。
-配置来源：src/GameBot/config/data/kk.toml
+配置来源：src/GameBot/config/data/kk/kk.toml
 """
 
 import ctypes

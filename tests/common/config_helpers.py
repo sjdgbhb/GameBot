@@ -79,6 +79,20 @@ inventory = ["A", "B", "C"]
 """,
     )
 
+    # kk/hotkeys.toml — 物品栏快捷键共享实体（纯数据，不带完整 KK 平台配置）
+    write_toml(
+        tmp,
+        "kk/hotkeys.toml",
+        """
+extends = []
+[this]
+inventory_slots = [
+  {slot = 0, hotkey = "1"},
+  {slot = 1, hotkey = "2"},
+]
+""",
+    )
+
     # war3/jiubing2/heroes/mk.toml — 英雄配置
     write_toml(
         tmp,
@@ -113,8 +127,11 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "钓鱼"
-task_times = 5
-loop_interval_time = 2.0
+description = "测试钓鱼任务"
+
+[this.loop]
+count = 5
+interval = 2.0
 """,
     )
 
@@ -127,8 +144,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
 
 [this]
 name = "巡逻拾取"
-task_times = 3
-patrol_rounds = 10
+description = "测试巡逻拾取任务"
+
+[this.loop]
+count = 10
 """,
     )
 
@@ -141,7 +160,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "单局无尽"
-task_times = 1
+description = "测试单局无尽任务"
+
+[this.loop]
+count = 1
 """,
     )
 

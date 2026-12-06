@@ -17,6 +17,21 @@ def _load_build_all():
     return module
 
 
+def test_minimal_config_paths_include_hotkeys_and_scope_full_kk():
+    """打包种子含 kk.hotkeys；完整 kk/kk.toml 只随多局任务闭包出现。"""
+    build_all = _load_build_all()
+    config_dir = PROJECT_ROOT / "src" / "GameBot" / "config" / "data"
+
+    keep = build_all._minimal_config_paths(config_dir)
+    assert Path("kk/hotkeys.toml") in keep
+    assert Path("kk/kk.toml") in keep  # TASKS 汇总闭包含 endless/game_count
+
+    fishing_closure = build_all._extends_closure_paths(config_dir, ["war3.jiubing2.tasks.others.fishing"])
+    endless_closure = build_all._extends_closure_paths(config_dir, ["war3.jiubing2.tasks.endless.endless"])
+    assert Path("kk/kk.toml") not in fishing_closure
+    assert Path("kk/kk.toml") in endless_closure
+
+
 def test_release_archive_uses_7z_and_filters_non_release_files(tmp_path):
     build_all = _load_build_all()
     exe_dir = tmp_path / "exe"

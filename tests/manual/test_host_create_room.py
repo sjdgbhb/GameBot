@@ -18,7 +18,7 @@
     uv run python tests/manual/test_host_create_room.py --bind-mode background  # 强制后台绑定（模拟多开）
 
 前提：KK 大厅窗口已打开，停在主界面（能搜索地图的页面）。
-配置来源：src/GameBot/config/data/kk.toml
+配置来源：src/GameBot/config/data/kk/kk.toml
 """
 
 import argparse

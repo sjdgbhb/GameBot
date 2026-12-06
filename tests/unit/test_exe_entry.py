@@ -55,16 +55,49 @@ class TestListProfileOptions:
         assert options[0][1] is None
 
 
-class TestFloatYInjection:
-    """accounts.float_y → base.float_window.y 派生注入（多开浮窗错位）。"""
+class TestExeEnvOverrides:
+    """frozen 环境覆盖只按完整 KK 闭包加载 KK 缓存。"""
 
-    def test_float_y_injected_from_account(self, conn):
-        create_account(conn, "岁月神偷", float_y=500)
+    def test_ingame_task_does_not_load_kk_cache(self, monkeypatch):
+        from GameBot.runner import exe_entry
+
+        calls = []
+
+        def fake_load_task(name):
+            calls.append(name)
+            return {}
+
+        monkeypatch.setattr(exe_entry.config, "load_task", fake_load_task)
+        exe_entry.apply_exe_env_overrides({"kk": {"hotkeys": {"inventory_slots": []}}})
+        assert "base" in calls
+        assert "war3.jiubing2" in calls
+        assert "kk" not in calls
+
+    def test_full_kk_task_loads_kk_cache(self, monkeypatch):
+        from GameBot.runner import exe_entry
+
+        calls = []
+
+        def fake_load_task(name):
+            calls.append(name)
+            return {}
+
+        monkeypatch.setattr(exe_entry.config, "load_task", fake_load_task)
+        exe_entry.apply_exe_env_overrides({"kk": {"window_title": "KK官方对战平台"}})
+        assert "kk" in calls
+
+
+class TestFloatXYInjection:
+    """accounts.float_x/float_y → base.float_window.x/y 派生注入（多开浮窗错位）。"""
+
+    def test_float_xy_injected_from_account(self, conn):
+        create_account(conn, "岁月神偷", float_x=300, float_y=500)
         create_profile(conn, name="p1", task="endless.endless_single", account="岁月神偷")
         cfg = Config()
         profile = {"id": 1, "name": "p1", "task": "endless.endless_single", "account": "岁月神偷", "hero": ""}
         activate_profile(cfg, conn, profile)
         result = cfg.load_task("war3.jiubing2.tasks.endless.endless_single")
+        assert result.get("base", {}).get("float_window", {}).get("x") == 300
         assert result.get("base", {}).get("float_window", {}).get("y") == 500
         cfg.clear_user_context()
 

@@ -626,6 +626,93 @@ class TestRoutes:
         assert str(r.from_) == "forest_city.diana" and str(r.to) == "forest_city.fishing_spot"
 
 
+class TestNavigationGraph:
+    def _registry_with_forest_route(self):
+        scenes = copy.deepcopy(SCENES)
+        scenes["menethil"]["edges"]["routes"]["forest_waygate"] = {
+            "from": "menethil.forest_entrance",
+            "to": "menethil.forest_waygate",
+            "time": 2,
+            "walk_mode": 2,
+        }
+        return EntityRegistry.from_cfg(make_cfg(scenes=scenes))
+
+    def test_navigation_edges_built_from_item_route_and_teleport(self):
+        reg = self._registry_with_forest_route()
+        edges = {(e.kind, e.ref): e for e in reg.navigation_edges}
+        assert ("item", "forest_entrance_scroll") in edges
+        assert ("route", "menethil.forest_waygate") in edges
+        assert ("teleport", "menethil.forest_waygate") in edges
+        item_edge = edges[("item", "forest_entrance_scroll")]
+        assert str(item_edge.from_) == "ingame.*" and str(item_edge.to) == "menethil.forest_entrance"
+
+    def test_find_path_to_region(self):
+        reg = self._registry_with_forest_route()
+        path = reg.find_path("blackstone_city.*", "forest_city.*", allowed_items={"forest_entrance_scroll"})
+        assert [(e.kind, e.ref) for e in path.edges] == [
+            ("item", "forest_entrance_scroll"),
+            ("route", "menethil.forest_waygate"),
+            ("teleport", "menethil.forest_waygate"),
+        ]
+        assert path.time == 4
+
+    def test_find_path_to_fishing_spot(self):
+        reg = self._registry_with_forest_route()
+        path = reg.find_path("ingame.*", "forest_city.fishing_spot", allowed_items={"forest_entrance_scroll"})
+        assert [(e.kind, e.ref) for e in path.edges] == [
+            ("item", "forest_entrance_scroll"),
+            ("route", "menethil.forest_waygate"),
+            ("teleport", "menethil.forest_waygate"),
+            ("route", "forest_city.diana"),
+            ("route", "forest_city.fishing_spot"),
+        ]
+
+    def test_find_path_filters_unavailable_items(self):
+        reg = self._registry_with_forest_route()
+        with pytest.raises(EntityRegistryError, match="无法从"):
+            reg.find_path("ingame.*", "forest_city.*", allowed_items=set())
+        with pytest.raises(EntityRegistryError, match="无法从"):
+            reg.find_path("ingame.*", "forest_city.*", allowed_items={"menethil_scroll"})
+
+    def test_find_path_already_in_destination_region(self, reg):
+        path = reg.find_path("forest_city.diana", "forest_city.*")
+        assert path.edges == () and path.time == 0
+
+    def test_find_path_routes_are_directional(self, reg):
+        """路线 points 是单向执行序列；不能隐式反走 diana → menethil_waygate。"""
+        with pytest.raises(EntityRegistryError, match="无法从"):
+            reg.find_path("forest_city.diana", "forest_city.menethil_waygate", allowed_items=set())
+
+    def test_find_path_tie_prefers_fewer_edges(self):
+        scenes = copy.deepcopy(SCENES)
+        scenes["menethil"]["edges"]["routes"]["forest_waygate"] = {
+            "from": "menethil.forest_entrance",
+            "to": "menethil.forest_waygate",
+            "time": 2,
+            "walk_mode": 2,
+        }
+        scenes["forest_city"]["edges"]["routes"]["direct_fishing_spot"] = {
+            "from": "forest_city.menethil_waygate",
+            "to": "forest_city.fishing_spot",
+            "time": 20,
+            "walk_mode": 2,
+        }
+        reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
+        path = reg.find_path("ingame.*", "forest_city.fishing_spot", allowed_items={"forest_entrance_scroll"})
+        assert [(e.kind, e.ref) for e in path.edges][-1] == ("route", "forest_city.direct_fishing_spot")
+
+    def test_teleport_without_to_is_not_navigation_edge(self):
+        scenes = copy.deepcopy(SCENES)
+        scenes["menethil"]["edges"]["teleport"]["resurrection_stone"] = {
+            "trigger": "click",
+            "walk_mode": 2,
+            "time": 3,
+            "reach": "ingame.*",
+        }
+        reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
+        assert ("teleport", "menethil.resurrection_stone") not in {(e.kind, e.ref) for e in reg.navigation_edges}
+
+
 class TestAnchorsAndTeleportEdges:
     def test_entity_anchor(self, reg):
         """锚点即实体记录：位置（name/desc/接近坐标）与交互字段同在一条目。"""
@@ -773,3 +860,48 @@ class TestTodos:
 
     def test_no_todos(self, reg):
         assert reg.route_todos("forest_city.fishing_spot") == []
+
+
+class TestUserNavigationRoutes:
+    USER_ROUTE = {
+        "id": "forest_city.custom_fishing",
+        "type": "navigation",
+        "content": {
+            "from": "forest_city.diana",
+            "to": "forest_city.fishing_spot",
+            "time": 3,
+            "walk_mode": 2,
+        },
+    }
+
+    def test_user_route_merged_transparently(self):
+        """4.3：显式注入用户导航路线后，route/routes_from 查询与系统路线一致。"""
+        cfg = make_cfg()
+        reg = EntityRegistry.from_cfg(cfg, user_routes=[self.USER_ROUTE])
+        route = reg.route("forest_city.custom_fishing")
+        assert route.time == 3 and str(route.to) == "forest_city.fishing_spot"
+        assert "forest_city.custom_fishing" in {r.ref for r in reg.routes_from("forest_city.diana")}
+        # 构建注册表不污染原配置闭包
+        assert "custom_fishing" not in cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["edges"]["routes"]
+
+    def test_user_route_from_cfg_metadata(self):
+        """4.3：配置管线传入的 _user_navigation_routes 元数据在 EntityRegistry 构建时合并。"""
+        cfg = make_cfg()
+        cfg["war3"]["jiubing2"]["_user_navigation_routes"] = [
+            {"id": self.USER_ROUTE["id"], "content": self.USER_ROUTE["content"]}
+        ]
+        reg = EntityRegistry.from_cfg(cfg)
+        assert reg.route("forest_city.custom_fishing").walk_mode == 2
+
+    def test_user_route_missing_scene_stays_invisible(self):
+        """闭包外场景不补造残缺声明；与系统场景闭包可见性一致。"""
+        scenes = {k: SCENES[k] for k in ("menethil", "palace")}
+        reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes), user_routes=[self.USER_ROUTE])
+        with pytest.raises(SceneUnavailableError):
+            reg.route("forest_city.custom_fishing")
+
+    def test_user_route_conflict_with_system_rejected(self):
+        bad = dict(self.USER_ROUTE)
+        bad["id"] = "forest_city.diana"
+        with pytest.raises(EntityRegistryError, match="撞 id"):
+            EntityRegistry.from_cfg(make_cfg(), user_routes=[bad])

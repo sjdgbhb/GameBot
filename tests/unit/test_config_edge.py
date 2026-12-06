@@ -65,6 +65,16 @@ inventory = ["A", "B", "C"]
 
     _write_toml(
         tmp,
+        "kk/hotkeys.toml",
+        """
+extends = []
+[this]
+inventory_slots = [{slot = 0, hotkey = "1"}]
+""",
+    )
+
+    _write_toml(
+        tmp,
         "war3/jiubing2/heroes/mk.toml",
         """
 extends = []
@@ -94,7 +104,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "钓鱼"
-task_times = 5
+description = "测试钓鱼"
+
+[this.loop]
+count = 5
 """,
     )
 
@@ -106,8 +119,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
 
 [this]
 name = "巡逻拾取"
-task_times = 3
-patrol_rounds = 10
+description = "测试巡逻"
+
+[this.loop]
+count = 3
 """,
     )
 
@@ -430,8 +445,8 @@ class TestPatchApplicationEdge(TestEdgeBase):
 
     def test_type_mismatch_patch_skipped(self):
         """类型不兼容补丁跳过，字段保持继承值。"""
-        result = self._load_with_patch("war3.jiubing2.tasks.others.patrol_loot.patrol_rounds", "not_a_number")
-        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 10)
+        result = self._load_with_patch("war3.jiubing2.tasks.others.patrol_loot.loop.count", "not_a_number")
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["loop"]["count"], 3)
 
     def test_subtree_wholesale_replacement(self):
         """结构化子树补丁整树替换，不做逐元素合并。"""
@@ -450,21 +465,21 @@ class TestPatchApplicationEdge(TestEdgeBase):
             {
                 "id": 1,
                 "scope": "global",
-                "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+                "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
                 "value": 99,
                 "status": "active",
             },
             {
                 "id": 2,
                 "scope": "profile:1",
-                "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+                "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
                 "value": 20,
                 "status": "active",
             },
         ]
         self.cfg.set_user_context(patches=patches)
         result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20)
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["loop"]["count"], 20)
 
 
 class TestResolvePath(TestEdgeBase):
@@ -497,7 +512,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "钓鱼"
-task_times = 5
+description = "测试钓鱼"
+
+[this.loop]
+count = 5
 
 [hero]
 inventory = ["CUSTOM", "ITEM"]

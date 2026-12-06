@@ -158,6 +158,11 @@ class TestRunLoop(unittest.TestCase):
         task = AtomicLoopTask.__new__(AtomicLoopTask)
         task.cfg = cfg or {}
         task.atomic_name = "测试"
+        task.atomic_cfg = {"respawn_type": "normal"}
+        task.full_cfg = {"war3": {"jiubing2": {"respawn_time": {"normal": 60, "elite": 120, "boss": 300}}}}
+        from GameBot.runner.tasks.war3.jiubing2.atomic.state import AtomicTaskState
+
+        task._atomic_state = AtomicTaskState()
         task._stop_event = None
         task._progress_lines = None
         return task
@@ -172,14 +177,15 @@ class TestRunLoop(unittest.TestCase):
         self.assertEqual(done, 3)
         self.assertEqual(task._run_one_atomic.call_count, 3)
 
-    def test_run_loop_all_fail(self):
-        """所有原子任务失败时应返回 0。"""
+    def test_run_loop_failure_does_not_count_toward_target(self):
+        """失败尝试不计入成功目标，后续成功后仍继续达标。"""
         task = self._make_task()
-        task._run_one_atomic = MagicMock(return_value=False)
+        task._run_one_atomic = MagicMock(side_effect=[False, False, True])
         task._interruptible_sleep = MagicMock()
 
-        done = task._run_loop(3, 0.01)
-        self.assertEqual(done, 0)
+        done = task._run_loop(1, 0.01)
+        self.assertEqual(done, 1)
+        self.assertEqual(task._run_one_atomic.call_count, 3)
 
     def test_run_loop_mixed(self):
         """部分成功部分失败时应返回成功次数。"""
@@ -187,8 +193,9 @@ class TestRunLoop(unittest.TestCase):
         task._run_one_atomic = MagicMock(side_effect=[True, False, True])
         task._interruptible_sleep = MagicMock()
 
-        done = task._run_loop(3, 0.01)
+        done = task._run_loop(2, 0.01)
         self.assertEqual(done, 2)
+        self.assertEqual(task._run_one_atomic.call_count, 3)
 
     def test_run_loop_stops_on_stop_task_error(self):
         """StopTaskError 应中断循环。"""
@@ -562,6 +569,9 @@ class TestAtomicTaskBaseRun(unittest.TestCase):
 
         task = AtomicTaskBase.__new__(AtomicTaskBase)
         task._stop_event = None
+        task.war3 = MagicMock()
+        task.war3._find_war3_hwnd.return_value = 1
+        task._verify_submission = MagicMock(return_value=True)
         return task
 
     def test_run_success(self):
@@ -658,3 +668,110 @@ class TestAtomicTaskBaseOnPointArrival(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDynamicAtomicSelection(unittest.TestCase):
+    """编排层 atomic_task/route 动态选择测试。"""
+
+    def setUp(self):
+        self._orig = _mock_dm_modules()
+
+    def tearDown(self):
+        _restore_dm_modules(self._orig)
+
+    def _make_cfg(self, selection):
+        return {
+            "war3": {
+                "general_time": 0.1,
+                "jiubing2": {
+                    "tasks": {
+                        "reputation": {
+                            "daily_reputation": {
+                                "orchestration": {
+                                    "blackstone": selection,
+                                }
+                            }
+                        },
+                        "atomic": {
+                            "blackstone_gate_harassment": {"name": "城门骚扰"},
+                            "swift_beast": {"name": "迅猛野兽", "respawn_type": "elite"},
+                        },
+                    }
+                },
+            },
+            "hero": {},
+        }
+
+    def _task_cls(self):
+        from GameBot.runner.tasks.war3.jiubing2.base import AtomicLoopTask
+
+        class DummyAtomicLoopTask(AtomicLoopTask):
+            task_config_path = (
+                "war3",
+                "jiubing2",
+                "tasks",
+                "reputation",
+                "daily_reputation",
+                "orchestration",
+                "blackstone",
+            )
+            atomic_config_path = ("war3", "jiubing2", "tasks", "atomic", "blackstone_gate_harassment")
+
+        return DummyAtomicLoopTask
+
+    def _construct(self, cls, cfg):
+        import GameBot.runner.tasks.war3.jiubing2.base as base_module
+
+        with patch.object(base_module, "create_dm_client", return_value=MagicMock()), patch.object(
+            base_module, "War3Business", return_value=MagicMock()
+        ), patch.object(base_module, "GameUI", return_value=MagicMock()), patch.object(
+            base_module, "CombatHelper", return_value=MagicMock()
+        ):
+            return cls(cfg)
+
+    def test_atomic_task_and_route_are_configurable(self):
+        """编排节点显式选择原子任务后，类与路线都不再依赖硬编码缺省值。"""
+        from GameBot.runner.tasks.war3.jiubing2.atomic.swift_beast import SwiftBeastTask
+
+        points = [{"desc": "首杀", "first_kill": True}, {"desc": "返回"}]
+        cls = self._task_cls()
+        task = self._construct(
+            cls,
+            self._make_cfg(
+                {
+                    "atomic_task": "swift_beast",
+                    "route": "swift_beast",
+                    "points": points,
+                }
+            ),
+        )
+
+        self.assertIs(task.atomic_task_cls, SwiftBeastTask)
+        self.assertEqual(task.atomic_name, "迅猛野兽")
+        self.assertEqual(task.atomic_cfg["route"], "swift_beast")
+        self.assertEqual(task.atomic_cfg["points"], points)
+
+    def test_unknown_atomic_task_rejected(self):
+        """未注册原子任务必须在启动前报配置错误，而不是静默回退。"""
+        from GameBot.config import ConfigurationError
+
+        cls = self._task_cls()
+        with self.assertRaises(ConfigurationError):
+            self._construct(cls, self._make_cfg({"atomic_task": "not_exists"}))
+
+    def test_atomic_route_requires_exactly_one_first_kill(self):
+        """机会/声望路线必须保留唯一首杀点，否则刷新间隔无法正确计时。"""
+        from GameBot.config import ConfigurationError
+
+        cls = self._task_cls()
+        with self.assertRaises(ConfigurationError):
+            self._construct(
+                cls,
+                self._make_cfg(
+                    {
+                        "atomic_task": "swift_beast",
+                        "route": "swift_beast",
+                        "points": [{"desc": "没有首杀标记"}],
+                    }
+                ),
+            )

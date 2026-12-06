@@ -13,7 +13,7 @@
 新增 render_password / render_room 目标，验证后台绑定下对窗口执行输入/点击
 操作后，Windows API 强制刷新是否能让截图/OCR 画面更新。
 
-配置来源：src/GameBot/config/data/kk.toml
+配置来源：src/GameBot/config/data/kk/kk.toml
 
 用法：
     uv run python tests/manual/test_dm_background_capture.py dropdown

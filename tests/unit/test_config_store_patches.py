@@ -9,6 +9,7 @@ import pytest
 from GameBot.config.patches import apply_patches
 from GameBot.config.profiles import load_task_with_profile
 from GameBot.config.store import (
+    RouteNameConflictError,
     connect,
     copy_profile,
     create_account,
@@ -27,13 +28,13 @@ from GameBot.config.system.core import Config, config
 
 TASK = "war3.jiubing2.tasks.endless.endless"
 P_TQ = "war3.jiubing2.command.task_query"
-P_GAMES = "war3.jiubing2.tasks.endless.endless.games"
+P_GAMES = "war3.jiubing2.tasks.endless.endless.loop.count"
 P_ABSORB = "hero.shard.is_absorb"
 
 
 @pytest.fixture()
 def conn(tmp_path):
-    c = connect(tmp_path / "test.db")
+    c = connect(tmp_path / "test.db", migrate_paths=False)
     yield c
     c.close()
 
@@ -107,7 +108,7 @@ class TestProfileLoad:
         Config.reset()
         result, prov, _events = load_task_with_profile(TASK, None, conn=None, cfg=config)
         assert result["war3"]["jiubing2"]["command"]["task_query"] == "-rw"
-        assert result["war3"]["jiubing2"]["tasks"]["endless"]["endless"]["games"] == 8
+        assert result["war3"]["jiubing2"]["tasks"]["endless"]["endless"]["loop"]["count"] == 8
 
     def test_patch_applied_with_provenance(self, conn, profile_ctx):
         Config.reset()
@@ -118,7 +119,7 @@ class TestProfileLoad:
         assert result["war3"]["jiubing2"]["command"]["task_query"] == "-task"
         assert prov[P_TQ][-1] == "<补丁:global>"
         assert prov[P_TQ][0] == "war3.jiubing2"  # TOML 来源在前
-        assert result["war3"]["jiubing2"]["tasks"]["endless"]["endless"]["games"] == 20
+        assert result["war3"]["jiubing2"]["tasks"]["endless"]["endless"]["loop"]["count"] == 20
 
     def test_target_player_injected(self, conn, profile_ctx):
         Config.reset()
@@ -132,6 +133,18 @@ class TestProfileLoad:
         profile["hero"] = "paladin"
         result, _prov, _ev = load_task_with_profile(TASK, profile, conn=conn, cfg=config)
         assert result["hero"].get("name") == "圣骑士"
+
+    def test_hero_injected_for_task_without_native_hero(self, conn):
+        """刷装备/声望类任务无默认英雄也可按方案注入英雄；任务物品栏覆盖英雄默认栏。"""
+        Config.reset()
+        profile = {"id": 1, "name": "刷装备测试", "task": "others.patrol_loot", "account": "", "hero": "paladin"}
+        result, _prov, _ev = load_task_with_profile(
+            "war3.jiubing2.tasks.others.patrol_loot", profile, conn=conn, cfg=config
+        )
+        hero = result["hero"]
+        assert hero.get("name") == "圣骑士"
+        assert hero.get("skills")  # 路线动作可按英雄池解析技能
+        assert {x["slot"]: x["item_id"] for x in hero.get("inventory", [])} == {3: 6, 4: 9, 5: 0}
 
     def test_leaf_provenance_exists(self):
         """深层叶子路径也有 provenance（builder._prov_mark_tree 增强）。"""
@@ -174,17 +187,17 @@ class TestMigrationFramework:
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
 
-        def v4_add_column(conn):
-            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v4'")
+        def v5_add_column(conn):
+            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v5'")
 
-        ran = migrate_if_needed(c, db_file, migrations={4: v4_add_column}, target_version=4)
+        ran = migrate_if_needed(c, db_file, migrations={5: v5_add_column}, target_version=5)
         assert ran is True
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 5
         row = c.execute("SELECT nickname, test_col FROM accounts WHERE nickname='迁移号'").fetchone()
-        assert row is not None and row["test_col"] == "v4"  # 数据保留
+        assert row is not None and row["test_col"] == "v5"  # 数据保留
         c.close()
-        # 备份文件已生成（迁移前版本为 v3）
-        assert list(tmp_path.glob("mig.db.bak-v3-*"))
+        # 备份文件已生成（迁移前版本为 v4）
+        assert list(tmp_path.glob("mig.db.bak-v4-*"))
 
     def test_migration_failure_restores_backup(self, tmp_path):
         """迁移失败：原库恢复、抛 MigrationError 且消息含备份位置。"""
@@ -200,11 +213,11 @@ class TestMigrationFramework:
             conn.execute("THIS IS NOT SQL")
 
         with _pytest.raises(MigrationError) as exc:
-            migrate_if_needed(c, db_file, migrations={4: bad_migration}, target_version=4)
-        assert ".bak-v3-" in str(exc.value)  # 消息含备份位置
-        # 原库恢复：数据在、版本号仍是 3
+            migrate_if_needed(c, db_file, migrations={5: bad_migration}, target_version=5)
+        assert ".bak-v4-" in str(exc.value)  # 消息含备份位置
+        # 原库恢复：数据在、版本号仍是 4
         c2 = sqlite3.connect(str(db_file))
-        assert c2.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert c2.execute("PRAGMA user_version").fetchone()[0] == 4
         assert c2.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
         c2.close()
 
@@ -214,12 +227,63 @@ class TestMigrationFramework:
         assert migrate_if_needed(c, db_file) is False  # 版本已最新，无迁移
         c.close()
 
+    def test_legacy_root_db_relocated_to_db_dir(self, tmp_path, monkeypatch):
+        """旧版根目录 user_config.db 自动迁入 db 子目录，账号数据与迁移备份保留。"""
+        from GameBot.config.store.db import db_path, legacy_db_path
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        legacy = legacy_db_path()
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        old = connect(legacy, migrate_paths=False)
+        create_account(old, "迁移号", float_y=123)
+        old.close()
+
+        backup = legacy.with_name(f"{legacy.name}.bak-v4-test")
+        backup.write_text("backup", encoding="utf-8")
+        wal = legacy.with_name(legacy.name + "-wal")
+        shm = legacy.with_name(legacy.name + "-shm")
+        wal.write_text("wal", encoding="utf-8")
+        shm.write_text("shm", encoding="utf-8")
+
+        migrated = connect(migrate_paths=False)
+        try:
+            row = migrated.execute("SELECT nickname, float_y FROM accounts WHERE nickname='迁移号'").fetchone()
+            assert dict(row) == {"nickname": "迁移号", "float_y": 123}
+        finally:
+            migrated.close()
+
+        target = db_path()
+        assert target == tmp_path / "GameBot" / "db" / "user_config.db"
+        assert target.exists()
+        assert not legacy.exists()
+        assert not wal.exists()
+        assert not shm.exists()
+        assert not backup.exists()
+        assert (target.parent / backup.name).read_text(encoding="utf-8") == "backup"
+
+    def test_legacy_db_relocation_failure_preserves_original(self, tmp_path, monkeypatch):
+        """旧库损坏导致搬迁失败：原库保留原位，不留下半成品新库。"""
+        from GameBot.config.store.db import db_path, legacy_db_path
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        legacy = legacy_db_path()
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        legacy.write_bytes(b"not a sqlite database")
+
+        with _pytest.raises(MigrationError, match="迁移到 db 目录失败"):
+            connect(migrate_paths=False)
+
+        assert legacy.exists()
+        assert not db_path().exists()
+        assert not (db_path().parent / ".user_config.db.relocating").exists()
+
 
 class TestCrudCompletion:
     def test_account_crud_roundtrip(self, conn):
-        create_account(conn, "号甲", float_y=120, note="主号")
-        assert get_account(conn, "号甲") == {"nickname": "号甲", "float_y": 120, "note": "主号"}
-        update_account(conn, "号甲", float_y=200)
+        create_account(conn, "号甲", float_x=300, float_y=120, note="主号")
+        assert get_account(conn, "号甲") == {"nickname": "号甲", "float_x": 300, "float_y": 120, "note": "主号"}
+        update_account(conn, "号甲", float_x=320, float_y=200)
+        assert get_account(conn, "号甲")["float_x"] == 320
         assert get_account(conn, "号甲")["float_y"] == 200
         assert get_account(conn, "号甲")["note"] == "主号"  # None 字段不动
         delete_account(conn, "号甲")
@@ -795,13 +859,13 @@ class TestMigrateLegacy:
 
 class TestRouteStore:
     def test_fresh_schema_contains_routes_table(self, conn):
-        """全新库经 v1→v3 迁移后包含 routes 表。"""
+        """全新库经差量迁移后包含 routes 表与账号浮窗 X 坐标。"""
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "routes" in tables
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
 
-    def test_v2_to_v3_migration_adds_routes_and_preserves_data(self, tmp_path):
-        """既有 v2 用户库升级到 v3：routes 表新增，原账号数据保留。"""
+    def test_v2_to_current_migration_adds_routes_and_preserves_data(self, tmp_path):
+        """既有 v2 用户库升级到当前版本：routes/float_x 新增，原账号数据保留。"""
         db_file = tmp_path / "routes-migration.db"
         c = sqlite3.connect(str(db_file))
         c.row_factory = sqlite3.Row
@@ -812,11 +876,14 @@ class TestRouteStore:
         c.close()
 
         upgraded = connect(db_file)
-        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 4
         tables = {r[0] for r in upgraded.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "routes" in tables
-        row = upgraded.execute("SELECT nickname, float_y, note FROM accounts WHERE nickname='旧号'").fetchone()
-        assert dict(row) == {"nickname": "旧号", "float_y": 130, "note": "升级前"}
+        row = dict(
+            upgraded.execute("SELECT nickname, float_x, float_y, note FROM accounts WHERE nickname='旧号'").fetchone()
+        )
+        assert row["nickname"] == "旧号" and row["float_y"] == 130 and row["note"] == "升级前"
+        assert isinstance(row["float_x"], int)  # 旧的“自动靠右”迁移为等效绝对 X
         upgraded.close()
 
     def test_route_crud_roundtrip(self, conn):
@@ -869,3 +936,132 @@ class TestRouteStore:
 
         delete_route(conn, "my_endless_route")
         assert get_route(conn, "my_endless_route") is None
+
+
+# ==================== add-route-management 3.2 路线命名唯一性 ====================
+
+
+class TestRouteNameUniqueness:
+    def test_create_route_conflicting_system_id_or_name_rejected(self, conn):
+        """创建用户路线时使用系统路线 id/显示名（含导航路线 id）均被拒绝。"""
+        with pytest.raises(RouteNameConflictError, match="系统路线"):
+            create_route(conn, "endless_main", "用户无尽", "execution", {"points": []})
+        with pytest.raises(RouteNameConflictError, match="系统路线"):
+            create_route(conn, "user_endless", "无尽主线", "execution", {"points": []})
+        with pytest.raises(RouteNameConflictError, match="系统路线"):
+            create_route(conn, "forest_city.diana", "用户导航", "navigation", {"points": []})
+        assert list_routes(conn) == []
+
+    def test_create_route_conflicting_other_user_route_rejected(self, conn):
+        """用户路线之间 id 与显示名均全局唯一，错误为领域异常而非裸 SQLite 错误。"""
+        create_route(conn, "route_one", "路线一", "execution", {"points": []})
+        with pytest.raises(RouteNameConflictError, match="已被用户路线"):
+            create_route(conn, "route_one", "另一个路线", "execution", {"points": []})
+        with pytest.raises(RouteNameConflictError, match="已被用户路线"):
+            create_route(conn, "route_two", "路线一", "execution", {"points": []})
+        assert [r["id"] for r in list_routes(conn)] == ["route_one"]
+
+    def test_rename_route_to_system_or_user_name_rejected(self, conn):
+        """重命名用户路线时同样不得抢占系统路线或其他用户路线显示名。"""
+        create_route(conn, "route_one", "路线一", "execution", {"points": []})
+        create_route(conn, "route_two", "路线二", "execution", {"points": []})
+        with pytest.raises(RouteNameConflictError, match="系统路线"):
+            update_route(conn, "route_one", name="无尽主线")
+        with pytest.raises(RouteNameConflictError, match="已被用户路线"):
+            update_route(conn, "route_one", name="路线二")
+        assert get_route(conn, "route_one")["name"] == "路线一"
+
+    def test_existing_user_route_conflicting_new_system_route_fails_load(self, tmp_path):
+        """升级撞名：旧库中原本合法的路线撞上当前系统路线时，打开用户库明确报错。"""
+        db_file = tmp_path / "upgrade-route-conflict.db"
+        old = connect(db_file)
+        # 直接 SQL 模拟“旧版本创建时系统尚无 endless_main”的存量数据；
+        # 不能走 create_route——新版本创建路径本就必须拒绝该撞名。
+        old.execute(
+            "INSERT INTO routes(id, name, type, content) VALUES (?, ?, ?, ?)",
+            ("endless_main", "旧版用户无尽", "execution", '{"points": []}'),
+        )
+        old.commit()
+        old.close()
+
+        with pytest.raises(RouteNameConflictError) as excinfo:
+            connect(db_file)
+        message = str(excinfo.value)
+        assert "用户路线命名冲突" in message
+        assert "endless_main" in message
+        assert "改名或删除" in message
+
+
+# ==================== refactor-config-inheritance 7.x KK 路径迁移接线 ====================
+
+
+class TestKkHotkeysPathMigrationWiring:
+    def test_factory_migration_table_contains_v013_kk_inventory_slots(self):
+        """出厂迁移表包含 v0.1.3：kk.inventory_slots → kk.hotkeys.inventory_slots。"""
+        from GameBot.config.store.path_migrations import load_path_migrations
+
+        entries = load_path_migrations()
+        match = [e for e in entries if e.get("version") == "0.1.3"]
+        assert match, "path_migrations.json 缺少 v0.1.3 迁移条目"
+        assert match[0]["paths"]["kk.inventory_slots"] == "kk.hotkeys.inventory_slots"
+
+    def test_connect_upgrading_to_v013_rewrites_kk_inventory_slots(self, tmp_path):
+        """打开用户库时升级到 v0.1.3：旧快捷键补丁路径自动改写并更新 meta 版本。"""
+        from GameBot.config.store.path_migrations import get_meta
+
+        db_file = tmp_path / "path-migration.db"
+        old = connect(db_file, app_version="0.1.2")
+        upsert_override(old, "global", "kk.inventory_slots", {0: "num7"})
+        old.close()
+
+        upgraded = connect(db_file, app_version="0.1.3")
+        paths = {o["path"]: o["value"] for o in list_overrides_for(upgraded)}
+        assert "kk.inventory_slots" not in paths
+        assert paths["kk.hotkeys.inventory_slots"] == {"0": "num7"}
+        assert get_meta(upgraded, "app_version") == "0.1.3"
+        upgraded.close()
+
+    def test_v013_conflict_marks_old_patch_orphaned_without_overwrite(self, tmp_path):
+        """目标路径已有同 scope 补丁时，被迁移补丁标 orphaned，不覆盖用户新补丁。"""
+        db_file = tmp_path / "path-migration-conflict.db"
+        old = connect(db_file, app_version="0.1.2")
+        upsert_override(old, "global", "kk.inventory_slots", {0: "old"})
+        upsert_override(old, "global", "kk.hotkeys.inventory_slots", {0: "new"})
+        old.close()
+
+        upgraded = connect(db_file, app_version="0.1.3")
+        active = {o["path"]: o["value"] for o in list_overrides_for(upgraded)}
+        assert active["kk.hotkeys.inventory_slots"] == {"0": "new"}
+        orphans = list_orphaned_overrides(upgraded)
+        assert any(o["scope"] == "global" and o["path"] == "kk.inventory_slots" for o in orphans)
+        upgraded.close()
+
+    def test_kk_bind_mode_patch_orphaned_for_ingame_task_not_deleted(self, conn):
+        """局内任务闭包无完整 kk 后，kk.bind_mode 补丁校验失效但记录保留。"""
+        upsert_override(conn, "task:others.fishing", "kk.bind_mode", "background")
+        Config.reset()
+        result, _prov, _events = load_task_with_profile(
+            "war3.jiubing2.tasks.others.fishing",
+            None,
+            conn=conn,
+            cfg=config,
+        )
+        assert "kk" not in result or "bind_mode" not in result.get("kk", {})
+        orphans = list_orphaned_overrides(conn)
+        assert any(o["scope"] == "task:others.fishing" and o["path"] == "kk.bind_mode" for o in orphans)
+
+    def test_task_side_connect_can_skip_path_migration_writes(self, tmp_path):
+        """任务进程只读语义：关闭路径迁移时不改写补丁路径，也不推进 meta 版本。"""
+        from GameBot.config.store.path_migrations import get_meta
+
+        db_file = tmp_path / "path-migration-readonly.db"
+        old = connect(db_file, app_version="0.1.2")
+        upsert_override(old, "global", "kk.inventory_slots", {0: "num7"})
+        old.close()
+
+        readonly = connect(db_file, app_version="0.1.3", migrate_paths=False)
+        paths = {o["path"] for o in list_overrides_for(readonly)}
+        assert "kk.inventory_slots" in paths
+        assert "kk.hotkeys.inventory_slots" not in paths
+        assert get_meta(readonly, "app_version") == "0.1.2"
+        readonly.close()

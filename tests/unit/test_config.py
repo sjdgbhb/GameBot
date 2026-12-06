@@ -15,7 +15,7 @@ import unittest
 
 import pytest
 
-from GameBot.config import Config, ConfigurationError
+from GameBot.config import Config, ConfigurationError, has_full_kk_platform
 from tests.common.config_helpers import ConfigTestBase as TestConfigBase
 from tests.common.config_helpers import write_toml as _write_toml
 
@@ -270,6 +270,24 @@ class TestUserContextPatches(TestConfigBase):
         result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
 
+    def test_context_hero_injected_after_shared_parent_for_task_without_native_hero(self):
+        """无原生英雄任务注入方案英雄时，公共父级 hero 默认值不得反向覆盖所选英雄。"""
+        _write_toml(
+            self.config_dir,
+            "war3/jiubing2/tasks/others/no_native_hero.toml",
+            """
+extends = ["war3.jiubing2"]
+
+[this]
+name = "无原生英雄"
+description = "测试无原生英雄任务"
+""",
+        )
+        self.cfg.set_user_context(hero="lancer")
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.no_native_hero")
+        self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
+        self.assertEqual(result["hero"]["attack"], 80)
+
     def test_patch_inventory_override(self):
         """hero.inventory 补丁整树替换英雄背包。"""
         patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory", "value": ["X", "Y", "Z"], "status": "active"}
@@ -278,17 +296,17 @@ class TestUserContextPatches(TestConfigBase):
         self.assertEqual(result["hero"]["inventory"], ["X", "Y", "Z"])
 
     def test_patch_task_param_override(self):
-        """任务参数叶子补丁生效（patrol_rounds 10 → 20）。"""
+        """任务参数叶子补丁生效（loop.count 3 → 20）。"""
         patch = {
             "id": 1,
             "scope": "profile:1",
-            "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+            "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
             "value": 20,
             "status": "active",
         }
         self.cfg.set_user_context(patches=[patch])
         result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol_rounds"], 20)
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["loop"]["count"], 20)
 
     def test_patch_nonexistent_path_skipped(self):
         """不存在于配置树的补丁路径被跳过（失效语义），加载不中断。"""
@@ -324,7 +342,7 @@ class TestUserContextPatches(TestConfigBase):
         patch = {
             "id": 1,
             "scope": "profile:1",
-            "path": "war3.jiubing2.tasks.others.patrol_loot.patrol_rounds",
+            "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
             "value": 20,
             "status": "active",
         }
@@ -332,6 +350,74 @@ class TestUserContextPatches(TestConfigBase):
         r1 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
         r2 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
         self.assertIs(r1, r2)  # 缓存同一快照对象
+
+
+class TestKkHotkeysReferenceEntity(TestConfigBase):
+    """kk.hotkeys 引用实体合并与完整 KK 平台配置判定。"""
+
+    def test_full_kk_platform_detection_shapes(self):
+        """仅 hotkeys 不算完整 KK；平台能力键存在才算。"""
+        self.assertFalse(has_full_kk_platform({}))
+        self.assertFalse(has_full_kk_platform({"kk": {"hotkeys": {"inventory_slots": []}}}))
+        self.assertTrue(has_full_kk_platform({"kk": {"window_title": "KK官方对战平台"}}))
+        self.assertTrue(has_full_kk_platform({"kk": {"main": {"window_size": [1, 1]}}}))
+
+    def test_base_closure_does_not_inject_hotkeys_without_hero(self):
+        """无 hero 的 base 闭包不合并 kk.hotkeys。"""
+        result = self.cfg.load_task("base")
+        self.assertNotIn("kk", result)
+
+    def test_hero_task_merges_hotkeys_reference_entity(self):
+        """含 hero 的任务闭包合并 kk.hotkeys，但该实体不进 extends/任务视图。"""
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        slots = result["kk"]["hotkeys"]["inventory_slots"]
+        self.assertEqual(slots[0], {"slot": 0, "hotkey": "1"})
+        self.assertNotIn("kk.hotkeys", result.get("_extends", {}))
+        self.assertFalse(has_full_kk_platform(result))
+        prov = self.cfg.get_provenance("war3.jiubing2.tasks.others.fishing")
+        self.assertIn("kk.hotkeys", prov.get("kk.hotkeys.inventory_slots", []))
+
+    def test_hero_inventory_slots_derived_from_hotkeys(self):
+        """hero.inventory_slots 默认从 kk.hotkeys.inventory_slots 派生。"""
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory_slots"], result["kk"]["hotkeys"]["inventory_slots"])
+        prov = self.cfg.get_provenance("war3.jiubing2.tasks.others.fishing")
+        self.assertIn("<派生:kk.hotkeys.inventory_slots>", prov.get("hero.inventory_slots", []))
+
+    def test_explicit_hero_inventory_slots_wins(self):
+        """任务/英雄显式 hero.inventory_slots 优先，不被默认快捷键覆盖。"""
+        _write_toml(
+            self.config_dir,
+            "war3/jiubing2/tasks/others/explicit_slots.toml",
+            """
+extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
+
+[hero]
+inventory_slots = [{slot = 0, hotkey = "Q"}]
+
+[this]
+name = "显式快捷键"
+description = "测试显式快捷键"
+""",
+        )
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.explicit_slots")
+        self.assertEqual(result["hero"]["inventory_slots"], [{"slot": 0, "hotkey": "Q"}])
+
+    def test_user_patch_hotkeys_then_derives(self):
+        """用户补丁先改写 kk.hotkeys.inventory_slots，再派生 hero.inventory_slots。"""
+        patched = [{"slot": 0, "hotkey": "Z"}, {"slot": 1, "hotkey": "X"}]
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "kk.hotkeys.inventory_slots",
+            "value": patched,
+            "status": "active",
+        }
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["kk"]["hotkeys"]["inventory_slots"], patched)
+        self.assertEqual(result["hero"]["inventory_slots"], patched)
+        self.cfg.clear_user_context()
 
 
 class TestFilePathMapping(TestConfigBase):
@@ -347,6 +433,38 @@ class TestFilePathMapping(TestConfigBase):
         path = self.cfg._file_path_for("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(path.name, "fishing.toml")
         self.assertTrue(path.parent.name, "others")
+
+    def test_same_name_directory_layout_loads_kk(self):
+        """kk → config/kk/kk.toml 目录内同名文件布局应可完整加载。"""
+        _write_toml(
+            self.config_dir,
+            "kk/kk.toml",
+            """
+extends = []
+[this]
+window_title = "KK官方对战平台"
+[this.main]
+window_size = [1332, 945]
+""",
+        )
+        result = self.cfg.load_task("kk")
+        self.assertEqual(result["kk"]["window_title"], "KK官方对战平台")
+        self.assertEqual(result["kk"]["main"]["window_size"], [1332, 945])
+        self.assertEqual(self.cfg._file_path_for("kk"), self.config_dir / "kk" / "kk.toml")
+
+    def test_lint_config_names_use_canonical_directory_layout_names(self):
+        """lint 枚举应把 kk/kk.toml、war3/war3.toml 归一为 kk、war3。"""
+        from GameBot.config.__main__ import _config_names
+
+        names = _config_names(self.config_dir)
+        self.assertIn("war3", names)
+        self.assertNotIn("war3.war3", names)
+        _write_toml(self.config_dir, "kk/kk.toml", "extends = []\n")
+        _write_toml(self.config_dir, "kk/hotkeys.toml", "extends = []\n")
+        names = _config_names(self.config_dir)
+        self.assertIn("kk", names)
+        self.assertIn("kk.hotkeys", names)
+        self.assertNotIn("kk.kk", names)
 
     def test_hero_name(self):
         """war3.jiubing2.heroes.mk → config/war3/jiubing2/heroes/mk.toml"""
@@ -381,3 +499,108 @@ class TestNamespaceRoots(TestConfigBase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestLintOwnerGuard(TestConfigBase):
+    """lint 绝对寻址段属主守卫：属主配置必须在任务 extends 闭包内。"""
+
+    def make_config_dir(self):
+        import tempfile
+        from pathlib import Path
+
+        tmp = Path(tempfile.mkdtemp(prefix="lint_owner_cfg_"))
+        _write_toml(tmp, "base.toml", "extends = []\n[this.float_window]\ny = 100\n")
+        _write_toml(tmp, "war3/war3.toml", 'extends = ["base"]\n[this]\nbind_mode = "foreground"\n')
+        _write_toml(tmp, "war3/jiubing2/jiubing2.toml", 'extends = ["war3"]\n[this.command]\nclear_nearby = "-delh"\n')
+        _write_toml(tmp, "kk/kk.toml", 'extends = []\n[this]\nbind_mode = "foreground"\n')
+        _write_toml(tmp, "kk/hotkeys.toml", "extends = []\n[this]\ninventory_slots = []\n")
+        _write_toml(
+            tmp,
+            "war3/jiubing2/tasks/others/fishing.toml",
+            'extends = ["war3.jiubing2"]\n[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n',
+        )
+        return tmp
+
+    def _lint(self):
+        import io
+        from contextlib import redirect_stdout
+
+        from GameBot.config.__main__ import _cmd_lint
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = _cmd_lint(self.cfg)
+        return rc, buf.getvalue()
+
+    def test_kk_section_without_kk_in_closure_is_error(self):
+        """任务写 [kk] 但 extends 闭包不含 kk 时 lint 报错。"""
+        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.toml"
+        fishing.write_text(
+            'extends = ["war3.jiubing2"]\n[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n[kk]\nbind_mode = "background"\n',
+            encoding="utf-8",
+        )
+        rc, out = self._lint()
+        self.assertEqual(rc, 1)
+        self.assertIn("[错误] fishing.toml", out)
+        self.assertIn("属主配置 kk 不在 extends 闭包", out)
+
+    def test_legal_absolute_sections_do_not_false_positive(self):
+        """合法 [war3]、[base.float_window]、子任务绝对寻址不误报。"""
+        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.toml"
+        fishing.write_text(
+            'extends = ["war3.jiubing2"]\n'
+            '[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n'
+            '[war3]\nbind_mode = "background"\n'
+            "[base.float_window]\ny = 300\n",
+            encoding="utf-8",
+        )
+        _write_toml(
+            self.config_dir,
+            "war3/jiubing2/tasks/festival/ingame_special.toml",
+            'extends = ["war3.jiubing2.tasks.others.fishing"]\n'
+            '[this]\nname = "特殊"\ndescription = "测试特殊任务"\n'
+            "[war3.jiubing2.tasks.others.fishing.loop]\ncount = 20\n",
+        )
+        rc, out = self._lint()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lint 通过", out)
+
+
+class TestConfigNewTemplate(TestLintOwnerGuard):
+    """config new 模板不默认拉入完整 KK。"""
+
+    def test_plain_task_template_does_not_extend_or_patch_kk(self):
+        from GameBot.config.__main__ import _cmd_new
+
+        rc = _cmd_new("war3.jiubing2.tasks.others.new_task", self.cfg)
+        self.assertEqual(rc, 0)
+        text = (self.config_dir / "war3/jiubing2/tasks/others/new_task.toml").read_text(encoding="utf-8")
+        self.assertIn('extends = ["war3.jiubing2"]', text)
+        self.assertNotIn('extends = ["war3.jiubing2", "kk"]', text)
+        self.assertNotIn("[kk]", text)
+        self.assertIn("确实使用 KK 平台业务", text)
+        self.assertIn('name = ""', text)
+        self.assertIn('description = ""', text)
+        self.assertIn("# [this.loop]", text)
+        self.assertIn("# count = 1", text)
+        self.assertIn("# [this.approach]", text)
+        for legacy in (
+            "task_times",
+            "max_times",
+            "games",
+            "loop_interval_time",
+            "npc_walk_",
+            "combat_mode",
+            "hero_skills",
+        ):
+            self.assertNotIn(legacy, text)
+
+    def test_variant_template_does_not_prompt_kk_bind_mode(self):
+        from GameBot.config.__main__ import _cmd_new
+
+        rc = _cmd_new("war3.jiubing2.tasks.others.fishing_玩家", self.cfg)
+        self.assertEqual(rc, 0)
+        text = (self.config_dir / "war3/jiubing2/tasks/others/fishing_玩家.toml").read_text(encoding="utf-8")
+        self.assertIn('extends = ["war3.jiubing2.tasks.others.fishing"]', text)
+        self.assertNotIn("[kk]", text)
+        self.assertNotIn("kk]\nbind_mode", text)

@@ -11,8 +11,9 @@ daily_reputation 编排开关、personal 类属性继承等。
 """
 
 import sys
+import time
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -401,11 +402,11 @@ class TestBlackstoneReputationTask(unittest.TestCase):
         _restore_dm_modules(self._orig)
 
     def test_inherits_reputation_task(self):
-        """应继承 ReputationTask。"""
-        from GameBot.runner.tasks.war3.jiubing2.base import ReputationTask
+        """应继承 MultiReputationTask（支持可选任务方案的多原子声望循环）。"""
+        from GameBot.runner.tasks.war3.jiubing2.base import MultiReputationTask
         from GameBot.runner.tasks.war3.jiubing2.reputation.blackstone_reputation import BlackstoneReputationTask
 
-        self.assertTrue(issubclass(BlackstoneReputationTask, ReputationTask))
+        self.assertTrue(issubclass(BlackstoneReputationTask, MultiReputationTask))
 
     def test_atomic_name(self):
         """atomic_name 应为 '城门骚扰'。"""
@@ -419,7 +420,7 @@ class TestBlackstoneReputationTask(unittest.TestCase):
 
         self.assertEqual(
             BlackstoneReputationTask.task_config_path,
-            ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "blackstone"),
+            ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "orchestration", "blackstone"),
         )
 
 
@@ -433,11 +434,11 @@ class TestForestReputationTask(unittest.TestCase):
         _restore_dm_modules(self._orig)
 
     def test_inherits_reputation_task(self):
-        """应继承 ReputationTask。"""
-        from GameBot.runner.tasks.war3.jiubing2.base import ReputationTask
+        """应继承 MultiReputationTask（支持可选任务方案的多原子声望循环）。"""
+        from GameBot.runner.tasks.war3.jiubing2.base import MultiReputationTask
         from GameBot.runner.tasks.war3.jiubing2.reputation.forest_reputation import ForestReputationTask
 
-        self.assertTrue(issubclass(ForestReputationTask, ReputationTask))
+        self.assertTrue(issubclass(ForestReputationTask, MultiReputationTask))
 
     def test_atomic_name(self):
         """atomic_name 应为 '迅猛野兽'。"""
@@ -451,8 +452,73 @@ class TestForestReputationTask(unittest.TestCase):
 
         self.assertEqual(
             ForestReputationTask.task_config_path,
-            ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "forest"),
+            ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "orchestration", "forest"),
         )
+
+
+class TestPatrolFirstKillRespawn(unittest.TestCase):
+    """刷装备路线 first_kill 的公共刷新等待。"""
+
+    def setUp(self):
+        self._orig = _mock_dm_modules()
+
+    def tearDown(self):
+        _restore_dm_modules(self._orig)
+
+    def test_waits_public_normal_respawn_before_second_first_kill(self):
+        from GameBot.runner.tasks.war3.jiubing2.others.patrol_loot import PatrolLootTask
+
+        task = PatrolLootTask.__new__(PatrolLootTask)
+        task.cfg = {"respawn_type": "normal"}
+        task.task_cfg = {"war3": {"jiubing2": {"respawn_time": {"normal": 60}}}}
+        task._first_kill_started_at = time.time() - 20
+        task._interruptible_wait = MagicMock()
+
+        task._wait_first_kill_respawn()
+
+        wait = task._interruptible_wait.call_args.args[0]
+        self.assertGreater(wait, 39.0)
+        self.assertLessEqual(wait, 40.0)
+
+    def test_each_first_kill_execution_resets_interval_origin_after_point_actions(self):
+        from GameBot.runner.tasks.war3.jiubing2.others.patrol_loot import PatrolLootTask
+
+        task = PatrolLootTask.__new__(PatrolLootTask)
+        task.cfg = {"respawn_type": "normal"}
+        task.task_cfg = {"war3": {"jiubing2": {"respawn_time": {"normal": 60}}}}
+        task._first_kill_started_at = None
+        task._interruptible_wait = MagicMock()
+        task._navigate_to_point = MagicMock()
+        task._kill_monsters = MagicMock()
+        task._feed_pet = MagicMock()
+        task._pickup_loop = MagicMock()
+        point = {"first_kill": True}
+
+        with patch(
+            "GameBot.runner.tasks.war3.jiubing2.others.patrol_loot.time.time", side_effect=[100.0, 130.0, 160.0]
+        ):
+            task._execute_route_point(point, monitor=None)
+            self.assertEqual(task._first_kill_started_at, 100.0)
+            task._execute_route_point(point, monitor=None)
+            self.assertEqual(task._first_kill_started_at, 160.0)
+
+        task._interruptible_wait.assert_called_once()
+        self.assertEqual(task._interruptible_wait.call_args.args[0], 30.0)
+        self.assertEqual(task._navigate_to_point.call_count, 2)
+        self.assertEqual(task._kill_monsters.call_count, 2)
+
+    def test_first_round_does_not_wait(self):
+        from GameBot.runner.tasks.war3.jiubing2.others.patrol_loot import PatrolLootTask
+
+        task = PatrolLootTask.__new__(PatrolLootTask)
+        task.cfg = {"respawn_type": "normal"}
+        task.task_cfg = {"war3": {"jiubing2": {"respawn_time": {"normal": 60}}}}
+        task._first_kill_started_at = None
+        task._interruptible_wait = MagicMock()
+
+        task._wait_first_kill_respawn()
+
+        task._interruptible_wait.assert_not_called()
 
 
 if __name__ == "__main__":

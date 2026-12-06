@@ -16,7 +16,7 @@
       用于单独验证每种输入方法是否生效（配合房间是否带密码判断）。
 --bind-mode 可选值：auto(默认前台) / background(强制后台)
       与生产代码 team/base.py 的 bind_mode 逻辑一致。
-配置来源：src/GameBot/config/data/kk.toml
+配置来源：src/GameBot/config/data/kk/kk.toml
 """
 
 import argparse

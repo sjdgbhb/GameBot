@@ -234,3 +234,37 @@ class TestClaimWindow(unittest.TestCase):
                 resolve_owner=lambda h: False,
                 stop_event=stop,
             )
+
+
+class TestGetRegistryConfig:
+    """认领注册表配置读取：base.toml 机器级默认 + 显式传入覆盖。"""
+
+    def test_base_cfg_used_when_platform_cfg_has_no_claim_section(self, monkeypatch, tmp_path):
+        from types import SimpleNamespace
+
+        from GameBot.runner.business.claim import get_registry
+
+        custom = tmp_path / "custom_claim_registry.json"
+        monkeypatch.setattr(
+            "GameBot.runner.business.claim._base_claim_registry_cfg",
+            lambda: {"path": str(custom), "lock_timeout_ms": 1234},
+        )
+        business = SimpleNamespace()
+        reg = get_registry(business, {"window_title": "Warcraft III"})
+        assert reg.path == custom
+        assert reg.lock_timeout_ms == 1234
+        assert get_registry(business, {}) is reg  # 惰性创建后复用
+
+    def test_explicit_cfg_overrides_base(self, monkeypatch, tmp_path):
+        from types import SimpleNamespace
+
+        from GameBot.runner.business.claim import get_registry
+
+        monkeypatch.setattr(
+            "GameBot.runner.business.claim._base_claim_registry_cfg",
+            lambda: {"path": str(tmp_path / "base.json"), "lock_timeout_ms": 1234},
+        )
+        explicit = tmp_path / "explicit.json"
+        reg = get_registry(SimpleNamespace(), {"claim_registry": {"path": str(explicit), "lock_timeout_ms": 99}})
+        assert reg.path == explicit
+        assert reg.lock_timeout_ms == 99
