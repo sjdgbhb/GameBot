@@ -22,6 +22,16 @@ walk_offset = [-100, 0]  # 首轮行走目标偏移（x 减 100，避免直接�
 # 技能
 harassment_grid = [1, 1]  # 技能面板中「城门骚扰」任务的格子 [行, 列]（1-based）
 
+# 黑石城水晶矿区负责人：发布"水晶矿区"、"快速爆破"等日常任务的 NPC
+[this.anchors.crystal_mining_leader]
+name = "水晶矿区负责人"
+desc = "黑石城水晶矿区负责人"
+mini_coords = [123,920]
+coords = [972,404]
+walk_offset = [-100, 0]
+crystal_mining_grid = [1, 1]   # 技能面板中「水晶矿区」任务的格子 [行, 列]
+quick_demolition_grid = [1, 2] # 技能面板中「快速爆破」任务的格子 [行, 列]
+
 # 圣痕升级npc
 [this.anchors.stigmata]
 name = "圣痕"

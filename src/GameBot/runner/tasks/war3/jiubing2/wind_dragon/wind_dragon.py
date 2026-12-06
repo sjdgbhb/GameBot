@@ -92,6 +92,8 @@ class WindDragonTask:
         # 施放确认窗口（秒）：按键到图标变灰存在施法动画/UI 延迟，窗口内需大于
         # 技能最大变灰延迟；超时仍未变灰才判定按键被吞（被控制/未生效），重按
         self.cast_confirm_time = self.cfg.get("cast_confirm_time", 2.0)
+        self.gray_confirm_delay = self.cfg.get("gray_confirm_delay", 0.06)
+        self.cast_watch_interval = self.cfg.get("cast_watch_interval", 0.05)
         self.f1_min_interval = self.cfg.get("f1_min_interval", 0.6)
         self.reselect_idle_time = self.cfg.get("reselect_idle_time", 5)
         self.icon_sim = self.cfg.get("icon_sim", 0.9)
@@ -102,7 +104,7 @@ class WindDragonTask:
         self.pet_feed_interval = self.cfg.get("pet_feed_interval", 0)
         # 最大轮数（0=不限）：一轮 = _prepare + _cast_phase；
         # 圣骑风龙一轮即一只 boss，用于限制打 boss 次数
-        self.max_times = self.cfg.get("max_times", 0)
+        self.max_times = self.cfg.get("loop", {}).get("count", 0)
 
     def _init_state(self):
         """初始化运行时状态。"""
@@ -142,10 +144,19 @@ class WindDragonTask:
         target_coords 等差异项；旧格式的数值 id 仍兼容。"""
         pool = self.hero_cfg.get("skills", [])
         by_name = {s.get("desc"): s for s in pool if s.get("desc")}
+        by_name_key = {
+            (s.get("desc"), str(s.get("key", "")).lower()): s for s in pool if s.get("desc") and s.get("key")
+        }
         by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
         skills = []
         for s in self.cfg.get("skills", []):
-            base = by_name.get(s.get("skill")) or by_id.get(s.get("id"))
+            base = None
+            # 技能池按快捷键分组重复定义时（如构造师组合技能可落任意格子），
+            # 任务侧同时给出 skill 与 key，优先按 desc+key 精确匹配格子条目
+            if s.get("skill") and s.get("key"):
+                base = by_name_key.get((s["skill"], str(s["key"]).lower()))
+            if base is None:
+                base = by_name.get(s.get("skill")) or by_id.get(s.get("id"))
             if not base and not (s.get("key") and s.get("image") and s.get("grid")):
                 logger.warning(
                     f'技能 "{s.get("skill") or s.get("id")}" 未在英雄技能池中找到，且缺少 key/image/grid，跳过'
@@ -153,6 +164,13 @@ class WindDragonTask:
                 continue
             merged = {**base, **s}
             merged["key"] = str(merged.get("key", "")).lower()
+            # 面板格子：键位布局游戏固定（jiubing2.toml skill_panel.key_grid），按 key 带出；
+            # 任务/池条目显式 grid 优先（特殊布局英雄可覆盖）
+            if not merged.get("grid"):
+                key_grid = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {}).get("key_grid", {})
+                grid = key_grid.get(merged["key"].upper())
+                if grid:
+                    merged["grid"] = grid
             merged["name"] = merged.get("name") or merged.get("desc") or merged["key"].upper()
             merged["targeted"] = merged.get("targeted", merged.get("target_type", "self") != "self")
             skills.append(merged)
@@ -194,8 +212,9 @@ class WindDragonTask:
         return index != -1
 
     def _target_coords(self, skill: dict):
-        """指向性技能目标坐标："center" 或缺省取客户区中心。"""
-        coords = skill.get("target_coords")
+        """指向性技能目标坐标：技能级 target_coords（动作差异项，一般不需要）→
+        任务级 cast_target_coords（本任务施放瞄准点）→ "center"/缺省取客户区中心。"""
+        coords = skill.get("target_coords") or self.cfg.get("cast_target_coords")
         if coords == "center" or not coords:
             return self.client_center
         return coords
@@ -285,7 +304,7 @@ class WindDragonTask:
 
     def _gray_confirmed(self, skill: dict) -> bool:
         """变灰确认：间隔后二次检查仍未命中才算进入 CD（找图偶发漏检，单次不算数）。"""
-        self._interruptible_wait(0.06)
+        self._interruptible_wait(self.gray_confirm_delay)
         return not self._is_ready(skill)
 
     def _poll_and_cast(self, skill: dict) -> bool:
@@ -327,7 +346,7 @@ class WindDragonTask:
             if not self._is_ready(skill) and self._gray_confirmed(skill):
                 self._confirm_deadline.pop(skill["key"], None)
                 return
-            self._interruptible_wait(0.05)
+            self._interruptible_wait(self.cast_watch_interval)
 
     def _cast_ready_skills(self) -> bool:
         """轮询各技能图标，就绪即放；返回本轮是否施放过技能。"""
@@ -422,13 +441,11 @@ class WindDragonTask:
         if self.pet_feed_interval > 0 and not get_inventory_hotkeys(self.hero_cfg, self._pet_food.id):
             logger.warning(f"未装备{self._pet_food.name}，定时喂宠物将不会生效")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=self._bind_cfg()):
             self.run_core(hwnd)
 
@@ -444,11 +461,16 @@ def run_task_entry(task_cls):
     """
     setup_global_exception_hook()
     task_name = task_cls.DEFAULT_TASK_NAME
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        prefix = task_cls.DEFAULT_TASK_NAME.rsplit(".", 1)[0]
-        task_name = leaf_arg if "." in leaf_arg else f"{prefix}.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m <任务模块> --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+
+    task_key = ".".join(task_cls.DEFAULT_TASK_NAME.split(".")[-2:])
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], task_key)
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     display_name = task_cls.DISPLAY_NAME
     setup_log_file(display_name)

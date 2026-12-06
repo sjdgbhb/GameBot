@@ -511,6 +511,56 @@ class TestWindowManagerMixin(unittest.TestCase):
             }
         return War3Business(dm, war3_cfg)
 
+    def test_set_client_size_skips_when_already_aligned(self):
+        """客户区已符合配置时只检测，不再触发 resize。"""
+        war3 = self._make_war3({"client_size": [1902, 1033]})
+        war3.dm.get_client_rect.return_value = (10, 10, 1912, 1043)
+
+        war3.set_client_size(123)
+
+        war3.dm.set_client_size.assert_not_called()
+
+    def test_set_client_size_adjusts_when_mismatched(self):
+        """客户区不符合配置时才调用底层 resize。"""
+        war3 = self._make_war3({"client_size": [1902, 1033]})
+        war3.dm.get_client_rect.side_effect = [(0, 0, 100, 100), (10, 10, 1912, 1043)]
+
+        war3.set_client_size(123)
+
+        war3.dm.set_client_size.assert_called_once_with(123, 1902, 1033)
+
+    def test_prepare_game_window_finds_then_aligns_size(self):
+        """窗口准备入口应先查找/认领窗口，再按需对齐客户区尺寸。"""
+        war3 = self._make_war3()
+        events = []
+
+        def find_side_effect(capture=True):
+            events.append("find")
+            return 123
+
+        def resize_side_effect(hwnd):
+            events.append("resize")
+
+        war3.find_game_window = MagicMock(side_effect=find_side_effect)
+        war3.set_client_size = MagicMock(side_effect=resize_side_effect)
+
+        hwnd = war3.prepare_game_window()
+
+        self.assertEqual(hwnd, 123)
+        war3.set_client_size.assert_called_once_with(123)
+        self.assertEqual(events, ["find", "resize"])
+
+    def test_prepare_game_window_not_found_skips_resize(self):
+        """未找到窗口时不做尺寸调整。"""
+        war3 = self._make_war3()
+        war3.find_game_window = MagicMock(return_value=0)
+        war3.set_client_size = MagicMock()
+
+        hwnd = war3.prepare_game_window()
+
+        self.assertEqual(hwnd, 0)
+        war3.set_client_size.assert_not_called()
+
     def test_wait_for_game_window_timeout_screenshot(self):
         """等待 War3 窗口超时后保存截图。"""
         war3 = self._make_war3()

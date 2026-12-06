@@ -8,7 +8,7 @@
 - **英雄名称**：英文蛇形命名（如 `paladin`、`spellblade`）
 - **英雄中文名**：如"圣骑士"、"魔剑士"
 - **英雄技能**：每个技能的描述、快捷键、目标类型、施法目标坐标
-- **物品栏配置**：每个格子的物品名（快捷键由 `kk.toml` 的 `inventory_slots`
+- **物品栏配置**：每个格子的物品名（快捷键由 `kk.hotkeys.inventory_slots`
   统一映射，英雄文件不写 hotkey）
 
 ## 2. 创建英雄 TOML 配置文件
@@ -58,7 +58,7 @@ learn_skills = [
 # 物品栏配置（背包1-6格）
 # slot: 格子编号 0~5 对应第 1~6 格
 # item: 物品名（映射表在 jiubing2.toml 的 items 中，load_task 时解析为 item_id）
-# 快捷键从 kk.toml 的 inventory_slots 默认配置中查找，无需在此重复配置
+# 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots，无需在此重复配置
 inventory = [
   {slot = 0, item = "血瓶"},
   {slot = 1, item = "水晶"},

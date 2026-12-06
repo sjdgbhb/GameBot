@@ -88,3 +88,26 @@
 - [大漠插件能力](../domain/dm-plugin.md) —— 大漠 COM 的详细能力说明
 - [KK平台特性](../domain/kk-platform.md) —— layered 窗口问题的背景
 - [业务逻辑层](business.md) —— 驱动层的使用者
+
+## war3 窗口操作铁律（实测定稿）
+
+- 任务开始对窗口做输入/绑定前，统一走 `war3.prepare_game_window()`
+  （查找/认领 + 按需对齐客户区尺寸；尺寸已正确时自动跳过 resize）；
+  读图期/多局流程例外，须先 `find/claim + 无绑定 WGC` 等待进游戏后再对齐
+- **禁止业务代码直接调 `dm.get_active_window`/`dm.find_window` 找 war3 窗口**——统一 `war3.find_game_window()`
+- `set_client_size` 必须先于 `bind_window` 调用
+
+## WGC 截图约束（实测定稿）
+
+- 截图统一 WGC（`runner/driver/wgc_capture.py`，`windows-capture==2.0.1`，仅主环境）；大漠仅剩输入注入
+- **禁止大漠 dx 截图**（并发 Capture 撕开鼠标注入锁）
+- 找图找色 `visual.py`（WGC 帧 numpy 模板匹配，颜色串按大漠 RRGGBB 解析）；
+  OCR RapidOCR 吃 WGC 帧 ndarray；AI 推理 ONNXRuntime
+- 会话：`acquire()/release()` 引用计数（监测线程）、`for_hwnd(hwnd)` 常驻（war3/高频一次性调用）；
+  KK 一次性 OCR 必须 `acquire()/release()` 临时串行会话，候选扫描不得积累多个并发 WGC 会话；
+  KK 候选须做稳定性/真实 Win32 状态过滤，禁止对瞬态、半销毁、最小化窗口启动 WGC；
+  监测线程出错记 monitor.error/event.error，watch/wait_for/stop 时抛出
+- 帧停滞分两级：窗口销毁/最小化/锁屏（OpenInputDesktop 不可达）抛 CaptureError；
+  窗口健康但应用忙（war3 加载地图单线程不产帧）沿用最后一帧继续轮询，不误杀任务
+- Windows 10 旧版本可能不支持显式关闭捕获边框/光标或设置最小出帧间隔；
+  启动时仅对这类明确的 unsupported 错误逐项降级为系统默认行为，其他 WGC 启动失败仍直接终止任务

@@ -8,18 +8,14 @@
 - load_task 返回字典的访问方式（无全局 _config）
 - 单例模式
 - 配置文件不存在异常
-- user_config 覆盖（inventory / desired_items / patrol_rounds / chest / points）
+- 用户层补丁覆盖（inventory / desired_items / patrol_rounds / chest / points）
 """
 
-import json
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
 
 import pytest
 
-from GameBot.config import Config, ConfigurationError
+from GameBot.config import Config, ConfigurationError, has_full_kk_platform
 from tests.common.config_helpers import ConfigTestBase as TestConfigBase
 from tests.common.config_helpers import write_toml as _write_toml
 
@@ -257,227 +253,171 @@ class TestMissingFile(TestConfigBase):
         self.assertIn("配置文件不存在", str(ctx.exception))
 
 
-class TestUserConfig(TestConfigBase):
-    """测试 user_config.json 用户覆盖。"""
+class TestUserContextPatches(TestConfigBase):
+    """用户层补丁上下文（set_user_context）覆盖测试——替代旧 user_configs.json 机制。
 
-    def test_user_config_hero_override(self):
-        """user_configs.json 中 hero 字段替换英雄依赖。"""
-        # 写入 user_configs.json，指定 hero=lancer
-        user_cfg_path = self.cfg.project_root / "user_configs.json"
-        # project_root 是 config_dir 上上上一级，需要调整
-        # 实际 project_root = config_path.parent.parent.parent
-        # 对于临时目录，project_root = tmp.parent.parent
-        # 但这不准确，我们需要直接在正确位置写文件
-        # _load_user_config 用 self.project_root / "user_configs.json"
-        # project_root = config_path.parent.parent.parent
-        # config_path = tmp, parent = parent, parent.parent = parent.parent
-        # 所以 project_root = tmp.parent.parent
-        # 这不太可靠，我们直接 mock project_root
-        # 创建一个假的 project_root
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_user_"))
-        try:
-            # 覆盖 project_root 属性
-            self.cfg.config_path = self.config_dir
-            # project_root 是 property，依赖 config_path
-            # config_path 上溯 4 级 = project_root
-            # fake_root / "a" / "b" / "c" / "config" → parent.parent.parent.parent = fake_root
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            # 复制所有测试 TOML 到 fake_config_dir
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    新机制语义：补丁按配置树 dot-path 寻址，路径必须存在于继承链合并结果；
+    hero 替换与 target_player 注入来自方案上下文。
+    """
 
-            # 写入 user_configs.json
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"hero": "lancer"}), encoding="utf-8")
+    def tearDown(self):
+        self.cfg.clear_user_context()
+        super().tearDown()
 
-            # 加载 fishing（原本依赖 heroes.mk），应被替换为 heroes.lancer
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_context_hero_override(self):
+        """方案 hero 替换继承链英雄依赖（fishing 原依赖 mk，替换为 lancer）。"""
+        self.cfg.set_user_context(hero="lancer")
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
 
-    def test_user_config_inventory_override(self):
-        """user_configs.json 中 inventory 覆盖英雄背包。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_inv_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_context_hero_injected_after_shared_parent_for_task_without_native_hero(self):
+        """无原生英雄任务注入方案英雄时，公共父级 hero 默认值不得反向覆盖所选英雄。"""
+        _write_toml(
+            self.config_dir,
+            "war3/jiubing2/tasks/others/no_native_hero.toml",
+            """
+extends = ["war3.jiubing2"]
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"inventory": ["X", "Y", "Z"]}), encoding="utf-8")
+[this]
+name = "无原生英雄"
+description = "测试无原生英雄任务"
+""",
+        )
+        self.cfg.set_user_context(hero="lancer")
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.no_native_hero")
+        self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
+        self.assertEqual(result["hero"]["attack"], 80)
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result["hero"]["inventory"], ["X", "Y", "Z"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_patch_inventory_override(self):
+        """hero.inventory 补丁整树替换英雄背包。"""
+        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory", "value": ["X", "Y", "Z"], "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory"], ["X", "Y", "Z"])
 
-    def test_user_config_desired_items_override(self):
-        """user_configs.json 中 desired_items 合并到任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_items_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_patch_task_param_override(self):
+        """任务参数叶子补丁生效（loop.count 3 → 20）。"""
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
+            "value": 20,
+            "status": "active",
+        }
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["loop"]["count"], 20)
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"desired_items": ["item1", "item2"]}), encoding="utf-8")
+    def test_patch_nonexistent_path_skipped(self):
+        """不存在于配置树的补丁路径被跳过（失效语义），加载不中断。"""
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "war3.jiubing2.nonexistent.deep",
+            "value": 1,
+            "status": "active",
+        }
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertNotIn("nonexistent", result["war3"]["jiubing2"])
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(
-                result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["desired_items"], ["item1", "item2"]
-            )
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_target_player_injected_from_account(self):
+        """方案账号派生注入 target_player。"""
+        self.cfg.set_user_context(account="测试玩家")
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertEqual(
+            result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["target_player"],
+            "测试玩家",
+        )
 
-    def test_user_config_patrol_rounds_override(self):
-        """user_configs.json 中 patrol_rounds 写入 patrol.rounds。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_rounds_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_no_context_pure_toml_chain(self):
+        """无用户层上下文时返回纯 TOML 继承链结果。"""
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory"], ["D", "E", "F"])  # mk 原始背包
+        task_node = result["war3"]["jiubing2"]["tasks"]["others"]["fishing"]
+        self.assertNotIn("target_player", task_node)
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"patrol_rounds": 20}), encoding="utf-8")
+    def test_snapshot_frozen_within_process(self):
+        """快照语义：上下文设定后补丁固化，运行期间不改上下文则结果不变。"""
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
+            "value": 20,
+            "status": "active",
+        }
+        self.cfg.set_user_context(patches=[patch])
+        r1 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        r2 = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertIs(r1, r2)  # 缓存同一快照对象
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol"]["rounds"], 20)
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
 
-    def test_user_config_chest_override(self):
-        """user_configs.json 中 chest 深度合并到顶层 [chest]。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_chest_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+class TestKkHotkeysReferenceEntity(TestConfigBase):
+    """kk.hotkeys 引用实体合并与完整 KK 平台配置判定。"""
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"chest": {"enable": True, "items": ["gem"]}}), encoding="utf-8")
+    def test_full_kk_platform_detection_shapes(self):
+        """仅 hotkeys 不算完整 KK；平台能力键存在才算。"""
+        self.assertFalse(has_full_kk_platform({}))
+        self.assertFalse(has_full_kk_platform({"kk": {"hotkeys": {"inventory_slots": []}}}))
+        self.assertTrue(has_full_kk_platform({"kk": {"window_title": "KK官方对战平台"}}))
+        self.assertTrue(has_full_kk_platform({"kk": {"main": {"window_size": [1, 1]}}}))
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertTrue(result["war3"]["jiubing2"]["chest"]["enable"])
-            self.assertEqual(result["war3"]["jiubing2"]["chest"]["items"], ["gem"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_base_closure_does_not_inject_hotkeys_without_hero(self):
+        """无 hero 的 base 闭包不合并 kk.hotkeys。"""
+        result = self.cfg.load_task("base")
+        self.assertNotIn("kk", result)
 
-    def test_user_config_points_override(self):
-        """user_configs.json 中 points 写入任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_points_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_hero_task_merges_hotkeys_reference_entity(self):
+        """含 hero 的任务闭包合并 kk.hotkeys，但该实体不进 extends/任务视图。"""
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        slots = result["kk"]["hotkeys"]["inventory_slots"]
+        self.assertEqual(slots[0], {"slot": 0, "hotkey": "1"})
+        self.assertNotIn("kk.hotkeys", result.get("_extends", {}))
+        self.assertFalse(has_full_kk_platform(result))
+        prov = self.cfg.get_provenance("war3.jiubing2.tasks.others.fishing")
+        self.assertIn("kk.hotkeys", prov.get("kk.hotkeys.inventory_slots", []))
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"points": [[100, 200], [300, 400]]}), encoding="utf-8")
+    def test_hero_inventory_slots_derived_from_hotkeys(self):
+        """hero.inventory_slots 默认从 kk.hotkeys.inventory_slots 派生。"""
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["hero"]["inventory_slots"], result["kk"]["hotkeys"]["inventory_slots"])
+        prov = self.cfg.get_provenance("war3.jiubing2.tasks.others.fishing")
+        self.assertIn("<派生:kk.hotkeys.inventory_slots>", prov.get("hero.inventory_slots", []))
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(
-                result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["points"], [[100, 200], [300, 400]]
-            )
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_explicit_hero_inventory_slots_wins(self):
+        """任务/英雄显式 hero.inventory_slots 优先，不被默认快捷键覆盖。"""
+        _write_toml(
+            self.config_dir,
+            "war3/jiubing2/tasks/others/explicit_slots.toml",
+            """
+extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
-    def test_user_config_nested_task_key(self):
-        """user_configs.json 嵌套结构按任务名匹配。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_nested_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+[hero]
+inventory_slots = [{slot = 0, hotkey = "Q"}]
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"others.patrol_loot": {"patrol_rounds": 15}}), encoding="utf-8")
+[this]
+name = "显式快捷键"
+description = "测试显式快捷键"
+""",
+        )
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.explicit_slots")
+        self.assertEqual(result["hero"]["inventory_slots"], [{"slot": 0, "hotkey": "Q"}])
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol"]["rounds"], 15)
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_short_task_name(self):
-        """user_configs.json 用短任务名匹配。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_short_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"patrol_loot": {"patrol_rounds": 8}}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["patrol"]["rounds"], 8)
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_hero_configs_applied(self):
-        """施法模式下，当前英雄的 hero_configs 中的 points/inventory 应被应用。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_hero_cfgs_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps(
-                    {
-                        "combat_mode": "cast_skills",
-                        "hero": "lancer",
-                        "hero_configs": {"lancer": {"points": [[1, 2], [3, 4]], "inventory": ["U", "V", "W"]}},
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            self.assertEqual(result["hero"]["inventory"], ["U", "V", "W"])
-            self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["points"], [[1, 2], [3, 4]])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_user_config_hero_configs_isolation(self):
-        """施法模式下，当前英雄不在 hero_configs 中时不应回退到顶层 points/inventory（防止串英雄）。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_test_hero_iso_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps(
-                    {
-                        "combat_mode": "cast_skills",
-                        "hero": "lancer",
-                        "hero_configs": {"mk": {"points": [[999, 999]], "inventory": ["X", "Y", "Z"]}},
-                        "points": [[111, 222]],
-                        "inventory": ["A", "B", "C"],
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            # 应使用 lancer 默认物品栏，而不是顶层或 mk 的物品栏
-            self.assertEqual(result["hero"]["inventory"], ["G", "H", "I"])
-            # 顶层 points 不应回退到任务命名空间
-            self.assertIsNone(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"].get("points"))
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_user_patch_hotkeys_then_derives(self):
+        """用户补丁先改写 kk.hotkeys.inventory_slots，再派生 hero.inventory_slots。"""
+        patched = [{"slot": 0, "hotkey": "Z"}, {"slot": 1, "hotkey": "X"}]
+        patch = {
+            "id": 1,
+            "scope": "profile:1",
+            "path": "kk.hotkeys.inventory_slots",
+            "value": patched,
+            "status": "active",
+        }
+        self.cfg.set_user_context(patches=[patch])
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result["kk"]["hotkeys"]["inventory_slots"], patched)
+        self.assertEqual(result["hero"]["inventory_slots"], patched)
+        self.cfg.clear_user_context()
 
 
 class TestFilePathMapping(TestConfigBase):
@@ -493,6 +433,38 @@ class TestFilePathMapping(TestConfigBase):
         path = self.cfg._file_path_for("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(path.name, "fishing.toml")
         self.assertTrue(path.parent.name, "others")
+
+    def test_same_name_directory_layout_loads_kk(self):
+        """kk → config/kk/kk.toml 目录内同名文件布局应可完整加载。"""
+        _write_toml(
+            self.config_dir,
+            "kk/kk.toml",
+            """
+extends = []
+[this]
+window_title = "KK官方对战平台"
+[this.main]
+window_size = [1332, 945]
+""",
+        )
+        result = self.cfg.load_task("kk")
+        self.assertEqual(result["kk"]["window_title"], "KK官方对战平台")
+        self.assertEqual(result["kk"]["main"]["window_size"], [1332, 945])
+        self.assertEqual(self.cfg._file_path_for("kk"), self.config_dir / "kk" / "kk.toml")
+
+    def test_lint_config_names_use_canonical_directory_layout_names(self):
+        """lint 枚举应把 kk/kk.toml、war3/war3.toml 归一为 kk、war3。"""
+        from GameBot.config.__main__ import _config_names
+
+        names = _config_names(self.config_dir)
+        self.assertIn("war3", names)
+        self.assertNotIn("war3.war3", names)
+        _write_toml(self.config_dir, "kk/kk.toml", "extends = []\n")
+        _write_toml(self.config_dir, "kk/hotkeys.toml", "extends = []\n")
+        names = _config_names(self.config_dir)
+        self.assertIn("kk", names)
+        self.assertIn("kk.hotkeys", names)
+        self.assertNotIn("kk.kk", names)
 
     def test_hero_name(self):
         """war3.jiubing2.heroes.mk → config/war3/jiubing2/heroes/mk.toml"""
@@ -527,3 +499,108 @@ class TestNamespaceRoots(TestConfigBase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestLintOwnerGuard(TestConfigBase):
+    """lint 绝对寻址段属主守卫：属主配置必须在任务 extends 闭包内。"""
+
+    def make_config_dir(self):
+        import tempfile
+        from pathlib import Path
+
+        tmp = Path(tempfile.mkdtemp(prefix="lint_owner_cfg_"))
+        _write_toml(tmp, "base.toml", "extends = []\n[this.float_window]\ny = 100\n")
+        _write_toml(tmp, "war3/war3.toml", 'extends = ["base"]\n[this]\nbind_mode = "foreground"\n')
+        _write_toml(tmp, "war3/jiubing2/jiubing2.toml", 'extends = ["war3"]\n[this.command]\nclear_nearby = "-delh"\n')
+        _write_toml(tmp, "kk/kk.toml", 'extends = []\n[this]\nbind_mode = "foreground"\n')
+        _write_toml(tmp, "kk/hotkeys.toml", "extends = []\n[this]\ninventory_slots = []\n")
+        _write_toml(
+            tmp,
+            "war3/jiubing2/tasks/others/fishing.toml",
+            'extends = ["war3.jiubing2"]\n[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n',
+        )
+        return tmp
+
+    def _lint(self):
+        import io
+        from contextlib import redirect_stdout
+
+        from GameBot.config.__main__ import _cmd_lint
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = _cmd_lint(self.cfg)
+        return rc, buf.getvalue()
+
+    def test_kk_section_without_kk_in_closure_is_error(self):
+        """任务写 [kk] 但 extends 闭包不含 kk 时 lint 报错。"""
+        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.toml"
+        fishing.write_text(
+            'extends = ["war3.jiubing2"]\n[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n[kk]\nbind_mode = "background"\n',
+            encoding="utf-8",
+        )
+        rc, out = self._lint()
+        self.assertEqual(rc, 1)
+        self.assertIn("[错误] fishing.toml", out)
+        self.assertIn("属主配置 kk 不在 extends 闭包", out)
+
+    def test_legal_absolute_sections_do_not_false_positive(self):
+        """合法 [war3]、[base.float_window]、子任务绝对寻址不误报。"""
+        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.toml"
+        fishing.write_text(
+            'extends = ["war3.jiubing2"]\n'
+            '[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n'
+            '[war3]\nbind_mode = "background"\n'
+            "[base.float_window]\ny = 300\n",
+            encoding="utf-8",
+        )
+        _write_toml(
+            self.config_dir,
+            "war3/jiubing2/tasks/festival/ingame_special.toml",
+            'extends = ["war3.jiubing2.tasks.others.fishing"]\n'
+            '[this]\nname = "特殊"\ndescription = "测试特殊任务"\n'
+            "[war3.jiubing2.tasks.others.fishing.loop]\ncount = 20\n",
+        )
+        rc, out = self._lint()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lint 通过", out)
+
+
+class TestConfigNewTemplate(TestLintOwnerGuard):
+    """config new 模板不默认拉入完整 KK。"""
+
+    def test_plain_task_template_does_not_extend_or_patch_kk(self):
+        from GameBot.config.__main__ import _cmd_new
+
+        rc = _cmd_new("war3.jiubing2.tasks.others.new_task", self.cfg)
+        self.assertEqual(rc, 0)
+        text = (self.config_dir / "war3/jiubing2/tasks/others/new_task.toml").read_text(encoding="utf-8")
+        self.assertIn('extends = ["war3.jiubing2"]', text)
+        self.assertNotIn('extends = ["war3.jiubing2", "kk"]', text)
+        self.assertNotIn("[kk]", text)
+        self.assertIn("确实使用 KK 平台业务", text)
+        self.assertIn('name = ""', text)
+        self.assertIn('description = ""', text)
+        self.assertIn("# [this.loop]", text)
+        self.assertIn("# count = 1", text)
+        self.assertIn("# [this.approach]", text)
+        for legacy in (
+            "task_times",
+            "max_times",
+            "games",
+            "loop_interval_time",
+            "npc_walk_",
+            "combat_mode",
+            "hero_skills",
+        ):
+            self.assertNotIn(legacy, text)
+
+    def test_variant_template_does_not_prompt_kk_bind_mode(self):
+        from GameBot.config.__main__ import _cmd_new
+
+        rc = _cmd_new("war3.jiubing2.tasks.others.fishing_玩家", self.cfg)
+        self.assertEqual(rc, 0)
+        text = (self.config_dir / "war3/jiubing2/tasks/others/fishing_玩家.toml").read_text(encoding="utf-8")
+        self.assertIn('extends = ["war3.jiubing2.tasks.others.fishing"]', text)
+        self.assertNotIn("[kk]", text)
+        self.assertNotIn("kk]\nbind_mode", text)

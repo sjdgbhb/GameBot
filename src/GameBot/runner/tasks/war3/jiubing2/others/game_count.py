@@ -172,7 +172,7 @@ class GameCountTask:
             self._handle_kk_disconnect()
             return False
 
-        self._interruptible_wait(self.game_cfg.get("loop_interval_time", 5))
+        self._interruptible_wait(self.game_cfg.get("loop", {}).get("interval", 5))
         return True
 
     def _handle_kk_disconnect(self) -> None:
@@ -182,7 +182,7 @@ class GameCountTask:
     def run(self, stop_event=None, progress_callback=None):
         self._stop_event = stop_event
         self._progress_callback = progress_callback or (lambda text: None)
-        games = self.game_cfg.get("games", 10)
+        games = self.game_cfg.get("loop", {}).get("count", 10)
         idle_time = float(self.game_cfg.get("idle_time", 630))
         logger.info(f"游戏总局数：{games}，每局挂机时长：{idle_time:.0f}s")
         try:
@@ -200,10 +200,15 @@ def main():
     # 命令行参数可指定变体配置名（如 game_count_善木木 认领指定玩家窗口）
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.others.game_count game_count_善木木
     task_name = "war3.jiubing2.tasks.others.game_count"
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.others.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.game_count --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.game_count")
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名
     target_player = get_task_view(cfg, task_name).get("target_player", "")

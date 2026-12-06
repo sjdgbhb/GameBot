@@ -44,5 +44,5 @@ width = 300  # 浮窗宽度（像素）
 # 多开认领注册表（机器级共享：实例注册 / kk_pid→player 映射 / 已认领窗口记录）
 # ---------------------------------------------------------------------------
 [this.claim_registry]
-# path = ""              # 注册表文件路径；留空默认 %LOCALAPPDATA%\GameBot\claim_registry.json
+# path = ""              # 注册表文件路径；留空默认 %LOCALAPPDATA%\GameBot\cache\claim_registry.json
 lock_timeout_ms = 5000   # 注册表互斥锁（Local\GameBot_Registry）单次等待超时

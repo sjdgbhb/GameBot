@@ -318,9 +318,9 @@ class TestEndlessOptimizationConfig:
 
     # I-01: kk.create_room 配置可加载
     def test_kk_create_room_config_loads(self):
-        """kk.toml 中 [kk.create_room] 配置段应可加载且含必需字段。"""
-        kk_path = _CONFIG_DIR / "kk.toml"
-        assert kk_path.exists(), "kk.toml 应存在"
+        """kk/kk.toml 中 [kk.create_room] 配置段应可加载且含必需字段。"""
+        kk_path = _CONFIG_DIR / "kk" / "kk.toml"
+        assert kk_path.exists(), "kk/kk.toml 应存在"
         with open(kk_path, "rb") as f:
             data = tomllib.load(f)
         kk = data.get("this", {})
@@ -332,8 +332,8 @@ class TestEndlessOptimizationConfig:
 
     # I-04: kk.main 配置可加载
     def test_kk_main_config_loads(self):
-        """kk.toml 中 [kk.main] 配置段应可加载。"""
-        kk_path = _CONFIG_DIR / "kk.toml"
+        """kk/kk.toml 中 [kk.main] 配置段应可加载。"""
+        kk_path = _CONFIG_DIR / "kk" / "kk.toml"
         with open(kk_path, "rb") as f:
             data = tomllib.load(f)
         kk = data.get("this", {})
@@ -346,8 +346,8 @@ class TestEndlessOptimizationConfig:
 
     # I-01b: kk.room 配置可加载
     def test_kk_room_config_loads(self):
-        """kk.toml 中 [kk.room] 配置段应可加载（房间不再 OCR 玩家名）。"""
-        kk_path = _CONFIG_DIR / "kk.toml"
+        """kk/kk.toml 中 [kk.room] 配置段应可加载（房间不再 OCR 玩家名）。"""
+        kk_path = _CONFIG_DIR / "kk" / "kk.toml"
         with open(kk_path, "rb") as f:
             data = tomllib.load(f)
         kk = data.get("this", {})
@@ -376,17 +376,6 @@ class TestEndlessOptimizationConfig:
             data = tomllib.load(f)
         cr = data.get("this", {}).get("claim_registry", {})
         assert "lock_timeout_ms" in cr, "base.claim_registry 应含 lock_timeout_ms"
-
-    # I-03: endless 变体 target_player 可读取
-    def test_endless_variant_target_player(self):
-        """endless 变体配置应含非空 target_player（多开认领依据）。"""
-        variants = sorted(p for p in _TASKS_DIR.glob("endless/endless_*.toml") if p.stem != "endless_single")
-        assert variants, "应存在 endless 变体配置"
-        for path in variants:
-            with open(path, "rb") as f:
-                data = tomllib.load(f)
-            section = _find_task_section(data)
-            assert section.get("target_player"), f"{path.name} 应含非空 target_player"
 
 
 # ── 任务配置闭包完整性（load_task 真实加载） ──
@@ -449,16 +438,36 @@ class TestTaskConfigClosure:
         assert not errors, "以下任务加载失败或缺少任务节点:\n" + "\n".join(errors)
 
     def test_hero_inventory_slots_injected(self):
-        """每个任务闭包应将 kk.inventory_slots 注入 hero（get_inventory_hotkey 依赖）。"""
+        """含英雄物品栏的任务闭包应派生 hero.inventory_slots，且不依赖完整 KK。"""
         from GameBot.config import config
 
         missing = []
         for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
             name = self._task_name(toml_path)
             cfg = config.load_task(name)
-            if not cfg.get("hero", {}).get("inventory_slots"):
+            hero = cfg.get("hero", {})
+            if hero.get("inventory") and not hero.get("inventory_slots"):
                 missing.append(name)
-        assert not missing, "以下任务闭包缺少 hero.inventory_slots:\n" + "\n".join(missing)
+        assert not missing, "以下含英雄物品栏的任务闭包缺少 hero.inventory_slots:\n" + "\n".join(missing)
+
+    def test_full_kk_closure_matrix(self):
+        """只有 endless/game_count 闭包含完整 KK 平台配置，其余局内任务不含。"""
+        from GameBot.config import config, has_full_kk_platform
+
+        expected_full_kk = {
+            "war3.jiubing2.tasks.endless.endless",
+            "war3.jiubing2.tasks.others.game_count",
+        }
+        errors = []
+        for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
+            name = self._task_name(toml_path)
+            cfg = config.load_task(name)
+            actual = has_full_kk_platform(cfg)
+            expected = name in expected_full_kk
+            if actual != expected:
+                direction = "不应含完整KK" if actual else "缺少完整KK"
+                errors.append(f"{name}: {direction}")
+        assert not errors, "完整 KK 闭包矩阵不一致:\n" + "\n".join(errors)
 
     def test_required_runtime_nodes(self):
         """关键任务闭包应含运行时必备节点（防 menethil.teleport 缺失类 bug）。"""
@@ -471,3 +480,90 @@ class TestTaskConfigClosure:
                 if self._dig(cfg, node_path) is None:
                     errors.append(f"{task_name} 缺少 {node_path}")
         assert not errors, "以下任务闭包缺少必备节点:\n" + "\n".join(errors)
+
+
+# ── 任务模块与 KK 平台闭包一致性守卫 ──
+
+_RUNNER_JIUBING2_DIR = _PROJECT_ROOT / "src" / "GameBot" / "runner" / "tasks" / "war3" / "jiubing2"
+_TASK_CONFIG_PREFIX = "war3.jiubing2.tasks."
+
+
+def _runner_module_for_task(task_name: str) -> Path | None:
+    """任务配置名 → 一一对应的 runner 模块路径；无对应模块返回 None。"""
+    if not task_name.startswith(_TASK_CONFIG_PREFIX):
+        return None
+    parts = task_name[len(_TASK_CONFIG_PREFIX) :].split(".")
+    path = _RUNNER_JIUBING2_DIR.joinpath(*parts).with_suffix(".py")
+    return path if path.exists() else None
+
+
+def _module_imports_kk_business(path: Path) -> bool:
+    """静态扫描模块是否导入 KK 平台业务模块（不执行模块代码）。"""
+    import ast
+
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    kk_module = "GameBot.runner.business.kk"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if node.module and (node.module == kk_module or node.module.startswith(kk_module + ".")):
+                return True
+            if node.module == "GameBot.runner.business" and any(alias.name == "kk" for alias in node.names):
+                return True
+        elif isinstance(node, ast.Import):
+            if any(alias.name == kk_module or alias.name.startswith(kk_module + ".") for alias in node.names):
+                return True
+    return False
+
+
+def _kk_consistency_errors(rows: list[dict]) -> list[str]:
+    """根据闭包/模块扫描结果生成不一致错误消息。"""
+    errors = []
+    for row in rows:
+        closure_full = row["closure_full_kk"]
+        module_uses = row["module_uses_kk"]
+        if closure_full == module_uses:
+            continue
+        if closure_full:
+            direction = "闭包含完整KK但模块未导入KK业务"
+        else:
+            direction = "模块导入KK业务但闭包不含完整KK"
+        errors.append(f"{row['task']} ({row['module']}): {direction}")
+    return errors
+
+
+class TestTaskModuleKkConsistency:
+    """任务模块是否使用 KK 平台业务，必须与配置闭包是否含完整 KK 保持一致。"""
+
+    def test_current_matrix_matches_runner_module_imports(self):
+        from GameBot.config import config, has_full_kk_platform
+
+        rows = []
+        for toml_path in sorted(_TASKS_DIR.rglob("*.toml")):
+            task_name = TestTaskConfigClosure._task_name(toml_path)
+            module = _runner_module_for_task(task_name)
+            if module is None:
+                continue  # 无一一对应模块的配置不参与该守卫
+            rows.append(
+                {
+                    "task": task_name,
+                    "module": str(module.relative_to(_PROJECT_ROOT)),
+                    "closure_full_kk": has_full_kk_platform(config.load_task(task_name)),
+                    "module_uses_kk": _module_imports_kk_business(module),
+                }
+            )
+        assert rows, "应至少扫描到一个任务模块"
+        errors = _kk_consistency_errors(rows)
+        assert not errors, "任务模块 KK 使用与闭包矩阵不一致:\n" + "\n".join(errors)
+
+    def test_flipped_case_error_message_contains_task_and_direction(self):
+        """故意翻转一个用例时，失败消息应含任务名与不一致方向。"""
+        row = {
+            "task": "war3.jiubing2.tasks.others.fishing",
+            "module": "src/GameBot/runner/tasks/war3/jiubing2/others/fishing.py",
+            "closure_full_kk": False,
+            "module_uses_kk": True,
+        }
+        errors = _kk_consistency_errors([row])
+        assert len(errors) == 1
+        assert "war3.jiubing2.tasks.others.fishing" in errors[0]
+        assert "模块导入KK业务但闭包不含完整KK" in errors[0]

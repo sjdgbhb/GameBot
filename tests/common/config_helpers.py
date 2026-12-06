@@ -3,7 +3,6 @@
 供 tests/unit/ 下所有配置相关测试复用，减少重复代码。
 """
 
-import json
 import shutil
 import tempfile
 import unittest
@@ -80,6 +79,20 @@ inventory = ["A", "B", "C"]
 """,
     )
 
+    # kk/hotkeys.toml — 物品栏快捷键共享实体（纯数据，不带完整 KK 平台配置）
+    write_toml(
+        tmp,
+        "kk/hotkeys.toml",
+        """
+extends = []
+[this]
+inventory_slots = [
+  {slot = 0, hotkey = "1"},
+  {slot = 1, hotkey = "2"},
+]
+""",
+    )
+
     # war3/jiubing2/heroes/mk.toml — 英雄配置
     write_toml(
         tmp,
@@ -114,8 +127,11 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "钓鱼"
-task_times = 5
-loop_interval_time = 2.0
+description = "测试钓鱼任务"
+
+[this.loop]
+count = 5
+interval = 2.0
 """,
     )
 
@@ -128,8 +144,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
 
 [this]
 name = "巡逻拾取"
-task_times = 3
-patrol_rounds = 10
+description = "测试巡逻拾取任务"
+
+[this.loop]
+count = 10
 """,
     )
 
@@ -142,7 +160,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "单局无尽"
-task_times = 1
+description = "测试单局无尽任务"
+
+[this.loop]
+count = 1
 """,
     )
 
@@ -167,23 +188,6 @@ val = 2
     )
 
     return tmp
-
-
-def make_user_config_dir(config_dir: Path, user_config: dict) -> Path:
-    """创建包含 user_configs.json 的临时 project_root，并复制 config 目录。
-
-    :param config_dir: 原始 config 目录
-    :param user_config: user_configs.json 内容字典
-    :return: fake project_root 路径
-    """
-    fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_user_"))
-    fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-    fake_config_dir.mkdir(parents=True)
-    shutil.copytree(config_dir, fake_config_dir, dirs_exist_ok=True)
-
-    user_cfg_path = fake_root / "user_configs.json"
-    user_cfg_path.write_text(json.dumps(user_config), encoding="utf-8")
-    return fake_root
 
 
 class ConfigTestBase(unittest.TestCase):

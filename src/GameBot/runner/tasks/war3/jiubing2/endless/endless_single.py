@@ -60,11 +60,10 @@ class EndlessSingleTask:
         max_level = self.endless_cfg.get("max_level", 100)
         logger.info(f"刷怪楼层：{min_level} -> {max_level}")
         self._progress_callback(f"楼层 {min_level}/{max_level}")
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
-        self.war3.set_client_size(hwnd)
         try:
             with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
                 try:
@@ -81,10 +80,15 @@ def main():
     # 命令行参数可指定变体配置名（如 endless_single_岁月神偷 认领指定玩家窗口）
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.endless.endless_single endless_single_岁月神偷
     task_name = "war3.jiubing2.tasks.endless.endless_single"
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.endless.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.endless.endless_single --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "endless.endless_single")
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名
     target_player = get_task_view(cfg, task_name).get("target_player", "")

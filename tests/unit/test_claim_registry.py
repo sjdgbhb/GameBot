@@ -92,6 +92,78 @@ class TestRegistryFileIO(unittest.TestCase):
             self.assertEqual(len(data["instances"]), 8)
 
 
+class TestCachePathAndClear:
+    """认领缓存路径隔离与清理。"""
+
+    def test_default_registry_path_isolated_in_cache_dir(self, tmp_path, monkeypatch):
+        """默认缓存放 cache 子目录，不与用户配置数据库同级。"""
+        from GameBot.config.store.db import db_path
+        from GameBot.runner.driver.claim_registry import default_registry_path, legacy_registry_path
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        registry = Path(default_registry_path())
+        legacy = Path(legacy_registry_path())
+        database = db_path()
+        assert registry == tmp_path / "GameBot" / "cache" / "claim_registry.json"
+        assert legacy == tmp_path / "GameBot" / "claim_registry.json"
+        assert database == tmp_path / "GameBot" / "db" / "user_config.db"
+        assert registry.parent != database.parent
+
+    def test_clear_claim_cache_deletes_only_claim_files(self, tmp_path, monkeypatch):
+        """清理当前/旧版注册表与临时文件；用户数据库和无关文件保留。"""
+        from GameBot.runner.driver.claim_registry import clear_claim_cache, default_registry_path, legacy_registry_path
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        current = Path(default_registry_path())
+        legacy = Path(legacy_registry_path())
+        current.parent.mkdir(parents=True)
+        current.write_text("{}", encoding="utf-8")
+        current_tmp = current.parent / "claim_registry_abcd.tmp"
+        current_tmp.write_text("tmp", encoding="utf-8")
+        legacy.write_text("{}", encoding="utf-8")
+        legacy_tmp = legacy.parent / "claim_registry_legacy.tmp"
+        legacy_tmp.write_text("tmp", encoding="utf-8")
+        database = legacy.parent / "db" / "user_config.db"
+        database.parent.mkdir(parents=True)
+        database.write_text("db", encoding="utf-8")
+        unrelated = legacy.parent / "other.json"
+        unrelated.write_text("keep", encoding="utf-8")
+
+        deleted = clear_claim_cache()
+
+        assert len(deleted) == 4
+        assert not current.exists()
+        assert not current_tmp.exists()
+        assert not legacy.exists()
+        assert not legacy_tmp.exists()
+        assert database.exists()
+        assert unrelated.exists()
+
+    def test_clear_claim_cache_custom_path(self, tmp_path, monkeypatch):
+        """追加自定义注册表路径时也清理对应文件，并与默认路径去重。"""
+        from GameBot.runner.driver.claim_registry import clear_claim_cache, default_registry_path
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+        custom = tmp_path / "custom" / "claim_registry.json"
+        custom.parent.mkdir(parents=True)
+        custom.write_text("{}", encoding="utf-8")
+        deleted = clear_claim_cache([custom, custom, default_registry_path()])
+        assert str(custom) in deleted
+        assert not custom.exists()
+
+    def test_clear_claim_cache_rejects_non_registry_filename(self, tmp_path, monkeypatch):
+        """防误删：自定义路径文件名不是 claim_registry.json 时拒绝清理。"""
+        from GameBot.runner.driver.claim_registry import clear_claim_cache
+        from GameBot.utils import ClaimError
+
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+        database = tmp_path / "user_config.db"
+        database.write_text("db", encoding="utf-8")
+        with pytest.raises(ClaimError, match="claim_registry.json"):
+            clear_claim_cache([database])
+        assert database.exists()
+
+
 class TestPidAlive(unittest.TestCase):
     """pid_alive 进程存活判定（含僵尸对象边界）。"""
 

@@ -1,0 +1,138 @@
+/* 全局基础样式：仅布局与微调，组件样式由 naive-ui 承担 */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body, #app { height: 100%; overflow: hidden; }
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  background: #151514;
+  color: #eae6dc;
+  font-size: 13.5px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.09); border-radius: 5px; border: 2px solid #151514; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.16); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* 应用两栏布局（左导航 + 中间内容） */
+.app-shell { display: flex; height: 100vh; }
+.app-main { flex: 1; min-width: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+/* 页面公共 */
+.scroll-page {
+  flex: 1; min-height: 0; overflow-y: auto;
+  /* 与任务页 .main-inner 同一几何：全宽 + 相同内边距，各菜单内容页布局统一 */
+  padding: 16px 10px 20px;
+  width: 100%;
+}
+.main-head { display: flex; align-items: center; justify-content: space-between; flex: none; margin-bottom: 14px; }
+.main-title { font-size: 19px; font-weight: 600; letter-spacing: .3px; }
+/* 标题中的账号后缀：次级弱化（方案名为主、账号为辅） */
+.main-title .title-owner { font-size: 14px; font-weight: 600; margin-left: 8px; }
+.main-crumb { font-size: 12px; color: #7a7468; margin-top: 3px; }
+.head-actions { display: flex; gap: 10px; }
+
+/* 卡片头微调 */
+.gb-card-title { font-size: 14px; font-weight: 600; }
+.gb-card-sub { font-size: 11.5px; color: #7a7468; margin-top: 2px; }
+
+/* 表单行（VSCode 设置页密度） */
+.form-row {
+  display: flex; align-items: center; flex-wrap: wrap;
+  min-height: 40px;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  gap: 6px 14px;
+  padding: 3px 0;
+}
+.form-row:last-child { border-bottom: none; }
+.f-label { width: 84px; flex: none; font-size: 13px; color: #eae6dc; display: flex; align-items: center; gap: 7px; }
+.f-ctrl { width: 160px; flex: none; }
+.f-hint { flex: 1 1 140px; font-size: 11.5px; color: #7a7468; line-height: 1.5; }
+/* 字段提示图标（英雄依赖警示/VIP 提示等）：问号灰、警示金，悬停提亮 */
+.hint-icon { margin-left: 5px; color: #d8b86c; vertical-align: -3px; cursor: help; }
+.hint-icon:hover { color: #f0d890; }
+.hint-warn { color: #c8903c; }
+/* 重置层数行：两互斥勾选框 + 提示图标，宽度超出常规 160px 控制区 */
+.reset-ctrl { width: auto; flex: 1; display: flex; align-items: center; gap: 10px; }
+
+/* 风龙技能优先级列表：序号徽章 + 技能下拉 + 排序/删除操作 */
+.wd-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 2px; }
+.wd-row { display: flex; align-items: center; gap: 8px; }
+.wd-row .n-select { flex: 1; }
+.wd-badge {
+  width: 20px; height: 20px; flex: none; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; color: #d8c9a8; background: rgba(200,164,92,.16);
+  border: 1px solid rgba(200,164,92,.3);
+}
+.wd-ops { display: flex; gap: 2px; flex: none; }
+.wd-op {
+  width: 22px; height: 22px; border-radius: 4px; cursor: pointer; user-select: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; color: #a89f8c;
+}
+.wd-op:hover { background: rgba(255,255,255,.08); color: #e8dfc8; }
+.wd-op.disabled { opacity: .3; pointer-events: none; }
+.wd-op-del:hover { color: #e06a6a; }
+.wd-add { align-self: flex-start; margin-top: 2px; }
+.wd-note { font-size: 11.5px; color: #7a7468; line-height: 1.5; }
+
+.mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; white-space: nowrap; }
+
+/* 拖拽路线卡期间全局手型（best-effort：浏览器对 HTML5 拖拽光标有最终话语权） */
+body.route-dragging, body.route-dragging * { cursor: grabbing !important; }
+
+/* 原子任务标签 */
+.atomic-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.atomic-tag { font-size: 12px; color: #9ecbff; background: rgba(99,179,237,0.12); border: 1px solid rgba(99,179,237,0.3); border-radius: 4px; padding: 2px 8px; }
+
+/* 使用说明右上角入口 */
+.usage-info { display: inline-flex; align-items: center; gap: 5px; color: #8f8a7d; cursor: help; margin-right: 12px; align-self: center; }
+.usage-info:hover { color: #c9c4b6; }
+.usage-info-text { font-size: 12px; }
+.usage-text { white-space: pre-line; line-height: 1.6; }
+
+/* 目标装备：横向自适应紧凑单元（名称+数量合并输入） */
+.equip-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.equip-unit { display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; overflow: hidden; background: rgba(255,255,255,.03); transition: border-color .15s; }
+.equip-unit:focus-within { border-color: rgba(99,179,237,.55); }
+.equip-unit.equip-invalid { border-color: rgba(224,108,90,.8); }
+.equip-unit .eu-name { width: 140px; }
+.equip-unit .eu-count { width: 54px; border-left: 1px solid rgba(255,255,255,.08); }
+.equip-unit .eu-del { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: 0 4px; border-radius: 50%; color: #8f8a7d; cursor: pointer; flex: none; }
+.equip-unit .eu-del:hover { color: #e06c5a; background: rgba(224,108,90,.12); }
+
+/* tooltip 限宽换行：长提示自动折行不撑出屏幕 */
+.n-tooltip { max-width: 300px; }
+.n-tooltip .n-tooltip__content, .n-tooltip > div { white-space: normal; word-break: break-all; }
+
+/* 路线依赖缺失警示（与校验错误同一 pill 视觉语言） */
+.route-deps-warn {
+  font-size: 11px; color: #ff8a7a; margin-left: 12px; font-weight: 400;
+  background: #2b2320; border: 1px solid rgba(224,106,106,.6); border-radius: 4px;
+  padding: 2px 8px; white-space: nowrap;
+}
+
+/* 运行模式提示：前后台分行 */
+.rm-line { display: block; line-height: 1.6; }
+.rm-line + .rm-line { margin-top: 6px; }
+
+/* 校验错误统一悬浮标签：不占布局流，带底色描边，绝不像删除线 */
+.field-error, .cell-error {
+  position: absolute; top: calc(100% + 3px); left: 0; z-index: 30;
+  font-size: 11px; color: #ff8a7a; white-space: nowrap; pointer-events: none;
+  background: #2b2320; border: 1px solid rgba(224,106,106,.6); border-radius: 4px;
+  padding: 2px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.4);
+}
+
+/* 内联错误提示（与校验错误同一 pill 视觉语言） */
+.inline-error {
+  font-size: 11px; color: #ff8a7a; margin-left: 8px;
+  background: #2b2320; border: 1px solid rgba(224,106,106,.6); border-radius: 4px;
+  padding: 2px 8px; white-space: nowrap;
+}
+
+/* 校验/警告pill统一⚠前缀（视觉一致性） */
+.field-error::before, .cell-error::before, .inline-error::before, .route-deps-warn::before {
+  content: '⚠ '; font-size: 10px;
+}

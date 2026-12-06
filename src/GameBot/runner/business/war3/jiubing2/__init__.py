@@ -25,6 +25,10 @@ def __getattr__(name):
         from .combat_helper import get_inventory_hotkeys
 
         return get_inventory_hotkeys
+    if name == "inventory_travel_item_keys":
+        from .combat_helper import inventory_travel_item_keys
+
+        return inventory_travel_item_keys
     if name == "EndlessRunner":
         from .endless_runner import EndlessRunner
 
@@ -52,6 +56,7 @@ __all__ = [
     "CombatHelper",
     "get_inventory_hotkey",
     "get_inventory_hotkeys",
+    "inventory_travel_item_keys",
     "EndlessRunner",
     "NearbyCleaner",
 ]

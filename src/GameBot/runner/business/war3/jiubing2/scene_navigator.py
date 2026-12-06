@@ -12,9 +12,10 @@ if TYPE_CHECKING:
     import threading
 
     from GameBot.runner.driver.base import DmClientBase as DmClient
+from GameBot.config import resolve_bind_cfg
 from GameBot.utils import logger
 
-from .combat_helper import get_inventory_hotkey
+from .combat_helper import get_inventory_hotkey, inventory_travel_item_keys
 from .entity_registry import EntityRegistry, ItemTable, scene_anchor_view
 
 
@@ -46,65 +47,118 @@ class SceneNavigator:
         self.palace_cfg = scenes.get("palace", {})
         self._war3 = war3
         self._ui = game_ui
-        items = ItemTable.from_cfg(cfg)
-        self._menethil_scroll_id = items.item_id("menethil_scroll")
-        self._forest_entrance_scroll_id = items.item_id("forest_entrance_scroll")
+        self.items = ItemTable.from_cfg(cfg)
+        self._menethil_scroll_id = self.items.item_id("menethil_scroll")
 
     def enter_palace(self, stop_event: Optional["threading.Event"] = None):
-        """传送到米奈希尔 → 走场景路线至皇宫入口传送圈 → 踩圈转场。
+        """按导航图自动寻路进入皇宫（调用方须已绑定 war3 窗口）。
 
-        使用米奈希尔传送卷轴（key=menethil_scroll）传送到主城，落地后执行场景路线
-        menethil.routes.palace_waygate（复活石 → 皇宫入口传送圈，走段等待取路线 time），
-        再按 edges.teleport.palace_waygate 的 trigger/time 完成转场。
+        当前拓扑下通常推导为：米奈希尔传送卷 → 复活石到皇宫入口路线 → 踩皇宫传送圈。
         """
         logger.info("进入皇宫")
-        hotkey = get_inventory_hotkey(self.hero_cfg, self._menethil_scroll_id)
-        if hotkey:
-            self.dm.key_press_char(hotkey)
-        self._war3.interruptible_wait(self.game_cfg["teleport_time"], stop_event)
-        gt = self.war3_cfg["general_time"]
+        self.travel_to_in_current_binding(
+            "palace.menethil_waygate",
+            start="ingame.*",
+            stop_event=stop_event,
+            label="进入皇宫",
+        )
+
+    def use_travel_item(self, item_ref: str, stop_event: Optional["threading.Event"] = None):
+        """使用背包中的旅行物品（通常为传送卷轴），等待落点转场并居中英雄。"""
+        item = self.items.item(item_ref)
+        hotkey = get_inventory_hotkey(self.hero_cfg, item.id)
+        if not hotkey:
+            raise RuntimeError(f"英雄物品栏未配置旅行物品「{item.name}」（{item.key}）")
+        logger.info(f"使用旅行物品：{item.name}")
+        self.dm.key_press_char(hotkey)
+        wait = max(item.delay or 0, self.game_cfg.get("teleport_time", 0))
+        self._war3.interruptible_wait(wait, stop_event)
         self._war3.center_hero()
-        self._war3.interruptible_wait(gt, stop_event)
+        self._war3.interruptible_wait(self.war3_cfg["general_time"], stop_event)
 
-        # 走段→转场：场景路线 复活石落点 → 皇宫入口传送圈 → 踩圈进皇宫
-        self._route_then_teleport("menethil.palace_waygate", "palace_waygate", stop_event)
+    def _plan_travel(self, destination: str, start: str):
+        """按当前背包旅行物品搜索导航路径，返回注册表与路径。"""
+        registry = EntityRegistry.from_cfg(self._cfg)
+        start_state = registry.parse_state(start)
+        destination_state = registry.parse_state(destination)
+        allowed_items = inventory_travel_item_keys(self.hero_cfg, self.items)
+        return registry, registry.find_path(start_state, destination_state, allowed_items=allowed_items)
 
-    def _route_then_teleport(self, route_ref: str, tid: str, stop_event: Optional["threading.Event"] = None):
-        """路线 → 传送边 拼接：先走场景内路线接近传送圈（等待取路线 time），
-        再按传送边 trigger 完成转场（walk 踩圈只等边 time；click 走近后右键）。"""
-        route = EntityRegistry.from_cfg(self._cfg).route(route_ref)
-        self._war3.walk_points(route.points, stop_event)
-        waygate = self._waygate_point(tid)
-        if waygate.get("trigger") == "walk":
-            self._war3.interruptible_wait(waygate.get("time", 3), stop_event)
-        else:
-            self._war3.go_through_teleport(waygate, stop_event)
+    def _resolve_travel(self, destination: str, start: str, label: Optional[str]):
+        """搜索并记录导航路径，返回注册表、路径与展示标签。"""
+        registry, path = self._plan_travel(destination, start)
+        label = label or f"前往{registry.display(path.destination)}"
+        if not path.edges:
+            return registry, path, label
 
-    def _waygate_point(self, tid: str) -> dict:
-        """传送圈执行数据：edges.teleport 边字段 + 同键锚点的圈坐标。"""
-        edge = self.menethil_cfg.get("edges", {}).get("teleport", {}).get(tid, {})
-        anchor = self.menethil_cfg.get("anchors", {}).get(tid, {})
-        return {
-            **{k: anchor[k] for k in ("mini_coords", "coords") if k in anchor},
-            **edge,
-        }
+        edge_desc = []
+        for edge in path.edges:
+            if edge.kind == "item":
+                edge_desc.append(f"物品:{edge.payload.name}")
+            elif edge.kind == "route":
+                edge_desc.append(f"路线:{edge.ref}")
+            else:
+                edge_desc.append(f"传送:{edge.ref}")
+        logger.info(f"{label}：{' → '.join(edge_desc)}（预计 {path.time:g}s）")
+        return registry, path, label
 
-    def tp_enter_forest_city(self, stop_event: Optional["threading.Event"] = None):
-        """tp 传送至远古森林外围入口 → 走进传送圈进入远古森林（即到达森之城）。
+    def travel_to(
+        self,
+        destination: str,
+        start: str = "ingame.*",
+        stop_event: Optional["threading.Event"] = None,
+        label: Optional[str] = None,
+    ):
+        """自动寻路并执行跨场景移动（自行准备并绑定 war3 窗口）。
 
-        使用远古森林外围入口传送卷轴（key=forest_entrance_scroll）传送，
-        再走进 menethil 场景的 forest_waygate 传送圈。
+        start/destination 使用实体注册表位置写法。任务只声明目的地；物品边、
+        场景内路线边与传送边由 EntityRegistry 组成导航图并搜索最短路径。
+        空路径（已到达目的地范围）不触碰窗口；已在绑定上下文中的调用方使用
+        `travel_to_in_current_binding`，避免嵌套绑定。
         """
-        logger.info("tp 后进入森之城")
-        hotkey = get_inventory_hotkey(self.hero_cfg, self._forest_entrance_scroll_id)
-        if hotkey:
-            self.dm.key_press_char(hotkey)
-        self._war3.interruptible_wait(self.game_cfg["teleport_time"], stop_event)
-        gt = self.war3_cfg["general_time"]
-        self.dm.key_press_char("F1")
-        self._war3.interruptible_wait(gt, stop_event)
-        # 走段→转场：场景路线 森林入口落点 → 森林传送圈 → 踩圈进森之城
-        self._route_then_teleport("menethil.forest_waygate", "forest_waygate", stop_event)
+        registry, path, label = self._resolve_travel(destination, start, label)
+        if not path.edges:
+            logger.info(f"{label}：当前已在目的地范围内，跳过移动")
+            return
+
+        hwnd = self._war3.prepare_game_window()
+        if not hwnd:
+            raise RuntimeError(f"未找到 war3 窗口，{label}失败")
+        with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
+            self._execute_navigation_path(path, registry, stop_event, label)
+
+    def travel_to_in_current_binding(
+        self,
+        destination: str,
+        start: str = "ingame.*",
+        stop_event: Optional["threading.Event"] = None,
+        label: Optional[str] = None,
+    ):
+        """在当前已有 war3 绑定上下文中自动寻路并执行，不重新准备/绑定窗口。"""
+        registry, path, label = self._resolve_travel(destination, start, label)
+        if not path.edges:
+            logger.info(f"{label}：当前已在目的地范围内，跳过移动")
+            return
+        self._execute_navigation_path(path, registry, stop_event, label)
+
+    def _execute_navigation_path(self, path, registry: EntityRegistry, stop_event, label: str):
+        """按搜索路径执行物品/路线/传送边（须在绑定上下文内调用）。"""
+        for edge in path.edges:
+            if edge.kind == "item":
+                self.use_travel_item(edge.ref, stop_event)
+            elif edge.kind == "route":
+                route = edge.payload
+                logger.info(f"{label}：执行路线 {route.ref} → {registry.display(route.to)}")
+                self._war3.walk_points(route.points, stop_event)
+            elif edge.kind == "teleport":
+                point = registry.teleport_point(edge.ref)
+                logger.info(f"{label}：触发传送 {edge.ref}（{point.get('desc', '')}）")
+                if point.get("trigger") == "walk":
+                    self._war3.interruptible_wait(point.get("time", 3), stop_event)
+                else:
+                    self._war3.go_through_teleport(point, stop_event)
+            else:
+                raise RuntimeError(f"{label}包含未知导航边类型 {edge.kind!r}")
 
     # 中文路线名 → menethil.toml 中 anchors.resurrection_stone.skill 英文键名映射
     ROUTE_SCHEME_TO_SKILL_KEY = {

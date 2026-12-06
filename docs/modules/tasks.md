@@ -17,10 +17,10 @@
 - **任务基类**：提供循环执行原子任务的通用骨架
   - 自动装配大漠客户端、业务对象、绑定窗口、预热OCR、启动文字监测
   - 循环调用原子任务，支持进度展示和停止
-- **原子任务**：「走到NPC→接任务→沿路线行动→OCR检测完成→回NPC提交」的最小可复用单元，如城门骚扰、迅猛野兽
+- **原子任务**：「走到NPC→接任务→沿路线行动→OCR检测完成→回NPC提交」的最小可复用单元，如城门骚扰、迅猛野兽、水晶矿区、快速爆破、黑魔
 - **声望任务**：在原子任务循环基础上，按声望上限/每次收益反推循环次数
-- **多原子任务**：一次接取多个原子任务，走共享路线，依次提交
-- **具体任务**：无尽（多局/单局）、钓鱼、巡逻拾取、升级圣痕、每日声望、个人成就
+- **多原子任务**：一次接取多个原子任务，按编排配置 `orchestration.route_segments` 动态组合路线，依次提交
+- **具体任务**：无尽（多局/单局）、钓鱼、巡逻拾取、升级圣痕、每日声望、个人成就、声望钓鱼
 
 ### 脚本控制UI
 - **浮窗**：tkinter 置顶悬浮窗，显示倒计时和运行进度，支持单行/多行进度
@@ -37,15 +37,16 @@
 ## 任务继承体系
 
 ```
-AtomicLoopTask（基类：窗口绑定、OCR预热、原子任务循环）
-├── UpgradeStigmataTask     # 升级圣痕（交替：城门骚扰 + 圣痕升级）
-└── PersonalAchievementTask  # 个人成就（继承多原子任务基类）
+AtomicLoopTask（基类：窗口绑定、OCR预热、单原子任务循环）
+└── MultiAtomicLoopTask（多原子任务/路线片段编排循环）
+    ├── PersonalAchievementTask  # 个人成就
+    └── MultiReputationTask（按声望目标反推次数，消费城市 variant）
+        ├── BlackstoneReputationTask  # 黑石城声望
+        └── ForestReputationTask      # 森之城声望
 
-ReputationTask（继承原子循环基类，增加声望上限反推次数）
-├── BlackstoneReputationTask  # 黑石城声望
-└── ForestReputationTask      # 森之城声望
-
-DailyReputationTask（独立编排类，组合黑石城 + 森之城声望，不继承 ReputationTask）
+UpgradeStigmataTask（继承原子循环基类：机会任务 + 圣痕升级）
+DailyReputationTask（独立编排类：黑石城 → 自动寻路转场 → 森之城）
+IngameSpecialTask（独立编排类：每日声望 → 钓鱼点自动寻路 → 钓鱼）
 
 EndlessTask / EndlessSingleTask（独立类，不继承原子循环基类）
 FishingTask / PatrolLootTask（独立类）
@@ -90,12 +91,13 @@ Web 入口通过推导模块路径直接启动任务子进程，两者都调用 
 ## 配置约定
 
 任务配置位于 `config/data/war3/jiubing2/tasks/` 下，按类别分目录：
-- `atomic/` — 原子任务（迅猛野兽/城门骚扰/毒蛇/蛇蛋/小炎蛇）
+- `atomic/` — 原子任务（迅猛野兽/黑魔/城门骚扰/水晶矿区/快速爆破/毒蛇/蛇蛋/小炎蛇）
 - `endless/` — 无尽任务（多局/单局）
 - `wind_dragon/` — 风龙类任务（圣骑士风龙/通用风龙挂机）
 - `others/` — 其他任务（钓鱼/巡逻拾取/升级圣痕）
 - `reputation/` — 声望任务（每日/黑石城/森之城）
 - `achievements/` — 成就任务（个人）
+- `festival/` — 节日活动（声望钓鱼）
 
 每个任务 TOML 通过 `extends` 声明继承（通常包含 `war3.jiubing2`、`heroes.xxx`
 和 `scenes.xxx`），任务数据写在 `[this]` 下；`name` 是文件级控制键（显示名），

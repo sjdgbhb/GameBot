@@ -22,6 +22,7 @@ class SwiftBeastTask(AtomicTaskBase):
     _task_label = "迅猛野兽"
     _walk_offset = [0, 100]
     _task_grid_key = "beast_grid"
+    _npc_key = "forest_city.diana"
 
     @property
     def _npc(self) -> dict:
@@ -57,13 +58,11 @@ def main():
         ui = GameUI(dm, war3_cfg, hero_cfg, cfg, war3)
         combat = CombatHelper(dm, war3_cfg, hero_cfg, cfg, war3)
 
-        # 按绑定模式查找 war3 窗口（后台模式不要求前台）
-        hwnd = war3.find_game_window()
+        # 统一入口：按绑定模式查找/认领窗口，并在绑定前按需对齐客户区尺寸
+        hwnd = war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        war3.set_client_size(hwnd)
         with dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(war3_cfg)):
             # 预热 OCR 子进程（仅需 OCR，不加载 AI 模型），避免占用 wait_for_text 超时
             get_inference_client(load_chest=False, load_combat=False)

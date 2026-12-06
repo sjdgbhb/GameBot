@@ -1,0 +1,4920 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": 0,
+   "key": "pickup",
+   "name": "拾取",
+   "cd": 0,
+   "need_target": false
+  },
+  {
+   "id": 1,
+   "key": "hp_potion",
+   "name": "血瓶",
+   "cd": 32,
+   "need_target": false
+  },
+  {
+   "id": 2,
+   "key": "mp_potion",
+   "name": "蓝瓶",
+   "cd": 32,
+   "need_target": false
+  },
+  {
+   "id": 3,
+   "key": "invincible",
+   "name": "无敌",
+   "cd": 62,
+   "need_target": false
+  },
+  {
+   "id": 4,
+   "key": "menethil_scroll",
+   "name": "米奈希尔传送卷轴",
+   "cd": 32,
+   "delay": 4,
+   "landing": "menethil.resurrection_stone",
+   "need_target": false
+  },
+  {
+   "id": 5,
+   "key": "forest_entrance_scroll",
+   "name": "远古森林外围入口传送卷轴",
+   "cd": 32,
+   "delay": 4,
+   "landing": "menethil.forest_entrance",
+   "need_target": false
+  },
+  {
+   "id": 6,
+   "key": "blink_dagger",
+   "name": "跳刀",
+   "cd": 62,
+   "need_target": true
+  },
+  {
+   "id": 7,
+   "key": "fishing_rod",
+   "name": "鱼竿",
+   "cd": 3,
+   "need_target": false
+  },
+  {
+   "id": 8,
+   "key": "crystal",
+   "name": "水晶（黄）",
+   "cd": 62,
+   "need_target": false
+  },
+  {
+   "id": 9,
+   "key": "pet_food",
+   "name": "宠物食物",
+   "cd": 0,
+   "need_target": false
+  },
+  {
+   "id": 10,
+   "key": "kami_village_scroll",
+   "name": "卡米村传送卷轴",
+   "cd": 32,
+   "delay": 4,
+   "landing": "kami_village.kami_landing",
+   "todo": [
+    "cd",
+    "delay"
+   ],
+   "need_target": false
+  }
+ ],
+ "heroes": {
+  "archer": {
+   "name": "弓箭手",
+   "floor_key": "P",
+   "load_save": "-load1",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "assassin": {
+   "name": "刺客",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "berserker": {
+   "name": "狂战士",
+   "floor_key": "P",
+   "load_save": "-load1",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 3
+    },
+    {
+     "slot": 2,
+     "item_id": 4
+    },
+    {
+     "slot": 3,
+     "item_id": 6
+    },
+    {
+     "slot": 4,
+     "item_id": 9
+    },
+    {
+     "slot": 5,
+     "item_id": 0
+    }
+   ],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "战争号角/兽神之力",
+     "key": "Q",
+     "target_type": "self"
+    },
+    {
+     "id": 1,
+     "desc": "狂怒击",
+     "key": "W",
+     "target_type": "enemy",
+     "position": "target"
+    },
+    {
+     "id": 2,
+     "desc": "毁灭风暴",
+     "key": "R",
+     "target_type": "self"
+    },
+    {
+     "id": 3,
+     "desc": "狂暴杀戮",
+     "key": "T",
+     "target_type": "self"
+    }
+   ],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "carver": {
+   "name": "刻师傅",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "dk": {
+   "name": "死骑",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "druid": {
+   "name": "德鲁伊",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "elementalist": {
+   "name": "元素法师",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "engineer": {
+   "name": "构造师",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 2
+    },
+    {
+     "slot": 5,
+     "item_id": 0
+    }
+   ],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "法术重构",
+     "key": "Q",
+     "target_type": "self"
+    },
+    {
+     "id": 1,
+     "desc": "火焰冲击（火）",
+     "key": "W",
+     "target_type": "enemy",
+     "position": "target",
+     "level": 1,
+     "elements": [
+      "火"
+     ]
+    },
+    {
+     "id": 2,
+     "desc": "阿科玛强酸吐息（水火）",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "水",
+      "火"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 3,
+     "desc": "灼热岩盾（土火）",
+     "key": "W",
+     "target_type": "self",
+     "level": 2,
+     "elements": [
+      "土",
+      "火"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 4,
+     "desc": "灼热之风（气火）",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "气",
+      "火"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 5,
+     "desc": "复苏之光（水土火）",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "水",
+      "土",
+      "火"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 6,
+     "desc": "精神风暴（水气火）",
+     "key": "W",
+     "target_type": "self",
+     "level": 3,
+     "elements": [
+      "水",
+      "气",
+      "火"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 7,
+     "desc": "流星陨落（土气火）",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "土",
+      "气",
+      "火"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 8,
+     "desc": "寒天之钉（水土气火）",
+     "key": "W",
+     "target_type": "enemy",
+     "position": "target",
+     "level": 4,
+     "elements": [
+      "水",
+      "土",
+      "气",
+      "火"
+     ],
+     "first_element": "水",
+     "fixed_key": true
+    },
+    {
+     "id": 9,
+     "desc": "奇点裂隙（土水气火）",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 4,
+     "elements": [
+      "土",
+      "水",
+      "气",
+      "火"
+     ],
+     "first_element": "土",
+     "fixed_key": true
+    },
+    {
+     "id": 10,
+     "desc": "雷云风暴（气水土火）",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 4,
+     "elements": [
+      "气",
+      "水",
+      "土",
+      "火"
+     ],
+     "first_element": "气",
+     "fixed_key": true
+    },
+    {
+     "id": 11,
+     "desc": "寒冰爆破（水）",
+     "key": "E",
+     "target_type": "enemy",
+     "position": "target",
+     "level": 1,
+     "elements": [
+      "水"
+     ]
+    },
+    {
+     "id": 12,
+     "desc": "阿科玛强酸吐息（火水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "火",
+      "水"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 13,
+     "desc": "土龙波动（土水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "土",
+      "水"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 14,
+     "desc": "寒冰之环（气水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "气",
+      "水"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 15,
+     "desc": "复苏之光（火土水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "火",
+      "土",
+      "水"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 16,
+     "desc": "精神风暴（火气水）",
+     "key": "E",
+     "target_type": "self",
+     "level": 3,
+     "elements": [
+      "火",
+      "气",
+      "水"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 17,
+     "desc": "魔力火墙（土气水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "土",
+      "气",
+      "水"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 18,
+     "desc": "奇点裂隙（土火气水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 4,
+     "elements": [
+      "土",
+      "火",
+      "气",
+      "水"
+     ],
+     "first_element": "土",
+     "fixed_key": true
+    },
+    {
+     "id": 19,
+     "desc": "雷云风暴（气火土水）",
+     "key": "E",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 4,
+     "elements": [
+      "气",
+      "火",
+      "土",
+      "水"
+     ],
+     "first_element": "气",
+     "fixed_key": true
+    },
+    {
+     "id": 20,
+     "desc": "燃烧之怒（火土气水）",
+     "key": "E",
+     "target_type": "self",
+     "level": 4,
+     "elements": [
+      "火",
+      "土",
+      "气",
+      "水"
+     ],
+     "first_element": "火",
+     "fixed_key": true
+    },
+    {
+     "id": 21,
+     "desc": "岩石投掷（土）",
+     "key": "R",
+     "target_type": "self",
+     "level": 1,
+     "elements": [
+      "土"
+     ]
+    },
+    {
+     "id": 22,
+     "desc": "灼热岩盾（火土）",
+     "key": "R",
+     "target_type": "self",
+     "level": 2,
+     "elements": [
+      "火",
+      "土"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 23,
+     "desc": "土龙波动（水土）",
+     "key": "R",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "水",
+      "土"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 24,
+     "desc": "奥古斯振波（气土）",
+     "key": "R",
+     "target_type": "self",
+     "level": 2,
+     "elements": [
+      "气",
+      "土"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 25,
+     "desc": "复苏之光（火水土）",
+     "key": "R",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "火",
+      "水",
+      "土"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 26,
+     "desc": "流星陨落（火气土）",
+     "key": "R",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "火",
+      "气",
+      "土"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 27,
+     "desc": "魔力火墙（水气土）",
+     "key": "R",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "水",
+      "气",
+      "土"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 28,
+     "desc": "寒天之钉（水火气土）",
+     "key": "R",
+     "target_type": "enemy",
+     "position": "target",
+     "level": 4,
+     "elements": [
+      "水",
+      "火",
+      "气",
+      "土"
+     ],
+     "first_element": "水",
+     "fixed_key": true
+    },
+    {
+     "id": 29,
+     "desc": "雷云风暴（气火水土）",
+     "key": "R",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 4,
+     "elements": [
+      "气",
+      "火",
+      "水",
+      "土"
+     ],
+     "first_element": "气",
+     "fixed_key": true
+    },
+    {
+     "id": 30,
+     "desc": "燃烧之怒（火水气土）",
+     "key": "R",
+     "target_type": "self",
+     "level": 4,
+     "elements": [
+      "火",
+      "水",
+      "气",
+      "土"
+     ],
+     "first_element": "火",
+     "fixed_key": true
+    },
+    {
+     "id": 31,
+     "desc": "飓风扫荡（气）",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 1,
+     "elements": [
+      "气"
+     ]
+    },
+    {
+     "id": 32,
+     "desc": "灼热之风（火气）",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "火",
+      "气"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 33,
+     "desc": "寒冰之环（水气）",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 2,
+     "elements": [
+      "水",
+      "气"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 34,
+     "desc": "奥古斯振波（土气）",
+     "key": "T",
+     "target_type": "self",
+     "level": 2,
+     "elements": [
+      "土",
+      "气"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 35,
+     "desc": "精神风暴（火水气）",
+     "key": "T",
+     "target_type": "self",
+     "level": 3,
+     "elements": [
+      "火",
+      "水",
+      "气"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 36,
+     "desc": "流星陨落（火土气）",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "火",
+      "土",
+      "气"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 37,
+     "desc": "魔力火墙（水土气）",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 3,
+     "elements": [
+      "水",
+      "土",
+      "气"
+     ],
+     "fixed_key": true
+    },
+    {
+     "id": 38,
+     "desc": "寒天之钉（水火土气）",
+     "key": "T",
+     "target_type": "enemy",
+     "position": "target",
+     "level": 4,
+     "elements": [
+      "水",
+      "火",
+      "土",
+      "气"
+     ],
+     "first_element": "水",
+     "fixed_key": true
+    },
+    {
+     "id": 39,
+     "desc": "奇点裂隙（土火水气）",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "level": 4,
+     "elements": [
+      "土",
+      "火",
+      "水",
+      "气"
+     ],
+     "first_element": "土",
+     "fixed_key": true
+    },
+    {
+     "id": 40,
+     "desc": "燃烧之怒（火水土气）",
+     "key": "T",
+     "target_type": "self",
+     "level": 4,
+     "elements": [
+      "火",
+      "水",
+      "土",
+      "气"
+     ],
+     "first_element": "火",
+     "fixed_key": true
+    }
+   ],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "guardian": {
+   "name": "盾卫",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "hxd": {
+   "name": "异界之人",
+   "floor_key": "O",
+   "load_save": "-load3",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 8
+    },
+    {
+     "slot": 2,
+     "item_id": 4
+    },
+    {
+     "slot": 3,
+     "item_id": 6
+    },
+    {
+     "slot": 4,
+     "item_id": 9
+    },
+    {
+     "slot": 5,
+     "item_id": 0
+    }
+   ],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "轨道炮",
+     "key": "Q",
+     "target_type": "ground",
+     "position": "target_area"
+    },
+    {
+     "id": 1,
+     "desc": "等离子模块",
+     "key": "W",
+     "target_type": "passive",
+     "learn_pos": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": 2,
+     "desc": "磁轨模块",
+     "key": "W",
+     "target_type": "passive",
+     "learn_pos": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": 3,
+     "desc": "电浆模块",
+     "key": "W",
+     "target_type": "passive",
+     "learn_pos": [
+      1,
+      3
+     ]
+    },
+    {
+     "id": 4,
+     "desc": "测距透镜",
+     "key": "E",
+     "target_type": "passive",
+     "learn_pos": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": 5,
+     "desc": "幽灵面罩",
+     "key": "E",
+     "target_type": "passive",
+     "learn_pos": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": 6,
+     "desc": "脑控装置",
+     "key": "E",
+     "target_type": "passive",
+     "learn_pos": [
+      1,
+      3
+     ]
+    },
+    {
+     "id": 7,
+     "desc": "相位作战服",
+     "key": "R",
+     "target_type": "self",
+     "learn_pos": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": 8,
+     "desc": "强袭作战服",
+     "key": "R",
+     "target_type": "self",
+     "learn_pos": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": 9,
+     "desc": "阿波罗作战服",
+     "key": "R",
+     "target_type": "self",
+     "learn_pos": [
+      1,
+      3
+     ]
+    },
+    {
+     "id": 10,
+     "desc": "舰队信标",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area",
+     "learn_pos": [
+      1,
+      1
+     ]
+    }
+   ],
+   "stigmata": {
+    "is_open": true,
+    "use_index": 1
+   },
+   "card": {
+    "is_open": true,
+    "use_index": [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      4,
+      5
+     ]
+    ]
+   },
+   "shard": {
+    "is_open": true,
+    "is_resonance": true,
+    "is_absorb": true,
+    "max_pages": 3,
+    "use_index": [
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "absorb_index": [
+     1,
+     1
+    ]
+   }
+  },
+  "ifrit": {
+   "name": "炎魔",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "lancer": {
+   "name": "枪斗",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 1
+    },
+    {
+     "slot": 2,
+     "item_id": 4
+    },
+    {
+     "slot": 3,
+     "item_id": 1
+    },
+    {
+     "slot": 4,
+     "item_id": 9
+    },
+    {
+     "slot": 5,
+     "item_id": 0
+    }
+   ],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "mk": {
+   "name": "山丘之王",
+   "floor_key": "P",
+   "load_save": "-load1",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 3
+    },
+    {
+     "slot": 2,
+     "item_id": 4
+    },
+    {
+     "slot": 3,
+     "item_id": 6
+    },
+    {
+     "slot": 4,
+     "item_id": 9
+    },
+    {
+     "slot": 5,
+     "item_id": 0
+    }
+   ],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "岩石形态",
+     "key": "Q",
+     "target_type": "self"
+    },
+    {
+     "id": 1,
+     "desc": "雷霆之怒",
+     "key": "Q",
+     "target_type": "self",
+     "image": "mk_skill_q_thunder.bmp"
+    },
+    {
+     "id": 2,
+     "desc": "毁灭狂暴",
+     "key": "T",
+     "target_type": "self",
+     "image": "mk_skill_t_rampage.bmp"
+    }
+   ],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "moe": {
+   "name": "萌萌哒",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "moon_rider": {
+   "name": "月骑",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 5
+    },
+    {
+     "slot": 2,
+     "item_id": 4
+    },
+    {
+     "slot": 3,
+     "item_id": 3
+    },
+    {
+     "slot": 4,
+     "item_id": 9
+    }
+   ],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "回旋利刃",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area"
+    },
+    {
+     "id": 1,
+     "desc": "跳跃",
+     "key": "W",
+     "target_type": "self"
+    }
+   ],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "musketeer": {
+   "name": "火枪",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "paladin": {
+   "name": "圣骑士",
+   "floor_key": "P",
+   "load_save": "-load2",
+   "inventory": [
+    {
+     "slot": 4,
+     "item_id": 5
+    }
+   ],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "降临",
+     "key": "Q",
+     "target_type": "self",
+     "image": "paladin_skill_q_advent.bmp"
+    },
+    {
+     "id": 1,
+     "desc": "光明礼赞",
+     "key": "W",
+     "target_type": "ground",
+     "position": "target_area",
+     "image": "paladin_skill_w_hymn.bmp"
+    },
+    {
+     "id": 2,
+     "desc": "圣光闪耀",
+     "key": "W",
+     "target_type": "ally",
+     "position": "target"
+    },
+    {
+     "id": 3,
+     "desc": "祝福之锤",
+     "key": "W",
+     "target_type": "self"
+    },
+    {
+     "id": 4,
+     "desc": "辉耀之盾",
+     "key": "R",
+     "target_type": "self"
+    },
+    {
+     "id": 5,
+     "desc": "牺牲",
+     "key": "R",
+     "target_type": "ally",
+     "position": "target"
+    },
+    {
+     "id": 6,
+     "desc": "神圣复仇",
+     "key": "T",
+     "target_type": "self",
+     "image": "paladin_skill_t_vengeance.bmp"
+    },
+    {
+     "id": 7,
+     "desc": "生命甲胄",
+     "key": "T",
+     "target_type": "ally",
+     "position": "target"
+    },
+    {
+     "id": 8,
+     "desc": "天堂拳",
+     "key": "T",
+     "target_type": "ground",
+     "position": "target_area"
+    }
+   ],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "pastor": {
+   "name": "牧师",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "pugilist": {
+   "name": "拳师",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "shaman": {
+   "name": "萨满",
+   "floor_key": "O",
+   "load_save": "",
+   "inventory": [],
+   "skills": [
+    {
+     "id": 0,
+     "desc": "嗜血",
+     "key": "Q",
+     "target_type": "self",
+     "image": "shaman_skill_q_bloodlust.bmp"
+    },
+    {
+     "id": 1,
+     "desc": "岗哨图腾",
+     "key": "W",
+     "target_type": "target_area",
+     "image": "shaman_skill_w_sentry.bmp"
+    },
+    {
+     "id": 4,
+     "desc": "闪电护盾",
+     "key": "E",
+     "grid": [
+      3,
+      3
+     ],
+     "target_type": "self",
+     "image": "shaman_skill_e_lightning_shield.bmp"
+    }
+   ],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "spellblade": {
+   "name": "魔剑士",
+   "floor_key": "P",
+   "load_save": "-load1",
+   "inventory": [
+    {
+     "slot": 0,
+     "item_id": 1
+    },
+    {
+     "slot": 1,
+     "item_id": 3
+    },
+    {
+     "slot": 2,
+     "item_id": 4
+    },
+    {
+     "slot": 3,
+     "item_id": 6
+    },
+    {
+     "slot": 4,
+     "item_id": 9
+    },
+    {
+     "slot": 5,
+     "item_id": 0
+    }
+   ],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  },
+  "warlock": {
+   "name": "术士",
+   "floor_key": "P",
+   "load_save": "",
+   "inventory": [],
+   "skills": [],
+   "stigmata": {},
+   "card": {},
+   "shard": {}
+  }
+ },
+ "scenes": [
+  {
+   "key": "blackstone_city",
+   "name": "黑石城"
+  },
+  {
+   "key": "forest_city",
+   "name": "森之城"
+  },
+  {
+   "key": "kami_village",
+   "name": "卡米村"
+  },
+  {
+   "key": "menethil",
+   "name": "米奈希尔"
+  },
+  {
+   "key": "palace",
+   "name": "皇宫"
+  },
+  {
+   "key": "tavern",
+   "name": "酒馆"
+  },
+  {
+   "key": "wind_dragon",
+   "name": "风龙"
+  }
+ ],
+ "atomic_tasks": [
+  {
+   "key": "black_magic",
+   "name": "黑魔",
+   "scene_key": "forest_city",
+   "route": "black_magic",
+   "npc_anchor": "druid_high_priest"
+  },
+  {
+   "key": "blackstone_gate_harassment",
+   "name": "城门骚扰",
+   "scene_key": "blackstone_city",
+   "route": "blackstone_gate_harassment",
+   "npc_anchor": "guard_captain"
+  },
+  {
+   "key": "crystal_mining",
+   "name": "水晶矿区",
+   "scene_key": "blackstone_city",
+   "route": "crystal_mining",
+   "npc_anchor": "crystal_mining_leader"
+  },
+  {
+   "key": "little_flame_snake",
+   "name": "小炎蛇（LV4）",
+   "scene_key": "kami_village",
+   "route": "little_flame_snake",
+   "npc_anchor": ""
+  },
+  {
+   "key": "quick_demolition",
+   "name": "快速爆破",
+   "scene_key": "blackstone_city",
+   "route": "crystal_mining",
+   "npc_anchor": "crystal_mining_leader"
+  },
+  {
+   "key": "snake_egg",
+   "name": "蛇蛋",
+   "scene_key": "kami_village",
+   "route": "venomous_snake",
+   "npc_anchor": ""
+  },
+  {
+   "key": "swift_beast",
+   "name": "迅猛野兽",
+   "scene_key": "forest_city",
+   "route": "swift_beast",
+   "npc_anchor": "diana"
+  },
+  {
+   "key": "venomous_snake",
+   "name": "毒蛇",
+   "scene_key": "kami_village",
+   "route": "venomous_snake",
+   "npc_anchor": ""
+  }
+ ],
+ "game": {
+  "difficulty_keywords": [
+   "普通",
+   "困难",
+   "噩梦",
+   "地狱",
+   "诸神",
+   "折磨"
+  ]
+ },
+ "tasks": {
+  "endless": {
+   "task": "war3.jiubing2.tasks.endless.endless",
+   "name": "多局无尽",
+   "hero_key": "hxd",
+   "hero_name": "异界之人",
+   "view": {
+    "name": "多局无尽",
+    "route": "endless_main",
+    "min_level": 15,
+    "max_level": 46,
+    "refresh_timer": 20,
+    "use_shard_floor": 20,
+    "drink_floor": 20,
+    "pet_feed_interval": 100,
+    "boss_death_text": "开始挑战",
+    "boss_death_timeout": 60,
+    "skills": [
+     {
+      "skill": "轨道炮"
+     },
+     {
+      "skill": "等离子模块"
+     },
+     {
+      "skill": "脑控装置"
+     },
+     {
+      "skill": "相位作战服"
+     },
+     {
+      "skill": "舰队信标"
+     }
+    ],
+    "description": "循环进行多局无尽模式，每局按配置难度和层数挂机。",
+    "loop": {
+     "interval": 5,
+     "count": 8
+    },
+    "points": [
+     {
+      "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
+      "mini_coords": [
+       302,
+       897
+      ],
+      "coords": [
+       1482,
+       439
+      ],
+      "time": 3,
+      "entrance_to_start_time": 30,
+      "walk_mode": 0,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "4点位置",
+      "mini_coords": [
+       272,
+       962
+      ],
+      "coords": [
+       1802,
+       291
+      ],
+      "time": 8,
+      "walk_mode": 2
+     },
+     {
+      "desc": "5点",
+      "mini_coords": [
+       272,
+       962
+      ],
+      "coords": [
+       1401,
+       684
+      ],
+      "time": 8,
+      "walk_mode": 1
+     },
+     {
+      "desc": "5点坡道附近",
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       1357,
+       641
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "5点坡道下方靠地图中间墙边",
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       827,
+       534
+      ],
+      "time": 8,
+      "walk_mode": 1,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "5点坡道下方靠地图中间高台",
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       833,
+       243
+      ],
+      "time": 4,
+      "walk_mode": 0,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         882,
+         149
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "5点坡道下方靠地图下方",
+      "mini_coords": [
+       272,
+       962
+      ],
+      "coords": [
+       435,
+       422
+      ],
+      "time": 9,
+      "walk_mode": 1,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "6点",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1700,
+       716
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "6点（向上移动到地图中间坡道下）",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1244,
+       336
+      ],
+      "time": 15,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         1138,
+         285
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "6点半（坡道下）",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1340,
+       763
+      ],
+      "time": 3,
+      "walk_mode": 0
+     },
+     {
+      "desc": "8点",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       20,
+       582
+      ],
+      "time": 12,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "10点（石笋下坡处）的中途，大概还在高台上",
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       696,
+       196
+      ],
+      "time": 9,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "10点（石笋下坡处）",
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       696,
+       196
+      ],
+      "time": 12,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "中间上方台阶处（去往12点位置方向）",
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       1450,
+       450
+      ],
+      "time": 8,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         1631,
+         595
+        ]
+       }
+      ]
+     },
+     {
+      "desc": "12点石笋",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       718,
+       459
+      ],
+      "time": 12,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "12点门",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       479,
+       111
+      ],
+      "time": 5,
+      "walk_mode": 2
+     },
+     {
+      "desc": "1点",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       1548,
+       202
+      ],
+      "time": 6,
+      "walk_mode": 2
+     },
+     {
+      "desc": "1点下方桥上",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       1210,
+       534
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "boss右侧第一台阶平台附近",
+      "mini_coords": [
+       150,
+       897
+      ],
+      "coords": [
+       1656,
+       370
+      ],
+      "time": 14,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 8
+       },
+       {
+        "type": "msg",
+        "content": "-del"
+       }
+      ]
+     },
+     {
+      "desc": "技能施放位置（下台阶，boss右侧）",
+      "mini_coords": [
+       150,
+       897
+      ],
+      "coords": [
+       1340,
+       370
+      ],
+      "time": 1.5,
+      "walk_mode": 0,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "轨道炮",
+        "target_coords": [
+         1160,
+         550
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         1160,
+         550
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       },
+       {
+        "type": "item",
+        "coords": [
+         1660,
+         360
+        ],
+        "item_id": 6
+       }
+      ]
+     },
+     {
+      "desc": "3点（无尽刷怪循环起点）",
+      "mini_coords": [
+       302,
+       897
+      ],
+      "coords": [
+       1482,
+       439
+      ],
+      "time": 8,
+      "entrance_to_start_time": 30,
+      "walk_mode": 0
+     }
+    ],
+    "difficulty": "普通",
+    "wait_time": 180
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "background"
+   },
+   "hero": {
+    "name": "异界之人",
+    "floor_key": "O",
+    "load_save": "-load3",
+    "inventory": [
+     {
+      "slot": 0,
+      "item_id": 1
+     },
+     {
+      "slot": 1,
+      "item_id": 8
+     },
+     {
+      "slot": 2,
+      "item_id": 4
+     },
+     {
+      "slot": 3,
+      "item_id": 6
+     },
+     {
+      "slot": 4,
+      "item_id": 9
+     },
+     {
+      "slot": 5,
+      "item_id": 0
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "轨道炮",
+      "key": "Q",
+      "target_type": "ground",
+      "position": "target_area"
+     },
+     {
+      "id": 1,
+      "desc": "等离子模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "desc": "磁轨模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 3,
+      "desc": "电浆模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 4,
+      "desc": "测距透镜",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 5,
+      "desc": "幽灵面罩",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 6,
+      "desc": "脑控装置",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 7,
+      "desc": "相位作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 8,
+      "desc": "强袭作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 9,
+      "desc": "阿波罗作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 10,
+      "desc": "舰队信标",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area",
+      "learn_pos": [
+       1,
+       1
+      ]
+     }
+    ],
+    "stigmata": {
+     "is_open": true,
+     "use_index": 1
+    },
+    "card": {
+     "is_open": true,
+     "use_index": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       5,
+       5
+      ],
+      [
+       4,
+       5
+      ]
+     ]
+    },
+    "shard": {
+     "is_open": true,
+     "is_resonance": true,
+     "is_absorb": false,
+     "max_pages": 3,
+     "use_index": [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       1,
+       4
+      ],
+      [
+       3,
+       1
+      ]
+     ],
+     "absorb_index": [
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "endless_single": {
+   "task": "war3.jiubing2.tasks.endless.endless_single",
+   "name": "局内无尽",
+   "hero_key": "hxd",
+   "hero_name": "异界之人",
+   "view": {
+    "name": "局内无尽",
+    "route": "endless_main",
+    "min_level": 15,
+    "max_level": 46,
+    "refresh_timer": 20,
+    "use_shard_floor": 20,
+    "drink_floor": 20,
+    "pet_feed_interval": 100,
+    "boss_death_text": "开始挑战",
+    "boss_death_timeout": 60,
+    "skills": [
+     {
+      "skill": "轨道炮"
+     },
+     {
+      "skill": "等离子模块"
+     },
+     {
+      "skill": "脑控装置"
+     },
+     {
+      "skill": "相位作战服"
+     },
+     {
+      "skill": "舰队信标"
+     }
+    ],
+    "description": "在单局无尽模式内按楼层循环推进、补给并挑战 Boss。",
+    "loop": {
+     "interval": 5
+    },
+    "points": [
+     {
+      "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
+      "mini_coords": [
+       302,
+       897
+      ],
+      "coords": [
+       1482,
+       439
+      ],
+      "time": 3,
+      "entrance_to_start_time": 30,
+      "walk_mode": 0,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "4点位置",
+      "mini_coords": [
+       272,
+       962
+      ],
+      "coords": [
+       1802,
+       291
+      ],
+      "time": 8,
+      "walk_mode": 2
+     },
+     {
+      "desc": "5点",
+      "mini_coords": [
+       272,
+       962
+      ],
+      "coords": [
+       1401,
+       684
+      ],
+      "time": 8,
+      "walk_mode": 1
+     },
+     {
+      "desc": "5点坡道附近",
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       1357,
+       641
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "5点坡道下方靠地图中间墙边",
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       827,
+       534
+      ],
+      "time": 8,
+      "walk_mode": 1,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "5点坡道下方靠地图中间高台",
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       833,
+       243
+      ],
+      "time": 4,
+      "walk_mode": 0,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         882,
+         149
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "5点坡道下方靠地图下方",
+      "mini_coords": [
+       272,
+       962
+      ],
+      "coords": [
+       435,
+       422
+      ],
+      "time": 9,
+      "walk_mode": 1,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "6点",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1700,
+       716
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "6点（向上移动到地图中间坡道下）",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1244,
+       336
+      ],
+      "time": 15,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         1138,
+         285
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "6点半（坡道下）",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1340,
+       763
+      ],
+      "time": 3,
+      "walk_mode": 0
+     },
+     {
+      "desc": "8点",
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       20,
+       582
+      ],
+      "time": 12,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "10点（石笋下坡处）的中途，大概还在高台上",
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       696,
+       196
+      ],
+      "time": 9,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "10点（石笋下坡处）",
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       696,
+       196
+      ],
+      "time": 12,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ]
+     },
+     {
+      "desc": "中间上方台阶处（去往12点位置方向）",
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       1450,
+       450
+      ],
+      "time": 8,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         1631,
+         595
+        ]
+       }
+      ]
+     },
+     {
+      "desc": "12点石笋",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       718,
+       459
+      ],
+      "time": 12,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ]
+     },
+     {
+      "desc": "12点门",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       479,
+       111
+      ],
+      "time": 5,
+      "walk_mode": 2
+     },
+     {
+      "desc": "1点",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       1548,
+       202
+      ],
+      "time": 6,
+      "walk_mode": 2
+     },
+     {
+      "desc": "1点下方桥上",
+      "mini_coords": [
+       281,
+       845
+      ],
+      "coords": [
+       1210,
+       534
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "boss右侧第一台阶平台附近",
+      "mini_coords": [
+       150,
+       897
+      ],
+      "coords": [
+       1656,
+       370
+      ],
+      "time": 14,
+      "walk_mode": 2,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 8
+       },
+       {
+        "type": "msg",
+        "content": "-del"
+       }
+      ]
+     },
+     {
+      "desc": "技能施放位置（下台阶，boss右侧）",
+      "mini_coords": [
+       150,
+       897
+      ],
+      "coords": [
+       1340,
+       370
+      ],
+      "time": 1.5,
+      "walk_mode": 0,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "轨道炮",
+        "target_coords": [
+         1160,
+         550
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "舰队信标",
+        "target_coords": [
+         1160,
+         550
+        ]
+       },
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       },
+       {
+        "type": "item",
+        "coords": [
+         1660,
+         360
+        ],
+        "item_id": 6
+       }
+      ]
+     },
+     {
+      "desc": "3点（无尽刷怪循环起点）",
+      "mini_coords": [
+       302,
+       897
+      ],
+      "coords": [
+       1482,
+       439
+      ],
+      "time": 8,
+      "entrance_to_start_time": 30,
+      "walk_mode": 0
+     }
+    ]
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "异界之人",
+    "floor_key": "O",
+    "load_save": "-load3",
+    "inventory": [
+     {
+      "slot": 0,
+      "item_id": 1
+     },
+     {
+      "slot": 1,
+      "item_id": 8
+     },
+     {
+      "slot": 2,
+      "item_id": 4
+     },
+     {
+      "slot": 3,
+      "item_id": 6
+     },
+     {
+      "slot": 4,
+      "item_id": 9
+     },
+     {
+      "slot": 5,
+      "item_id": 0
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "轨道炮",
+      "key": "Q",
+      "target_type": "ground",
+      "position": "target_area"
+     },
+     {
+      "id": 1,
+      "desc": "等离子模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "desc": "磁轨模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 3,
+      "desc": "电浆模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 4,
+      "desc": "测距透镜",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 5,
+      "desc": "幽灵面罩",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 6,
+      "desc": "脑控装置",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 7,
+      "desc": "相位作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 8,
+      "desc": "强袭作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 9,
+      "desc": "阿波罗作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 10,
+      "desc": "舰队信标",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area",
+      "learn_pos": [
+       1,
+       1
+      ]
+     }
+    ],
+    "stigmata": {
+     "is_open": true,
+     "use_index": 1
+    },
+    "card": {
+     "is_open": true,
+     "use_index": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       5,
+       5
+      ],
+      [
+       4,
+       5
+      ]
+     ]
+    },
+    "shard": {
+     "is_open": true,
+     "is_resonance": true,
+     "is_absorb": true,
+     "max_pages": 3,
+     "use_index": [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "absorb_index": [
+      1,
+      1
+     ]
+    }
+   }
+  },
+  "patrol_loot": {
+   "task": "war3.jiubing2.tasks.others.patrol_loot",
+   "name": "刷装备",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "刷装备",
+    "desired_items": [
+     {
+      "name": "玄武盔",
+      "count": 3
+     },
+     {
+      "name": "龙王盔",
+      "count": 5
+     },
+     {
+      "name": "白眼魔盔",
+      "count": 3
+     },
+     {
+      "name": "抗魔指环",
+      "count": 4
+     },
+     {
+      "name": "封魔指环",
+      "count": 4
+     },
+     {
+      "name": "神殿守卫者战靴",
+      "count": 1
+     },
+     {
+      "name": "神殿监察者皮靴",
+      "count": 1
+     }
+    ],
+    "route": "patrol_strange_land_right",
+    "respawn_type": "normal",
+    "mouse_avoid_pos": [
+     200,
+     200
+    ],
+    "feed_only_interval": 10,
+    "description": "沿巡逻路线循环刷装备，拾取目标物品并按需喂养宠物。",
+    "skills": [],
+    "loop": {
+     "count": 0
+    },
+    "points": [
+     {
+      "desc": "裂隙上方第一个鱼人",
+      "mini_coords": [
+       121,
+       928
+      ],
+      "coords": [
+       1459,
+       396
+      ],
+      "time": 3,
+      "walk_mode": 1,
+      "first_kill": true
+     },
+     {
+      "desc": "鱼人沙滩右侧房子",
+      "mini_coords": [
+       136,
+       920
+      ],
+      "coords": [
+       693,
+       606
+      ],
+      "time": 5,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩下方房子右侧",
+      "mini_coords": [
+       114,
+       925
+      ],
+      "coords": [
+       1274,
+       495
+      ],
+      "time": 4,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩下方房子左侧",
+      "mini_coords": [
+       114,
+       922
+      ],
+      "coords": [
+       993,
+       617
+      ],
+      "time": 3,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩中间房子",
+      "mini_coords": [
+       114,
+       922
+      ],
+      "coords": [
+       999,
+       301
+      ],
+      "time": 6,
+      "walk_mode": 1
+     },
+     {
+      "desc": "鱼人沙滩左边房子",
+      "mini_coords": [
+       114,
+       922
+      ],
+      "coords": [
+       677,
+       441
+      ],
+      "time": 5,
+      "walk_mode": 1
+     },
+     {
+      "desc": "中间走廊上方树人",
+      "mini_coords": [
+       114,
+       933
+      ],
+      "coords": [
+       580,
+       455
+      ],
+      "time": 8,
+      "walk_mode": 1
+     },
+     {
+      "desc": "回到走廊（避免引怪）",
+      "mini_coords": [
+       114,
+       933
+      ],
+      "coords": [
+       1112,
+       629
+      ],
+      "time": 5,
+      "walk_mode": 0
+     },
+     {
+      "desc": "裂隙旁石笋",
+      "mini_coords": [
+       114,
+       933
+      ],
+      "coords": [
+       1733,
+       458
+      ],
+      "time": 7,
+      "walk_mode": 0
+     }
+    ]
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [
+     {
+      "slot": 3,
+      "item_id": 6
+     },
+     {
+      "slot": 4,
+      "item_id": 9
+     },
+     {
+      "slot": 5,
+      "item_id": 0
+     }
+    ],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "fishing": {
+   "task": "war3.jiubing2.tasks.others.fishing",
+   "name": "钓鱼",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "钓鱼",
+    "clear_nearby_probability": 0,
+    "hook_coords": [
+     943,
+     520
+    ],
+    "is_test_check": false,
+    "description": "在鱼点循环抛竿，检测中钩后收竿并统计次数。",
+    "check": {
+     "red_period": 3.0,
+     "hook_count_jump": 20,
+     "status_area_coords": [
+      850,
+      350,
+      1200,
+      450
+     ],
+     "hook_delta_color": "202020",
+     "hook_color": "ff0000",
+     "hook_check_interval": 0.005,
+     "hook_timeout": 8
+    },
+    "loop": {
+     "count": 50,
+     "interval": 0.1
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [
+     {
+      "slot": 3,
+      "item_id": 7
+     }
+    ],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "upgrade_stigmata": {
+   "task": "war3.jiubing2.tasks.others.upgrade_stigmata",
+   "name": "升级圣痕",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "升级圣痕",
+    "route": "upgrade_stigmata",
+    "respawn_type": "normal",
+    "npc_anchor": "crystal_mining_leader",
+    "description": "循环前往圣痕升级点执行升级，并根据结果文本判定成败。",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
+    "points": [
+     {
+      "desc": "走到圣痕NPC",
+      "mini_coords": [
+       209,
+       887
+      ],
+      "coords": [
+       1196,
+       339
+      ],
+      "walk_mode": 2,
+      "time": 5
+     },
+     {
+      "desc": "返回守卫队长（本路线的任务NPC）",
+      "mini_coords": [
+       254,
+       867
+      ],
+      "coords": [
+       920,
+       369
+      ],
+      "walk_mode": 2,
+      "time": 5
+     }
+    ],
+    "success_text": "成功",
+    "fail_text": "失败",
+    "result_timeout": 8,
+    "result_check_interval": 0.5,
+    "clear_nearby_probability": 0.3,
+    "opportunity": {
+     "atomic_task": "blackstone_gate_harassment",
+     "route": "blackstone_gate_harassment",
+     "points": [
+      {
+       "desc": "小道入口附近",
+       "mini_coords": [
+        173,
+        828
+       ],
+       "coords": [
+        1158,
+        314
+       ],
+       "walk_mode": 1,
+       "time": 12,
+       "first_kill": true
+      },
+      {
+       "desc": "石拱门",
+       "mini_coords": [
+        173,
+        828
+       ],
+       "coords": [
+        767,
+        140
+       ],
+       "walk_mode": 1,
+       "time": 4
+      },
+      {
+       "desc": "石拱门（避免怪物睡着无法自动攻击）",
+       "mini_coords": [
+        173,
+        828
+       ],
+       "coords": [
+        600,
+        249
+       ],
+       "walk_mode": 1,
+       "time": 2
+      },
+      {
+       "desc": "小道出口内",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        1010,
+        341
+       ],
+       "walk_mode": 1,
+       "time": 9
+      },
+      {
+       "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        1081,
+        503
+       ],
+       "walk_mode": 1,
+       "time": 3
+      },
+      {
+       "desc": "小道出口外",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        690,
+        383
+       ],
+       "walk_mode": 1,
+       "time": 5
+      },
+      {
+       "desc": "裂隙传送口左方",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        191,
+        234
+       ],
+       "walk_mode": 1,
+       "time": 6
+      },
+      {
+       "desc": "裂隙传送口下方",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        476,
+        519
+       ],
+       "walk_mode": 1,
+       "time": 5
+      },
+      {
+       "desc": "裂隙上方叉口",
+       "mini_coords": [
+        137,
+        807
+       ],
+       "coords": [
+        910,
+        336
+       ],
+       "walk_mode": 1,
+       "time": 6
+      },
+      {
+       "desc": "黑石城守卫队长附近（交/接任务）",
+       "mini_coords": [
+        252,
+        866
+       ],
+       "coords": [
+        969,
+        406
+       ],
+       "walk_mode": 0,
+       "time": 24
+      }
+     ]
+    },
+    "term_short": {
+     "物理攻击": "物攻",
+     "生命值": "生命",
+     "魔法值": "魔法",
+     "暴击伤害": "暴伤",
+     "物理防御": "物防",
+     "魔法抗性": "魔抗",
+     "力量": "力量",
+     "自然属性": "自然",
+     "格挡属性": "格挡",
+     "穿透属性": "穿透",
+     "暴击几率": "暴击"
+    },
+    "pos_labels": {
+     "upper": "上位",
+     "core": "核心",
+     "middle": "中位",
+     "lower": "下位"
+    },
+    "loop": {
+     "interval": 1.0
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "paladin_wind_dragon": {
+   "task": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon",
+   "name": "圣骑士风龙",
+   "hero_key": "paladin",
+   "hero_name": "圣骑士",
+   "view": {
+    "name": "圣骑士风龙",
+    "description": "圣骑士风龙挂机：检测技能图标就绪即施放，冷却自动跳过。",
+    "pet_feed_interval": 100,
+    "boss_open_timeout": 10,
+    "boss_reopen_timeout": 10,
+    "open_boss": true,
+    "boss_alive_text": "风神的幻影",
+    "boss_alive_timeout": 5,
+    "boss_alive_interval": 1,
+    "mouse_avoid_pos": [
+     200,
+     200
+    ],
+    "mouse_avoid_wait": 0.15,
+    "rift_click_wait": 1.0,
+    "ready_delay": 1,
+    "cast_settle": 0.5,
+    "poll_interval": 0.2,
+    "gray_confirm_delay": 0.06,
+    "cast_watch_interval": 0.05,
+    "cast_confirm_time": 3,
+    "f1_min_interval": 1,
+    "reselect_idle_time": 10,
+    "icon_sim": 0.95,
+    "icon_delta_color": "101010",
+    "icon_search_half": [
+     40,
+     30
+    ],
+    "cast_target_coords": [
+     595,
+     921
+    ],
+    "skills": [
+     {
+      "skill": "光明礼赞"
+     },
+     {
+      "skill": "降临"
+     },
+     {
+      "skill": "神圣复仇"
+     }
+    ],
+    "loop": {
+     "count": 10
+    },
+    "approach": {
+     "walk_mode": 2,
+     "walk_time": 1
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "圣骑士",
+    "floor_key": "P",
+    "load_save": "-load2",
+    "inventory": [
+     {
+      "slot": 4,
+      "item_id": 9
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "降临",
+      "key": "Q",
+      "target_type": "self",
+      "image": "paladin_skill_q_advent.bmp"
+     },
+     {
+      "id": 1,
+      "desc": "光明礼赞",
+      "key": "W",
+      "target_type": "ground",
+      "position": "target_area",
+      "image": "paladin_skill_w_hymn.bmp"
+     },
+     {
+      "id": 2,
+      "desc": "圣光闪耀",
+      "key": "W",
+      "target_type": "ally",
+      "position": "target"
+     },
+     {
+      "id": 3,
+      "desc": "祝福之锤",
+      "key": "W",
+      "target_type": "self"
+     },
+     {
+      "id": 4,
+      "desc": "辉耀之盾",
+      "key": "R",
+      "target_type": "self"
+     },
+     {
+      "id": 5,
+      "desc": "牺牲",
+      "key": "R",
+      "target_type": "ally",
+      "position": "target"
+     },
+     {
+      "id": 6,
+      "desc": "神圣复仇",
+      "key": "T",
+      "target_type": "self",
+      "image": "paladin_skill_t_vengeance.bmp"
+     },
+     {
+      "id": 7,
+      "desc": "生命甲胄",
+      "key": "T",
+      "target_type": "ally",
+      "position": "target"
+     },
+     {
+      "id": 8,
+      "desc": "天堂拳",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area"
+     }
+    ],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "wind_dragon": {
+   "task": "war3.jiubing2.tasks.wind_dragon.wind_dragon",
+   "name": "风龙挂机",
+   "hero_key": "mk",
+   "hero_name": "山丘之王",
+   "view": {
+    "name": "风龙挂机",
+    "description": "风龙挂机：检测技能图标就绪即施放，冷却自动跳过。",
+    "pet_feed_interval": 100,
+    "ready_delay": 1,
+    "cast_settle": 0.5,
+    "poll_interval": 0.2,
+    "gray_confirm_delay": 0.06,
+    "cast_watch_interval": 0.05,
+    "cast_confirm_time": 3,
+    "reselect_idle_time": 10,
+    "icon_sim": 0.95,
+    "icon_delta_color": "101010",
+    "icon_search_half": [
+     40,
+     30
+    ],
+    "cast_target_coords": [
+     595,
+     921
+    ],
+    "skills": [
+     {
+      "skill": "雷霆之怒"
+     },
+     {
+      "skill": "毁灭狂暴"
+     }
+    ]
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "山丘之王",
+    "floor_key": "P",
+    "load_save": "-load1",
+    "inventory": [
+     {
+      "slot": 4,
+      "item_id": 9
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "岩石形态",
+      "key": "Q",
+      "target_type": "self"
+     },
+     {
+      "id": 1,
+      "desc": "雷霆之怒",
+      "key": "Q",
+      "target_type": "self",
+      "image": "mk_skill_q_thunder.bmp"
+     },
+     {
+      "id": 2,
+      "desc": "毁灭狂暴",
+      "key": "T",
+      "target_type": "self",
+      "image": "mk_skill_t_rampage.bmp"
+     }
+    ],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "game_count": {
+   "task": "war3.jiubing2.tasks.others.game_count",
+   "name": "刷局数",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "刷局数",
+    "idle_time": 630,
+    "difficulty": "普通",
+    "description": "循环创建并开始九种兵器2对局，挂满时长后退出以刷账号局数。",
+    "loop": {
+     "count": 100,
+     "interval": 5
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "background"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "timed_quit": {
+   "task": "war3.jiubing2.tasks.others.timed_quit",
+   "name": "定时退出",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "定时退出",
+    "quit_time": "",
+    "in_game_wait": 120,
+    "description": "进入对局后等待指定时长，然后退出游戏。"
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "daily_reputation": {
+   "task": "war3.jiubing2.tasks.reputation.daily_reputation",
+   "name": "每日声望",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "每日声望",
+    "route": "black_magic",
+    "respawn_type": "normal",
+    "npc_anchor": "druid_high_priest",
+    "description": "依次完成黑石城与森之城每日声望，直到达到各城目标声望。",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
+    "points": [
+     {
+      "desc": "黑魔所在位置（TODO 未实测）",
+      "mini_coords": [
+       252,
+       818
+      ],
+      "coords": [
+       948,
+       387
+      ],
+      "walk_mode": 1,
+      "time": 45,
+      "first_kill": true
+     },
+     {
+      "desc": "月之女祭司狄安娜附近（交/接任务）",
+      "mini_coords": [
+       230,
+       986
+      ],
+      "coords": [
+       936,
+       532
+      ],
+      "walk_mode": 0,
+      "time": 20
+     }
+    ],
+    "clear_nearby_probability": 0.3,
+    "skills": [],
+    "orchestration": {
+     "transfer_to_forest": {
+      "enabled": true,
+      "destination": "forest_city.*"
+     },
+     "blackstone": {
+      "enabled": true,
+      "selected": "gate_harassment",
+      "name": "每日黑石城声望",
+      "progress_label": "黑石城",
+      "target_reputation": 150,
+      "reputation_per_run": 5,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "gate_harassment",
+        "label": "城门骚扰",
+        "atomic_tasks": [
+         {
+          "key": "blackstone_gate_harassment",
+          "walk_time": 1,
+          "name": "城门骚扰"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "blackstone_gate_harassment",
+          "tasks": [
+           "blackstone_gate_harassment"
+          ],
+          "points": [
+           {
+            "desc": "小道入口附近",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 12,
+            "first_kill": true
+           },
+           {
+            "desc": "石拱门",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             767,
+             140
+            ],
+            "walk_mode": 1,
+            "time": 4
+           },
+           {
+            "desc": "石拱门（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             600,
+             249
+            ],
+            "walk_mode": 1,
+            "time": 2
+           },
+           {
+            "desc": "小道出口内",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1010,
+             341
+            ],
+            "walk_mode": 1,
+            "time": 9
+           },
+           {
+            "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1081,
+             503
+            ],
+            "walk_mode": 1,
+            "time": 3
+           },
+           {
+            "desc": "小道出口外",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             690,
+             383
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙传送口左方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             191,
+             234
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "裂隙传送口下方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             476,
+             519
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙上方叉口",
+            "mini_coords": [
+             137,
+             807
+            ],
+            "coords": [
+             910,
+             336
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "黑石城守卫队长附近（交/接任务）",
+            "mini_coords": [
+             252,
+             866
+            ],
+            "coords": [
+             969,
+             406
+            ],
+            "walk_mode": 0,
+            "time": 24
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "key": "mining_demolition",
+        "label": "水晶矿区+快速爆破",
+        "atomic_tasks": [
+         {
+          "key": "crystal_mining",
+          "walk_time": 1,
+          "name": "水晶矿区"
+         },
+         {
+          "key": "quick_demolition",
+          "walk_time": 1,
+          "name": "快速爆破"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "crystal_mining",
+          "tasks": [
+           "crystal_mining",
+           "quick_demolition"
+          ],
+          "points": [
+           {
+            "desc": "水晶矿区杀怪区域（TODO 未实测）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 20,
+            "first_kill": true
+           },
+           {
+            "desc": "水晶矿区负责人附近（交/接任务）",
+            "mini_coords": [
+             123,
+             920
+            ],
+            "coords": [
+             972,
+             404
+            ],
+            "walk_mode": 0,
+            "time": 10
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "forest": {
+      "enabled": true,
+      "selected": "swift_beast",
+      "name": "每日森之城声望",
+      "progress_label": "森之城",
+      "target_reputation": 150,
+      "reputation_per_run": 10,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "swift_beast",
+        "label": "迅猛野兽",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast",
+          "tasks": [
+           "swift_beast"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 60,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 30
+           }
+          ]
+         }
+        ],
+        "name": "迅猛野兽"
+       },
+       {
+        "key": "black_magic",
+        "label": "黑魔",
+        "atomic_tasks": [
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "black_magic",
+          "tasks": [
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "黑魔所在位置（TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 45,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 20
+           }
+          ]
+         }
+        ],
+        "name": "黑魔"
+       },
+       {
+        "key": "swift_beast_black_magic",
+        "label": "迅猛野兽+黑魔",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         },
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast_black_magic",
+          "tasks": [
+           "swift_beast",
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 40,
+            "first_kill": true
+           },
+           {
+            "desc": "黑魔区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             900,
+             420
+            ],
+            "walk_mode": 1,
+            "time": 30
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 25
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [
+     {
+      "slot": 4,
+      "item_id": 5
+     }
+    ],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "ingame_special": {
+   "task": "war3.jiubing2.tasks.festival.ingame_special",
+   "name": "声望钓鱼",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "声望钓鱼",
+    "route": "black_magic",
+    "respawn_type": "normal",
+    "npc_anchor": "druid_high_priest",
+    "description": "每日声望（黑石城、森之城）→ 所选钓鱼点钓鱼",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
+    "points": [
+     {
+      "desc": "黑魔所在位置（TODO 未实测）",
+      "mini_coords": [
+       252,
+       818
+      ],
+      "coords": [
+       948,
+       387
+      ],
+      "walk_mode": 1,
+      "time": 45,
+      "first_kill": true
+     },
+     {
+      "desc": "月之女祭司狄安娜附近（交/接任务）",
+      "mini_coords": [
+       230,
+       986
+      ],
+      "coords": [
+       936,
+       532
+      ],
+      "walk_mode": 0,
+      "time": 20
+     }
+    ],
+    "clear_nearby_probability": 0,
+    "skills": [],
+    "orchestration": {
+     "transfer_to_forest": {
+      "enabled": true,
+      "destination": "forest_city.*"
+     },
+     "blackstone": {
+      "enabled": true,
+      "selected": "gate_harassment",
+      "name": "每日黑石城声望",
+      "progress_label": "黑石城",
+      "target_reputation": 150,
+      "reputation_per_run": 5,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "gate_harassment",
+        "label": "城门骚扰",
+        "atomic_tasks": [
+         {
+          "key": "blackstone_gate_harassment",
+          "walk_time": 1,
+          "name": "城门骚扰"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "blackstone_gate_harassment",
+          "tasks": [
+           "blackstone_gate_harassment"
+          ],
+          "points": [
+           {
+            "desc": "小道入口附近",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 12,
+            "first_kill": true
+           },
+           {
+            "desc": "石拱门",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             767,
+             140
+            ],
+            "walk_mode": 1,
+            "time": 4
+           },
+           {
+            "desc": "石拱门（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             600,
+             249
+            ],
+            "walk_mode": 1,
+            "time": 2
+           },
+           {
+            "desc": "小道出口内",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1010,
+             341
+            ],
+            "walk_mode": 1,
+            "time": 9
+           },
+           {
+            "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1081,
+             503
+            ],
+            "walk_mode": 1,
+            "time": 3
+           },
+           {
+            "desc": "小道出口外",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             690,
+             383
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙传送口左方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             191,
+             234
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "裂隙传送口下方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             476,
+             519
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙上方叉口",
+            "mini_coords": [
+             137,
+             807
+            ],
+            "coords": [
+             910,
+             336
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "黑石城守卫队长附近（交/接任务）",
+            "mini_coords": [
+             252,
+             866
+            ],
+            "coords": [
+             969,
+             406
+            ],
+            "walk_mode": 0,
+            "time": 24
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "key": "mining_demolition",
+        "label": "水晶矿区+快速爆破",
+        "atomic_tasks": [
+         {
+          "key": "crystal_mining",
+          "walk_time": 1,
+          "name": "水晶矿区"
+         },
+         {
+          "key": "quick_demolition",
+          "walk_time": 1,
+          "name": "快速爆破"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "crystal_mining",
+          "tasks": [
+           "crystal_mining",
+           "quick_demolition"
+          ],
+          "points": [
+           {
+            "desc": "水晶矿区杀怪区域（TODO 未实测）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 20,
+            "first_kill": true
+           },
+           {
+            "desc": "水晶矿区负责人附近（交/接任务）",
+            "mini_coords": [
+             123,
+             920
+            ],
+            "coords": [
+             972,
+             404
+            ],
+            "walk_mode": 0,
+            "time": 10
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "forest": {
+      "enabled": true,
+      "selected": "swift_beast",
+      "name": "每日森之城声望",
+      "progress_label": "森之城",
+      "target_reputation": 150,
+      "reputation_per_run": 10,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "swift_beast",
+        "label": "迅猛野兽",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast",
+          "tasks": [
+           "swift_beast"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 60,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 30
+           }
+          ]
+         }
+        ],
+        "name": "迅猛野兽"
+       },
+       {
+        "key": "black_magic",
+        "label": "黑魔",
+        "atomic_tasks": [
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "black_magic",
+          "tasks": [
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "黑魔所在位置（TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 45,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 20
+           }
+          ]
+         }
+        ],
+        "name": "黑魔"
+       },
+       {
+        "key": "swift_beast_black_magic",
+        "label": "迅猛野兽+黑魔",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         },
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast_black_magic",
+          "tasks": [
+           "swift_beast",
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 40,
+            "first_kill": true
+           },
+           {
+            "desc": "黑魔区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             900,
+             420
+            ],
+            "walk_mode": 1,
+            "time": 30
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 25
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "reputation": {
+      "enabled": true
+     },
+     "fishing": {
+      "enabled": true,
+      "selected": "forest_city",
+      "spots": [
+       {
+        "key": "menethil",
+        "label": "米奈希尔钓鱼点",
+        "destination": "menethil.fishing_spot"
+       },
+       {
+        "key": "forest_city",
+        "label": "森之城钓鱼点",
+        "destination": "forest_city.fishing_spot"
+       },
+       {
+        "key": "kami_village",
+        "label": "卡米村钓鱼点",
+        "destination": "kami_village.fishing_spot"
+       }
+      ]
+     }
+    },
+    "hook_coords": [
+     943,
+     520
+    ],
+    "is_test_check": false,
+    "check": {
+     "red_period": 3.0,
+     "hook_count_jump": 20,
+     "status_area_coords": [
+      850,
+      350,
+      1200,
+      450
+     ],
+     "hook_delta_color": "202020",
+     "hook_color": "ff0000",
+     "hook_check_interval": 0.005,
+     "hook_timeout": 8
+    },
+    "loop": {
+     "count": 50,
+     "interval": 0.1
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [
+     {
+      "slot": 0,
+      "item_id": 4
+     },
+     {
+      "slot": 1,
+      "item_id": 10
+     },
+     {
+      "slot": 3,
+      "item_id": 7
+     },
+     {
+      "slot": 4,
+      "item_id": 5
+     }
+    ],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "personal": {
+   "task": "war3.jiubing2.tasks.achievements.personal",
+   "name": "个人任务成就",
+   "hero_key": "hxd",
+   "hero_name": "异界之人",
+   "view": {
+    "name": "个人任务成就",
+    "respawn_type": "boss",
+    "description": "编排卡米村毒蛇、蛇蛋、小炎蛇任务，按组合路线循环完成个人任务成就。",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
+    "clear_nearby_probability": 0.15,
+    "skills": [],
+    "loop": {
+     "count": 4150,
+     "interval": 1.5
+    },
+    "orchestration": {
+     "atomic_tasks": [
+      {
+       "key": "venomous_snake",
+       "walk_time": 2,
+       "name": "毒蛇"
+      },
+      {
+       "key": "snake_egg",
+       "walk_time": 2,
+       "name": "蛇蛋"
+      },
+      {
+       "key": "little_flame_snake",
+       "walk_time": 2,
+       "name": "小炎蛇（LV4）"
+      }
+     ],
+     "route_segments": [
+      {
+       "route": "venomous_snake",
+       "tasks": [
+        "venomous_snake",
+        "snake_egg"
+       ],
+       "points": [
+        {
+         "desc": "农场上部",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1302,
+          244
+         ],
+         "walk_mode": 0,
+         "time": 3
+        },
+        {
+         "desc": "毒蛇1",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1400,
+          210
+         ],
+         "walk_mode": 1,
+         "time": 1,
+         "first_kill": true
+        },
+        {
+         "desc": "毒蛇2",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1261,
+          337
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "毒蛇3",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1443,
+          373
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "农场下部",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1299,
+          502
+         ],
+         "walk_mode": 1,
+         "time": 3
+        },
+        {
+         "desc": "毒蛇4",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1156,
+          483
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "毒蛇5",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1400,
+          560
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "毒蛇6",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1394,
+          704
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "农场下部入口小道",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          875,
+          658
+         ],
+         "walk_mode": 1,
+         "time": 2
+        },
+        {
+         "desc": "村民杰菲特附近",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1046,
+          245
+         ],
+         "walk_mode": 2,
+         "time": 2
+        }
+       ]
+      },
+      {
+       "route": "little_flame_snake",
+       "tasks": [
+        "little_flame_snake"
+       ],
+       "points": [
+        {
+         "desc": "农场下部入口小道",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          875,
+          658
+         ],
+         "walk_mode": 1,
+         "time": 3
+        },
+        {
+         "desc": "小炎蛇",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          537,
+          630
+         ],
+         "walk_mode": 1,
+         "time": 10,
+         "first_kill": true
+        },
+        {
+         "desc": "村民杰菲特附近",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1046,
+          245
+         ],
+         "walk_mode": 1,
+         "time": 10
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "异界之人",
+    "floor_key": "O",
+    "load_save": "-load3",
+    "inventory": [
+     {
+      "slot": 0,
+      "item_id": 1
+     },
+     {
+      "slot": 1,
+      "item_id": 8
+     },
+     {
+      "slot": 2,
+      "item_id": 4
+     },
+     {
+      "slot": 3,
+      "item_id": 6
+     },
+     {
+      "slot": 4,
+      "item_id": 9
+     },
+     {
+      "slot": 5,
+      "item_id": 0
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "轨道炮",
+      "key": "Q",
+      "target_type": "ground",
+      "position": "target_area"
+     },
+     {
+      "id": 1,
+      "desc": "等离子模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 2,
+      "desc": "磁轨模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 3,
+      "desc": "电浆模块",
+      "key": "W",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 4,
+      "desc": "测距透镜",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 5,
+      "desc": "幽灵面罩",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 6,
+      "desc": "脑控装置",
+      "key": "E",
+      "target_type": "passive",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 7,
+      "desc": "相位作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       1
+      ]
+     },
+     {
+      "id": 8,
+      "desc": "强袭作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 9,
+      "desc": "阿波罗作战服",
+      "key": "R",
+      "target_type": "self",
+      "learn_pos": [
+       1,
+       3
+      ]
+     },
+     {
+      "id": 10,
+      "desc": "舰队信标",
+      "key": "T",
+      "target_type": "ground",
+      "position": "target_area",
+      "learn_pos": [
+       1,
+       1
+      ]
+     }
+    ],
+    "stigmata": {
+     "is_open": true,
+     "use_index": 1
+    },
+    "card": {
+     "is_open": true,
+     "use_index": [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       5,
+       5
+      ],
+      [
+       4,
+       5
+      ]
+     ]
+    },
+    "shard": {
+     "is_open": true,
+     "is_resonance": true,
+     "is_absorb": true,
+     "max_pages": 3,
+     "use_index": [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       3
+      ]
+     ],
+     "absorb_index": [
+      1,
+      1
+     ]
+    }
+   }
+  }
+ }
+}

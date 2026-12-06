@@ -284,6 +284,19 @@ class WindowManagerMixin:
             )
         return self.claim_war3_window(target_player=getattr(self, "target_player", ""))
 
+    def prepare_game_window(self, capture: bool = True) -> int:
+        """查找/认领 war3 窗口并确保客户区尺寸已对齐，返回 hwnd。
+
+        任务开始对窗口做输入/绑定前的统一入口。尺寸对齐本身会先读取实际
+        客户区尺寸，已符合配置时跳过 resize，只有不一致才调整。
+        读图期禁止触碰窗口：多局流程须先只用 find/claim + 无绑定 WGC 等待
+        进游戏，确认渲染恢复后再调用本方法或对已有 hwnd 调 set_client_size。
+        """
+        hwnd = self.find_game_window(capture=capture)
+        if hwnd:
+            self.set_client_size(hwnd)
+        return hwnd
+
     def wait_for_game_window(self, stop_event=None, timeout: int = 60) -> int:
         """等待 War3 窗口出现（从 KK 启动后），返回 hwnd 或 None。
 

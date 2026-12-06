@@ -12,7 +12,7 @@ load_save = "-load2"
 # ------------------------------ 物品栏配置（背包1-6格） ------------------------------
 # slot: 格子编号 0~5 对应第 1~6 格
 # item: 物品名（映射表在 jiubing2.toml 的 items 中）
-# 快捷键从 kk.toml 的 inventory_slots 查找
+# 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 inventory = [
   {slot = 4, item = "远古森林外围入口传送卷轴"},  # 传送至远古森林外围入口的卷轴
 ]

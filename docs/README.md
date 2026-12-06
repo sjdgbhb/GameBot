@@ -22,7 +22,7 @@ docs/
 │   ├── tasks.md           #   任务编排层（基类 / 原子任务 / 各类任务）
 │   ├── inference.md       #   推理模块（OCR / 宝箱检测 / 战斗状态）
 │   ├── config.md          #   配置系统（加载引擎 / 继承机制 / 配置文件）
-│   ├── web.md             #   Web 配置端（FastAPI 后端 + Vue 前端）
+│   ├── config-ui.md       #   配置器（FastAPI 后端 + Vue 前端 + Electron 壳）
 │   └── utils.md           #   共享工具（日志 / 异常 / 文件IO / 资源管理）
 │
 ├── domain/                # 领域知识层 —— 项目背景，与 AI 对齐
@@ -35,8 +35,13 @@ docs/
 │   ├── new-task.md        #   新增任务模块
 │   ├── new-hero.md        #   新增英雄配置
 │   ├── train-model.md     #   训练 AI 模型
+│   ├── project-organization.md # 项目组织与治理规范（结构/文档归属/AGENTS编写/GitHub）
+│   ├── config-ui-design.md #   配置 UI 设计约定（活文档）
+│   ├── multi-instance.md  #   多开单任务机制与用法（含实机踩坑）
+│   ├── exe-packaging.md   #   EXE 打包规范与踩坑
 │   └── troubleshooting.md #   常见问题与踩坑
 │
+├── templates/             # 跨项目复用模板（universal-project-governance.md 通用治理母版）
 ├── tasks/                 # 任务详细文档（已有，保留）
 ├── change_logs/           # 变更日志（已有，保留）
 ├── review_reports/        # 评审报告（已有，保留）

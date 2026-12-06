@@ -163,8 +163,9 @@ class FishingTask:
             self.test_check_area()
             return
 
-        max_times = self.fishing_cfg.get("max_times", 10000)
-        interval = self.fishing_cfg.get("fishing_interval_time", 1)
+        loop_cfg = self.fishing_cfg.get("loop", {})
+        max_times = loop_cfg.get("count", 10000)
+        interval = loop_cfg.get("interval", 1)
 
         # 预热 WGC：for_hwnd 惰性创建且 start() 同步等首帧（~0.5-1s），
         # 抛竿前先取一帧建好会话，否则填充排的头几秒无帧可检、突增被吞进基线
@@ -201,13 +202,11 @@ class FishingTask:
 
     def run(self):
         """钓鱼主入口 — 查找窗口、绑定、运行钓鱼循环。"""
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             self.run_fishing_loop()
 
@@ -217,10 +216,15 @@ def main():
     # 第一个命令行参数可指定任务配置名（变体配置，如 fishing_player_a 认领指定玩家窗口）
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.others.fishing fishing_player_a
     task_name = "war3.jiubing2.tasks.others.fishing"
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.others.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.fishing --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.fishing")
     cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名，如"钓鱼-玩家A"
     target_player = get_task_view(cfg, task_name).get("target_player", "")

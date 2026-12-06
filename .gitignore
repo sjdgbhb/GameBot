@@ -25,6 +25,8 @@ logs/
 *.tmp
 *.bmp
 tmp_*
+_tmp_*
+_test_*
 
 # 例外：resources/images 下的 .bmp 是脚本运行所需的模板图片
 !src/GameBot/resources/images/*.bmp
@@ -48,6 +50,8 @@ tmp_*
 
 # PyInstaller 构建产物
 exe/dist/
+exe/config_server/dist/
+exe/config_server/build/
 exe/_extracted/
 exe/build/
 

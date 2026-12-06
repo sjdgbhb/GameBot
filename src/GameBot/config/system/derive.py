@@ -79,6 +79,20 @@ def get_task_view(cfg: dict, task_name: str) -> dict:
         node = _get_nested(cfg, name.split("."))
         if isinstance(node, dict):
             _deep_merge(view, node)
+
+    # 多原子编排不是任何一个原子任务的路线变体。编排叶节点未声明自己的 route 时，
+    # 不能把 extends 链里某个原子任务的 route/points 误合并成编排任务的单一路线；
+    # 其执行路线由 [this.orchestration] route_segments 组合。
+    leaf_node = _get_nested(cfg, task_name.split("."))
+    orchestration = view.get("orchestration")
+    if (
+        isinstance(leaf_node, dict)
+        and isinstance(orchestration, dict)
+        and orchestration.get("atomic_tasks")
+        and "route" not in leaf_node
+    ):
+        view.pop("route", None)
+        view.pop("points", None)
     return view
 
 
@@ -171,6 +185,19 @@ def resolve_action_item_names(tasks_cfg: dict, items: list) -> int:
     if isinstance(tasks_cfg, dict):
         _walk(tasks_cfg)
     return resolved
+
+
+def has_full_kk_platform(config: dict) -> bool:
+    """判断合并配置是否含完整 KK 平台操作配置。
+
+    `kk.hotkeys` 是快捷键共享实体，单独存在不代表任务能操作 KK 大厅/房间；
+    完整 KK 平台配置以平台能力键（window_title/main/room 等）为准。
+    UI、EXE 入口与一致性测试必须共用本判定，避免把快捷键实体误判为完整 KK。
+    """
+    kk_cfg = config.get("kk") if isinstance(config, dict) else None
+    if not isinstance(kk_cfg, dict):
+        return False
+    return any(key in kk_cfg for key in ("window_title", "main", "room"))
 
 
 def derive_bind_mode(ns_cfg: dict) -> str:

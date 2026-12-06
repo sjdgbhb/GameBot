@@ -138,9 +138,9 @@ OCR/AI 推理在主环境进程内直接执行，避免子进程通信开销。
 |------|------|----------|
 | `main.py` | CLI 运行单个任务 | `uv run python main.py fishing`（task 为位置参数，默认 fishing） |
 | 任务模块 `__main__` | 直接运行特定任务 | `uv run python -m GameBot.runner.tasks...fishing` |
-| Web 服务器 | 可视化配置 + 启动任务 | `uv run python -m GameBot.web.server` |
+| 配置器后端 | 可视化配置 + 启动任务 | `uv run python -m GameBot.config_server`（开发模式；正式态为 Electron 壳内嵌） |
 
-Web 端启动任务时，用 `subprocess.Popen` 启动任务模块子进程，与 CLI 入口独立。
+配置器启动任务时，用 `subprocess.Popen` 启动任务模块子进程，与 CLI 入口独立。
 两者都调用 `config.load_task` 加载配置，但路径推导逻辑不同。
 
 ## 相关文档

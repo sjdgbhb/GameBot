@@ -31,8 +31,8 @@
 
 **Non-Goals:**
 - 不执行积木、不跟踪冷却（变更 2）；不做编排静态检查（变更 3）。两者的约定只在文末记录
-- 不把 `SceneNavigator.enter_palace` / `tp_enter_forest_city` 改成走路线（它们继续直接读
-  `teleport.*`，只替换写死的物品 id；等变更 2 的步行积木落地后再统一）
+- 自动寻路当前只覆盖局内物品边、场景内路线边与显式 `to` 传送边；`reach` 枢纽边、
+  复活石技能传送板和进出游戏会话边仍由专用流程执行
 - 不处理技能命名（见文末"记录：技能命名"）
 - 不改 web 前端，不迁移 `user_configs.json`
 
@@ -44,7 +44,7 @@
 items = [
   {id = 0, key = "pickup",                 name = "拾取",     cd = 0},
   {id = 4, key = "menethil_scroll",        name = "米奈希尔传送卷轴",
-   cd = 30, landing = "menethil.landing",  aliases = ["米奈希尔传送券"], todo = ["cd"]},
+   cd = 30, landing = "menethil.resurrection_stone", aliases = ["米奈希尔传送券"], todo = ["cd"]},
   {id = 5, key = "forest_entrance_scroll", name = "远古森林外围入口传送卷轴",
    cd = 30, landing = "menethil.forest_entrance", todo = ["cd"]},
   {id = 7, key = "fishing_rod",            name = "鱼竿",     cd = 0},
@@ -246,9 +246,12 @@ ingame_special 需要真正执行 `forest_city.fishing_spot`。因为注册表�
 ```python
 def walk_points(self, points, stop_event=None):
     for p in points:  # RoutePoint
-        if p.kind == "teleport": self.go_through_teleport(p.data, stop_event)
-        else: self.move_to_minimap_point(p.data["mini_coords"], p.data["coords"],
-                                         p.data["walk_mode"], p.data["time"], stop_event)
+        if p.kind == "teleport":
+            self.go_through_teleport(p.data, stop_event)
+        else:
+            self.move_to_minimap_point(
+                p.data["mini_coords"], p.data["coords"], p.data["walk_mode"], p.data["time"], stop_event
+            )
 ```
 
 - 不补默认值：字段完整性已由注册表构建时保证
@@ -329,8 +332,8 @@ IngameSpecialTask
 - 不写 ensures 表示位置不变（钓鱼、声望等原地完成的积木）；requires 可写列表，表示任一位置可启动
 - 积木命名：id 用 ASCII 动宾短语（`use_menethil_scroll`、`enter_game`），已有任务沿用任务名；
   中文显示名 + `aliases`，与本变更的命名规则一致
-- 编排 steps 只写积木与位置（候选：写目标位置时由编排器在"路线 + 物品落点"图上自动补移动），
-  路线不直接出现在编排里
+- 编排只写积木与目标位置；跨场景移动由"物品落点 + 场景内路线 + 传送边"导航图自动补移动，
+  路线不直接出现在编排里，也不维护任务内联 steps
 
 ## 记录：技能命名（本次不处理）
 
@@ -341,17 +344,19 @@ IngameSpecialTask
 ## 修订：路线/锚点模型（积木编排设计讨论后补充，见 tasks.md 第 7 组）
 
 与"积木 + 编排"变更（`add-block-orchestration`）的设计讨论推翻了 D6 路线的部分约定。
-以下修订在本变更内返工实施（主 spec 未归档，直接改对不留中间态）：
+D6 保留早期推演背景；凡与本节冲突的表述（跨场景路线、点级 time/walk_mode、编排拼接 steps、
+`menethil.landing`/`palace.entrance` 命名等）均以本节为准：
 
-- **路线收回场景内**：`from`/`to` 强制同场景锚点（`from` 也必须是具体锚点——区域起点
-  仅物品边 `ingame.*` 使用，`*`-from 路线配固定 time 语义必然造假）；跨场景移动拆为
-  "路线→传送边→路线"由编排器拼接，废止 `menethil.routes.forest_city_diana` 式胖路线与
-  跨场景命名规则
+- **路线收回场景内**：`to` 强制为本场景具体锚点；`from` 可为本场景具体锚点，也可为
+  `<本场景>.*`（仅表示"场景内任意位置 → 锚点"的接近走段）。路线按声明方向执行，
+  `points` 顺序本身就是移动脚本，不默认可逆；跨场景移动由物品边/场景内路线边/传送边
+  组成的导航图自动寻路拼接，废止 `menethil.routes.forest_city_diana` 式胖路线、
+  跨场景命名规则与任务内联 steps
 - **传送边**：传送圈大多双向。**圈即锚点**——`edges.teleport.<id>` 条目写边字段（`trigger`/
   `walk_mode`/`time`/`to`/`desc`，`to = "目的场景.<对侧的圈>"`），圈的位置在同键 `anchors.<id>`
   上（传送点解析时自动合并）；两个方向的圈互指（menethil.forest_waygate ↔
-  forest_city.menethil_waygate）；from 隐式为所在场景 `.*`；命名按目的地 `*_waygate`；
-  落点位置≈圈位（实测有偏移再调）
+  forest_city.menethil_waygate）；导航边起点为同键圈锚点（必须先走路线到圈，
+  不是所在场景 `.*` 隐式可触发）；命名按目的地 `*_waygate`；落点位置≈圈位（实测有偏移再调）
 - **接近走段**：`walk_mode`/`time` 是边属性（怎么走/走多久），不属于锚点（位置）。
   "场景.* → 锚点"接近走段 = `from` 为区域起点的路线（`edges.routes.<id>`，
   `from = "<场景>.*"`）；只承载业务导航接近（复活石落地、皇宫入口→无尽NPC）；
@@ -362,7 +367,13 @@ IngameSpecialTask
   可为裸层级/区域/锚点）：`enter_game`（kk_room → 酒馆出生点，执行含读图+选英雄——
   读档/圣痕/卡片/技能选择是边的执行内容，不是位置节点）、`leave_game`（ingame.* →
   kk_room）；单边即单向
-- **物品边**：物品 `landing` 即隐式边 `ingame.* → landing`，不建显式路线（D6 备选方案已定）
+- **物品边**：物品 `landing` 即导航图中的物品边 `ingame.* → landing`，代价为 `delay`，
+  不建显式路线（D6 备选方案已定）；执行侧只把背包中可解析快捷键的旅行物品放入 `allowed_items`
+- **导航图寻路**：`EntityRegistry.find_path` 统一搜索物品边、路线边、显式 `to` 传送边；
+  代价第一排序为总耗时，第二排序为边数。目的地可为区域（到达其覆盖的任意状态即成功）；
+  `reach` 只是枢纽能力声明，没有具体落点，不进可执行寻路图。`SceneNavigator.travel_to`
+  对未绑定调用方自准备/绑定窗口；已绑定流程（如无尽进皇宫）调用
+  `travel_to_in_current_binding` 复用同一寻路结果直接执行，不嵌套绑定
 - **路线字段**：`time`/`walk_mode` 上移到路线级；`points` 改为可选（缺省 = 用 `to` 锚点
   的接近数据直接走）；锚点上的 `walk_mode`/`time` 为过渡字段（过渡期保留可读，
   消费方改造在 add-block-orchestration 的积木化任务中完成）
@@ -383,7 +394,7 @@ IngameSpecialTask
   `to = "menethil.forest_waygate"`）；`menethil.forest_waygate` 加
   `to = "forest_city.menethil_waygate"`；新增 `forest_city.routes.diana`
   （from=menethil_waygate, to=diana, time=5, walk_mode=2, 无 points）；
-  `palace_waygate` 加 `to = "palace.entrance"`，`menethil.routes.palace_entrance`
+  `palace_waygate` 加 `to = "palace.menethil_waygate"`，`menethil.routes.palace_entrance`
   重切或删除
 - **米奈希尔两片区域**：复活石主城区与远古森林外围同属 menethil 场景但相距很远，
   游戏内实际靠传送卷衔接；`menethil.*` 边全域可用、耗时选路自动倾向卷轴

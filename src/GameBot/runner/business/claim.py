@@ -23,8 +23,8 @@ from ctypes import wintypes
 from typing import Callable, Optional
 
 from GameBot.runner.driver.claim_registry import ClaimRegistry
-from GameBot.runner.driver.process_lock import NamedMutex
 from GameBot.utils import ClaimError, StopTaskError, logger
+from GameBot.utils.process_lock import NamedMutex
 
 _user32 = ctypes.windll.user32
 _user32.IsWindow.argtypes = [wintypes.HWND]
@@ -47,11 +47,27 @@ def player_matches(owner: str, target: str) -> bool:
     return o == t or o.startswith(t) or t in o
 
 
+def _base_claim_registry_cfg() -> dict:
+    """读取 base.toml 的机器级认领注册表配置；失败时按空配置走默认路径。"""
+    try:
+        from GameBot.config.system.core import config
+
+        return config.load_task("base").get("base", {}).get("claim_registry", {}) or {}
+    except Exception:
+        return {}
+
+
 def get_registry(business, cfg: dict) -> ClaimRegistry:
-    """取业务对象持有的共享注册表（惰性创建，配置项见 base.toml [this.claim_registry]）。"""
+    """取业务对象持有的共享注册表（惰性创建，配置项见 base.toml [this.claim_registry]）。
+
+    war3/kk 命名空间不包含 base 的机器级配置；业务对象只持有平台命名空间时，
+    这里回退读取 base.toml。调用方若显式传入 claim_registry 段，则显式值优先。
+    """
     reg = getattr(business, "_claim_registry_obj", None)
     if reg is None:
-        reg_cfg = cfg.get("claim_registry", {}) if isinstance(cfg, dict) else {}
+        reg_cfg = _base_claim_registry_cfg()
+        if isinstance(cfg, dict):
+            reg_cfg.update(cfg.get("claim_registry", {}) or {})
         reg = ClaimRegistry(
             path=reg_cfg.get("path") or None,
             lock_timeout_ms=int(reg_cfg.get("lock_timeout_ms", 5000)),

@@ -18,7 +18,7 @@
     uv run python tests/manual/test_dm_input_kk.py --mouse windows3 --keypad windows
 
 配置来源：
-- src/GameBot/config/data/kk.toml
+- src/GameBot/config/data/kk/kk.toml
 - src/GameBot/config/data/war3/jiubing2/jiubing2.toml
 """
 

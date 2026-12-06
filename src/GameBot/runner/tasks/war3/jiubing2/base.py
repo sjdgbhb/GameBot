@@ -9,21 +9,39 @@
 
 from __future__ import annotations
 
+import copy
 import math
 import time
 
-from GameBot.config import get_task_view, resolve_bind_cfg
+from GameBot.config import ConfigurationError, get_task_view, resolve_bind_cfg
 from GameBot.inference import get_inference_client
 from GameBot.runner import create_dm_client
 from GameBot.runner.business.war3 import TextMonitor, War3Business
 from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI, NearbyCleaner
 from GameBot.runner.tasks.war3.jiubing2.atomic import ATOMIC_TASK_REGISTRY
+from GameBot.runner.tasks.war3.jiubing2.atomic.state import AtomicTaskState, TaskPopupInspector
+from GameBot.runner.tasks.war3.jiubing2.route_composition import compose_atomic_route_points
 from GameBot.utils import StopTaskError, logger
 from GameBot.utils.exception_handler import DmError
 
 # 原子任务中预期可能发生的运行时异常（如 COM 调用失败、OCR 超时等），
 # 捕获后记为失败并继续下一轮；编程错误（KeyError/TypeError 等）不在此列，直接抛出
 _ATOMIC_RETRYABLE_EXC = (DmError, RuntimeError, TimeoutError, OSError)
+
+
+def _atomic_respawn_seconds(full_cfg: dict, atomic_cfg: dict) -> float:
+    """按原子任务的怪物类型读取九兵公共刷新间隔。
+
+    60/120/300 等秒数是游戏公共规则，集中在 war3.jiubing2.respawn_time；
+    任务配置只声明 respawn_type。类型或公共表缺失属于配置错误，不能静默按 0 处理。
+    """
+    respawn_type = atomic_cfg.get("respawn_type")
+    table = full_cfg.get("war3", {}).get("jiubing2", {}).get("respawn_time", {})
+    if not isinstance(respawn_type, str) or respawn_type not in table:
+        raise ConfigurationError(
+            f"原子任务 respawn_type={respawn_type!r} 未在 war3.jiubing2.respawn_time 公共刷新表中定义"
+        )
+    return float(table[respawn_type])
 
 
 class AtomicLoopTask:
@@ -40,6 +58,7 @@ class AtomicLoopTask:
     atomic_name = "原子任务"  # 原子任务显示名（用于日志）
     task_config_path = None  # 本任务配置在 cfg 中的路径（子类必须指定）
     atomic_config_path = None  # 原子任务配置在 cfg 中的路径（子类必须指定）
+    parent_config_path = None  # 编排父级配置路径；None 时按 task_config_path 上一级推导
 
     def __init__(self, cfg: dict, task_name: str = ""):
         """
@@ -50,13 +69,29 @@ class AtomicLoopTask:
         """
         self.full_cfg = cfg
         self.cfg = get_task_view(cfg, task_name) if task_name else self._get_nested(cfg, self.task_config_path)
+        # 编排任务可在自身配置中声明 atomic_task/route，替换“机会来源/声望来源”原子任务。
+        # 类属性仍作为缺省值，保证旧配置兼容；显式配置必须已加入任务 extends 闭包。
+        selection = self._atomic_selection()
+        atomic_key = selection.get("atomic_task") if isinstance(selection, dict) else None
+        if atomic_key:
+            task_cls = ATOMIC_TASK_REGISTRY.get(atomic_key)
+            if task_cls is None:
+                raise ConfigurationError(f"未注册的原子任务：{atomic_key}")
+            self.atomic_task_cls = task_cls
+            self.atomic_config_path = ("war3", "jiubing2", "tasks", "atomic", atomic_key)
         self.atomic_cfg = self._get_nested(cfg, self.atomic_config_path)
-        # 父级配置（子表 fallback 用，如 daily_reputation.blackstone → daily_reputation）
-        self._parent_cfg = (
-            self._get_nested(cfg, self.task_config_path[:-1])
-            if self.task_config_path and len(self.task_config_path) > 1
-            else {}
+        if atomic_key:
+            if not self.atomic_cfg:
+                raise ConfigurationError(
+                    f"原子任务 '{atomic_key}' 未加入当前任务 extends 闭包；请在编排任务 TOML 中补充 extends"
+                )
+            self.atomic_name = self.atomic_cfg.get("name", atomic_key)
+        self._apply_atomic_route_override(selection)
+        # 父级配置（编排子表 fallback 用，如 daily_reputation.orchestration.blackstone → daily_reputation）
+        parent_path = self.parent_config_path or (
+            self.task_config_path[:-1] if self.task_config_path and len(self.task_config_path) > 1 else None
         )
+        self._parent_cfg = self._get_nested(cfg, parent_path) if parent_path else {}
 
         # 公共对象装配（配置均来自任务依赖闭包，不再读全局 config）
         self.dm = create_dm_client()
@@ -86,6 +121,8 @@ class AtomicLoopTask:
             else None
         )
 
+        # 单原子循环跨轮次保持的任务状态（接取/提交/间隔起点）
+        self._atomic_state = AtomicTaskState()
         # 停止信号（由 run(stop_event) 传入）
         self._stop_event = None
 
@@ -99,6 +136,40 @@ class AtomicLoopTask:
             node = node.get(key, {})
         return node
 
+    def _atomic_selection(self) -> dict:
+        """返回原子任务选择配置。
+
+        声望编排直接写在城市节点（orchestration.blackstone/forest）；
+        升级圣痕等复合任务写在 opportunity 子表，避免与自身路线配置混淆。
+        """
+        opportunity = self.cfg.get("opportunity")
+        if isinstance(opportunity, dict):
+            return opportunity
+        return self.cfg if isinstance(self.cfg, dict) else {}
+
+    def _apply_atomic_route_override(self, selection: dict) -> None:
+        """用编排层显式 route 覆盖原子任务默认路线。
+
+        route 引用由配置引擎在同节点注入 points；这里只消费注入结果，不直接访问路线库。
+        原子任务间隔依赖首个杀怪点标记，因此覆盖路线必须且只能有一个 first_kill 点。
+        """
+        if not isinstance(selection, dict):
+            return
+        route_id = selection.get("route")
+        if not route_id:
+            return
+        points = selection.get("points")
+        if not isinstance(points, list) or not points:
+            raise ConfigurationError(f"原子任务路线 '{route_id}' 未注入 points；请检查路线引用")
+        markers = [pt for pt in points if isinstance(pt, dict) and pt.get("first_kill")]
+        if len(markers) != 1:
+            raise ConfigurationError(
+                f"原子任务路线 '{route_id}' 必须且只能有一个 first_kill = true 点，实际 {len(markers)} 个"
+            )
+        self.atomic_cfg = copy.deepcopy(self.atomic_cfg)
+        self.atomic_cfg["route"] = route_id
+        self.atomic_cfg["points"] = copy.deepcopy(points)
+
     # ── 子类可覆写的钩子 ──────────────────────────────────
 
     @property
@@ -108,7 +179,7 @@ class AtomicLoopTask:
 
     def _effective_times(self) -> int:
         """实际需要执行原子任务的次数。"""
-        return int(self.cfg.get("task_times", 1))
+        return int(self.cfg.get("loop", {}).get("count", 1))
 
     # ── 主流程 ──────────────────────────────────────────
 
@@ -121,16 +192,14 @@ class AtomicLoopTask:
         self._stop_event = stop_event
         self._progress_lines = progress_lines_callback
         times = self._effective_times()
-        loop_interval = self.cfg.get("loop_interval_time", 1.5)
+        loop_interval = self.cfg.get("loop", {}).get("interval", 1.5)
         logger.info(f"{self.task_name}目标次数：{times}（通过{self.atomic_name}任务完成）")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             # 预热 OCR 子进程（启动 + 加载 OCR 模型，约数秒），
             # 避免首次 wait_for_text 时占用超时
@@ -172,10 +241,17 @@ class AtomicLoopTask:
             self._stop_event.set()
 
     def _run_loop(self, times: int, loop_interval: float, monitor=None) -> int:
-        """循环执行原子任务，返回成功次数。"""
+        """循环执行原子任务，直到成功提交次数达到目标；失败尝试不计数。"""
         done = 0
-        for i in range(1, times + 1):
-            logger.info(f"===== 第 {i}/{times} 次{self.atomic_name}任务开始 =====")
+        attempt = 0
+        while done < times:
+            attempt += 1
+            interval_wait = self._atomic_interval_remaining()
+            if interval_wait > 0:
+                logger.info(f"等待{self.atomic_name}任务执行间隔 {interval_wait:.0f}s")
+                self._interruptible_sleep(interval_wait)
+
+            logger.info(f"===== 第 {attempt} 次尝试{self.atomic_name}任务（已成功 {done}/{times}）=====")
             try:
                 ok = self._run_one_atomic(monitor=monitor)
             except StopTaskError:
@@ -186,15 +262,25 @@ class AtomicLoopTask:
 
             if ok:
                 done += 1
-                logger.info(f"第 {i}/{times} 次完成（累计成功 {done}）")
+                logger.info(f"本次完成（累计成功 {done}/{times}）")
                 self._report_progress(done, times)
             else:
-                logger.warning(f"第 {i}/{times} 次失败，继续下一次")
+                logger.warning("本次未成功，不计数，按任务执行间隔等待后重试")
 
-            if i < times:
+            if done < times and self._atomic_interval_remaining() <= 0:
                 self._interruptible_sleep(loop_interval)
 
         return done
+
+    def _atomic_interval_remaining(self) -> float:
+        """距离下次允许执行第一个杀怪点还需等待的秒数；首次执行或仅补提交为 0。"""
+        if self._atomic_state.objective_complete:
+            return 0.0
+        respawn = _atomic_respawn_seconds(self.full_cfg, self.atomic_cfg)
+        start = self._atomic_state.interval_start_at
+        if respawn <= 0 or start is None:
+            return 0.0
+        return max(0.0, respawn - (time.time() - start))
 
     def _report_progress(self, done: int, times: int):
         """子类可覆写：报告进度到浮窗（每次原子任务成功后调用）。"""
@@ -215,6 +301,7 @@ class AtomicLoopTask:
             walk_time=walk_time,
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
+            state=self._atomic_state,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -270,6 +357,7 @@ class ReputationTask(AtomicLoopTask):
             walk_time=walk_time,
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
+            state=self._atomic_state,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -279,98 +367,136 @@ class ReputationTask(AtomicLoopTask):
 
 
 class MultiAtomicLoopTask(AtomicLoopTask):
-    """多原子任务循环编排 — 接取全部 → 共享路线完成 → 依次提交。
+    """多原子任务循环编排 — 同步状态 → 按需接取 → 组合路线 → 提交验证。
 
-    每轮循环：
-    1. 接取阶段：依次走到各 NPC 接取任务（NPC 信息从原子任务自身配置获取）
-       - 检查刷新冷却：距上次提交时间 < respawn_time 的任务跳过接取
-    2. 共享路线阶段：沿 points 推进，屏幕提示完成时 -rw 查询弹窗确认
-    3. 提交阶段：依次走到各 NPC，英雄在 NPC 附近自动提交
-       - 提交后记录时间戳，用于下一轮冷却判断
-
-    每次提交算 1 次任务完成，总轮数 = ceil(task_times / N)，N = atomic_tasks 数量。
-    若部分任务因冷却跳过，则本轮只处理已接取的任务，并在轮间等待最短冷却时间。
-
-    子类需指定：
-    - task_config_path：本任务在 cfg 中的路径元组
-    - 原子任务 key → 类的映射通过 atomic 包的 ATOMIC_TASK_REGISTRY 提供
+    每轮严格按原子任务规则执行：
+    1. 先用 -rw 同步各任务进行中/已完成未提交状态；已接取任务继续完成，不放弃重接；
+    2. 接取前检查任务执行间隔，间隔从路线第一个杀怪点开始计时；
+    3. 新接取后必须用 -rw 按任务名确认；
+    4. 交任务后必须用 -rw 按任务名确认；任务行消失才计数，未消失则等待间隔后继续。
     """
 
     def __init__(self, cfg: dict):
         super().__init__(cfg)
-        # 记录每个原子任务上次提交/击杀的时间戳，用于刷新冷却判断
-        self._last_submit_time: dict[str, float] = {}
-        self._last_kill_time: dict[str, float] = {}
-        # 上一轮未完成的任务 key（仍在游戏中进行中，下轮不需要再次接取）
-        self._in_progress: set[str] = set()
+        # key -> AtomicTaskState，跨轮次保持接取/提交/间隔状态
+        self._states: dict[str, AtomicTaskState] = {}
 
-    def run(self, stop_event=None, progress_callback=None):
-        """主流程：计算轮数 → 绑定窗口 → 循环（接取 → 共享路线 → 提交）。
+    def _state(self, key: str) -> AtomicTaskState:
+        """获取或创建某个原子任务的跨轮次状态。"""
+        return self._states.setdefault(key, AtomicTaskState())
 
-        :param stop_event: 可选的 threading.Event，设置时中断任务循环
-        :param progress_callback: 可选的进度回调函数，接收字符串参数
+    def _selected_variant(self) -> dict:
+        """返回城市声望当前选中的任务方案；未使用 variants 结构时返回空表。"""
+        variants = self.cfg.get("variants")
+        if not isinstance(variants, list) or not variants:
+            return {}
+        selected = self.cfg.get("selected")
+        for variant in variants:
+            if isinstance(variant, dict) and variant.get("key") == selected:
+                return variant
+        return variants[0] if isinstance(variants[0], dict) else {}
+
+    def _orchestration_source(self) -> dict:
+        """返回本轮多原子编排配置（atomic_tasks + route_segments）。
+
+        兼容三种配置形态：
+        1. 个人成就：orchestration.atomic_tasks / orchestration.route_segments；
+        2. 城市声望 variants：城市节点 selected 选择一个方案；
+        3. 旧版城市声望：城市节点直接写 atomic_task/route，运行时合成单任务编排。
         """
+        legacy_key = self.cfg.get("atomic_task")
+        if isinstance(legacy_key, str) and legacy_key:
+            route_id = self.cfg.get("route", "")
+            return {
+                "atomic_tasks": [{"key": legacy_key, "walk_time": self.cfg.get("walk_time", 5)}],
+                "route_segments": [
+                    {
+                        "route": route_id,
+                        "tasks": [legacy_key],
+                        "points": copy.deepcopy(self.cfg.get("points") or []),
+                    }
+                ],
+            }
+        variant = self._selected_variant()
+        if variant:
+            return variant
+        orchestration = self.cfg.get("orchestration", {})
+        return orchestration if isinstance(orchestration, dict) else {}
+
+    def _atomic_specs(self) -> list:
+        """当前编排实际启用的原子任务列表。"""
+        specs = self._orchestration_source().get("atomic_tasks") or []
+        return specs if isinstance(specs, list) else []
+
+    def _route_segments(self) -> list:
+        """当前编排实际启用的路线片段列表。"""
+        segments = self._orchestration_source().get("route_segments") or []
+        return segments if isinstance(segments, list) else []
+
+    def _popup_inspector(self) -> TaskPopupInspector:
+        """创建本轮 -rw 弹窗查询器。"""
+        return TaskPopupInspector(self.dm, self.war3, self.full_cfg, self.war3_cfg, self._stop_event)
+
+    def run(self, stop_event=None, progress_callback=None, progress_lines_callback=None):
+        """主流程：计算轮数 → 绑定窗口 → 循环（接取 → 组合路线 → 提交验证）。"""
         self._stop_event = stop_event
         self._progress_callback = progress_callback or (lambda text: None)
-        times = int(self.cfg.get("task_times", 1))
-        specs = self.cfg.get("atomic_tasks", [])
+        self._progress_lines = progress_lines_callback
+        times = self._effective_times()
+        specs = self._atomic_specs()
         n = len(specs)
         if n == 0:
             logger.error(f"{self.task_name}：未配置 atomic_tasks")
             return
 
-        # 每轮不一定完成所有任务，轮数设为足够大的值，靠 done >= times 退出
-        rounds = times
-        loop_interval = self.cfg.get("loop_interval_time", 1.5)
+        loop_interval = self.cfg.get("loop", {}).get("interval", 1.5)
         logger.info(f"{self.task_name}目标次数：{times}，每轮最多 {n} 个任务")
-        self._progress_callback(f"成功 0 / {times}")
+        self._report_progress(0, times)
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             get_inference_client(load_chest=False, load_combat=False)
             monitor = self._make_monitor(hwnd)
             try:
-                done = self._run_multi_loop(rounds, n, loop_interval, times, monitor, hwnd)
+                done = self._run_multi_loop(loop_interval, times, monitor, hwnd)
             finally:
                 if monitor is not None:
                     monitor.stop()
 
         logger.info(f"{self.task_name}结束：目标 {times} 次，成功 {done} 次")
 
-    def _run_multi_loop(self, rounds: int, n: int, loop_interval: float, times: int, monitor, hwnd) -> int:
-        """多原子任务主循环，返回成功提交次数。"""
-        done = 0
-        for r in range(1, rounds + 1):
-            if done >= times:
-                logger.info(f"已达目标次数 {times}，停止")
-                break
+    def _report_progress(self, done: int, times: int):
+        """默认多原子进度：单行成功次数；声望子类可覆写为城市声望进度。"""
+        self._progress_callback(f"成功 {done} / {times}")
 
-            logger.info(f"===== 第 {r}/{rounds} 轮（已完成 {done} 次）=====")
+    def _run_multi_loop(self, loop_interval: float, times: int, monitor, hwnd) -> int:
+        """多原子任务主循环，直到成功提交次数达标；失败轮次不计数。"""
+        done = 0
+        round_index = 0
+        while done < times:
+            round_index += 1
+            logger.info(f"===== 第 {round_index} 轮（已完成 {done}/{times} 次）=====")
 
             try:
-                # 1. 接取全部（跳过冷却未完成的任务）
-                accepted, accepted_keys = self._accept_all(hwnd)
-                if accepted == 0:
-                    logger.warning(f"第 {r} 轮：未接取到任何任务（可能都在冷却中）")
-                    # 等待最短冷却时间后继续
-                    wait = self._min_cooldown_wait()
-                    if wait > 0 and r < rounds:
+                route_keys, submit_keys = self._accept_all(hwnd)
+                if not route_keys and not submit_keys:
+                    logger.warning(f"第 {round_index} 轮：无可执行任务（可能都在等待执行间隔）")
+                    wait = self._min_interval_wait()
+                    if wait > 0:
                         logger.info(f"等待 {wait:.0f}s 后进入下一轮")
                         self._interruptible_sleep(wait)
-                    elif r < rounds:
+                    else:
                         self._interruptible_sleep(loop_interval)
                     continue
-                # 2. 共享路线完成
-                self._run_shared_route(accepted, accepted_keys, monitor, hwnd)
 
-                # 3. 走到NPC附近，已完成的任务自动提交
-                submitted = self._submit_all(accepted_keys, hwnd)
+                if route_keys:
+                    self._run_shared_route(route_keys, monitor, hwnd)
+
+                submitted = self._submit_all(submit_keys, hwnd)
                 done += submitted
             except StopTaskError:
                 if monitor is not None and monitor.error is not None:
@@ -379,109 +505,130 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 break
 
             if done > 0:
-                self._progress_callback(f"成功 {done} / {times}")
+                self._report_progress(done, times)
 
-            if r < rounds:
-                # 等待最短冷却（任意任务可接即可开始下一轮），至少等 loop_interval
-                cooldown_wait = self._min_cooldown_wait()
-                wait = max(cooldown_wait, loop_interval)
+            if done < times:
+                interval_wait = self._min_interval_wait()
+                wait = max(interval_wait, loop_interval)
                 if wait > loop_interval:
                     logger.info(f"轮间等待 {wait:.0f}s")
                 self._interruptible_sleep(wait)
 
         return done
 
-    def _is_task_cooldown_ready(self, key: str, atomic_cfg: dict, task_cls=None) -> bool:
-        """判断任务冷却是否已到，可否接取。"""
-        respawn = atomic_cfg.get("respawn_time", 0)
-        if respawn <= 0:
+    # ── 状态与执行间隔 ────────────────────────────────────
+
+    def _atomic_cfg(self, key: str) -> dict:
+        return self._get_nested(self.full_cfg, ("war3", "jiubing2", "tasks", "atomic", key))
+
+    def _task_label(self, key: str) -> str:
+        task_cls = ATOMIC_TASK_REGISTRY.get(key)
+        return task_cls._task_label if task_cls is not None else key
+
+    def _sync_states_from_popup(self, inspector: TaskPopupInspector, hwnd) -> list[str] | None:
+        """开轮先用 -rw 同步任务状态；查询失败返回 None，不改动既有状态。"""
+        lines = inspector.query_lines(hwnd)
+        if lines is None:
+            return None
+        for spec in self._atomic_specs():
+            key = spec.get("key")
+            if not key:
+                continue
+            state = self._state(key)
+            status = inspector.status_for(lines, self._task_label(key))
+            if status == "absent":
+                state.mark_submitted()
+            else:
+                state.mark_unsubmitted(objective_complete=(status == "complete"))
+        return lines
+
+    def _is_task_interval_ready(self, key: str, atomic_cfg: dict, task_cls=None) -> bool:
+        """判断任务执行间隔是否已到；首次执行必定可执行。"""
+        state = self._state(key)
+        if state.objective_complete:
             return True
-        cooldown_start = atomic_cfg.get("cooldown_start", "submit")
-        if cooldown_start == "kill":
-            last = self._last_kill_time.get(key)
-        else:
-            last = self._last_submit_time.get(key)
-        if last is None:
+        respawn = _atomic_respawn_seconds(self.full_cfg, atomic_cfg)
+        if respawn <= 0 or state.interval_start_at is None:
             return True
-        elapsed = time.time() - last
+        elapsed = time.time() - state.interval_start_at
         if elapsed < respawn:
             label = task_cls._task_label if task_cls else key
-            logger.info(f"跳过 {label}：任务怪还有 {respawn - elapsed:.0f}s 刷新")
+            logger.info(f"跳过 {label}：任务执行间隔还剩 {respawn - elapsed:.0f}s")
             return False
         return True
 
-    def _min_cooldown_wait(self, accepted_keys: list = None) -> float:
-        """计算最短需要等待的冷却时间（秒），0 表示有任务可接。
-
-        只要有一个任务冷却到了就返回 0（可以开始新一轮）。
-        :param accepted_keys: 本轮接取的任务key列表，仅考虑这些任务的冷却
-        """
-        specs = self.cfg.get("atomic_tasks", [])
+    def _min_interval_wait(self) -> float:
+        """计算最短需要等待的执行间隔（秒），0 表示已有任务可执行或可补提交。"""
         min_wait = float("inf")
-        for spec in specs:
-            key = spec["key"]
-            if accepted_keys is not None and key not in accepted_keys:
+        for spec in self._atomic_specs():
+            key = spec.get("key")
+            if not key:
                 continue
-            atomic_cfg = self._get_nested(self.full_cfg, ("war3", "jiubing2", "tasks", "atomic", key))
-            respawn = atomic_cfg.get("respawn_time", 0)
-            if respawn <= 0:
+            state = self._state(key)
+            if state.objective_complete:
                 return 0.0
-            cooldown_start = atomic_cfg.get("cooldown_start", "submit")
-            if cooldown_start == "kill":
-                last = self._last_kill_time.get(key)
-            else:
-                last = self._last_submit_time.get(key)
-            if last is None:
+            atomic_cfg = self._atomic_cfg(key)
+            respawn = _atomic_respawn_seconds(self.full_cfg, atomic_cfg)
+            if respawn <= 0 or state.interval_start_at is None:
                 return 0.0
-            remaining = respawn - (time.time() - last)
+            remaining = respawn - (time.time() - state.interval_start_at)
             if remaining <= 0:
                 return 0.0
-            if remaining < min_wait:
-                min_wait = remaining
+            min_wait = min(min_wait, remaining)
         return 0.0 if min_wait == float("inf") else min_wait
 
     # ── 接取阶段 ──────────────────────────────────────────
 
-    def _accept_all(self, hwnd) -> tuple:
-        """依次走到各 NPC 接取任务，返回 (接取数量, 本轮任务key列表)。
+    def _accept_all(self, hwnd) -> tuple[list[str], list[str]]:
+        """同步状态并按需接取，返回 (需走杀怪路线的key, 需提交验证的key)。"""
+        specs = self._atomic_specs()
+        inspector = self._popup_inspector()
+        initial_lines = self._sync_states_from_popup(inspector, hwnd)
+        if initial_lines is None:
+            logger.warning("开轮 -rw 状态同步失败；已有状态继续执行，新任务本轮不接取")
 
-        跳过以下任务：
-        - 前置任务未完成（如小炎蛇需要本局完成过毒蛇）
-        - 刷新冷却未到（距上次提交时间 < respawn_time）
-        - 上一轮未完成仍在进行中的（不需要再次接取，直接走路线即可）
-
-        同一 NPC 的多个任务：走到 NPC 一次 → 点击 NPC 打开对话 → 依次点技能格接取。
-        """
-        specs = self.cfg.get("atomic_tasks", [])
-
-        # 按NPC分组，保留接取顺序（仅新接取的任务）
-        npc_groups: dict[str, list] = {}  # npc_key -> [(task, walk_time), ...]
+        route_keys: list[str] = []
+        submit_keys: list[str] = []
+        candidates: list[tuple[str, object]] = []
+        npc_groups: dict[str, list] = {}
         npc_order: list[str] = []
-        accepted_keys: list[str] = []  # 本轮所有任务（含进行中的）
 
-        for i, spec in enumerate(specs):
-            key = spec["key"]
+        for spec in specs:
+            key = spec.get("key")
+            if not key:
+                continue
             walk_time = spec.get("walk_time", 5)
             task_cls = ATOMIC_TASK_REGISTRY.get(key)
             if task_cls is None:
                 logger.error(f"未注册的原子任务：{key}")
                 continue
 
-            # 前置任务检查（如小炎蛇需要本局完成过毒蛇）
+            state = self._state(key)
+            atomic_cfg = self._atomic_cfg(key)
+
+            # 目标已完成但提交未确认：不重走杀怪路线，只补提交
+            if state.objective_complete:
+                submit_keys.append(key)
+                continue
+
+            # 前置任务检查只约束新接取；已进行中的遗留任务仍继续完成
             prereq = getattr(task_cls, "prerequisite_done", None)
-            if prereq is not None and not prereq:
+            if not state.in_progress and prereq is not None and not prereq:
                 logger.warning(f"跳过 {task_cls._task_label}：前置任务未完成")
                 continue
 
-            atomic_cfg = self._get_nested(self.full_cfg, ("war3", "jiubing2", "tasks", "atomic", key))
-
-            # 刷新冷却检查（包括上一轮未完成的任务，没刷新也不走路线）
-            if not self._is_task_cooldown_ready(key, atomic_cfg, task_cls):
+            # 进行中和待新接取的任务都必须等执行间隔，避免怪物未刷新
+            if not self._is_task_interval_ready(key, atomic_cfg, task_cls):
                 continue
 
-            # 上一轮未完成的任务，仍在进行中，不需要再次接取
-            if key in self._in_progress:
-                accepted_keys.append(key)
+            # 已接取未完成的任务继续执行路线，不重复接取、不放弃重接
+            if state.in_progress:
+                route_keys.append(key)
+                submit_keys.append(key)
+                continue
+
+            # 开轮弹窗同步失败时，不能可靠排除“同一任务正在进行”，本轮不新接取
+            if initial_lines is None:
                 continue
 
             task = task_cls(
@@ -492,14 +639,14 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 atomic_cfg,
                 walk_time=walk_time,
                 nearby_cleaner=self.nearby_cleaner,
+                state=state,
             )
-
+            candidates.append((key, task))
             npc_key = task._npc_key
             if npc_key not in npc_groups:
                 npc_groups[npc_key] = []
                 npc_order.append(npc_key)
             npc_groups[npc_key].append((task, walk_time))
-            accepted_keys.append(key)
 
         # 按NPC分组接取：每组走到NPC一次 → 点击NPC → 依次点技能格
         for npc_key in npc_order:
@@ -508,15 +655,32 @@ class MultiAtomicLoopTask(AtomicLoopTask):
             logger.info(f"接取NPC {npc_key} 的任务：{labels}")
             self._accept_group(group)
 
-        # 查询弹窗确认接取数量
-        total = self._check_popup(hwnd)
-        return (total, accepted_keys)
+        # 接取后必须用 -rw 按任务名验证；验证失败的新任务本轮不执行
+        if candidates:
+            lines = inspector.query_lines(hwnd)
+            if lines is None:
+                logger.warning("接取后 -rw 查询失败，新接取任务本轮不执行")
+                return route_keys, submit_keys
+            for key, task in candidates:
+                state = self._state(key)
+                status = inspector.status_for(lines, task._task_label)
+                if status == "absent":
+                    logger.warning(f"{task._task_label}接取后未在 -rw 弹窗出现，判定接取失败")
+                    continue
+                state.mark_accepted(objective_complete=(status == "complete"))
+                progress = inspector.progress_for(lines, task._task_label)
+                progress_text = f"，进度 {progress[0]}/{progress[1]}" if progress else ""
+                logger.info(f"{task._task_label}接取成功（-rw 状态 {status}{progress_text}）")
+                if status == "complete":
+                    submit_keys.append(key)
+                else:
+                    route_keys.append(key)
+                    submit_keys.append(key)
+
+        return route_keys, submit_keys
 
     def _accept_group(self, group: list):
-        """走到 NPC 一次 → 点击 NPC 打开对话 → 依次点技能格接取多个任务。
-
-        :param group: [(atomic_task, walk_time), ...] 同一 NPC 的任务列表
-        """
+        """走到 NPC 一次 → 点击 NPC 打开对话 → 依次点技能格接取多个任务。"""
         gt = self.war3_cfg["general_time"]
         first_task = group[0][0]
         npc = first_task._npc
@@ -524,24 +688,21 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         offset = npc.get("walk_offset", [0, 0])
         walk_time = group[0][1]
 
-        # 走到 NPC 附近（走法是任务自身的接近参数 npc_walk_mode）
         self.dm.key_press_char("F1")
         time.sleep(gt)
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=first_task.cfg.get("npc_walk_mode", 1),
+            mode=first_task.cfg.get("approach", {}).get("walk_mode", 1),
             wait_time=walk_time,
             stop_event=self._stop_event,
         )
 
-        # 点击 NPC 打开对话
         self.dm.move_to(*coords)
         time.sleep(gt)
         self.dm.left_click()
         time.sleep(self.war3_cfg["small_window_response_time"])
 
-        # 依次点击技能格接取各任务
         for task, _ in group:
             grid = npc.get(task._task_grid_key, [1, 1])
             sx, sy = self.ui.get_skill_coords(grid[0], grid[1])
@@ -550,96 +711,64 @@ class MultiAtomicLoopTask(AtomicLoopTask):
             self.dm.left_click()
             time.sleep(gt)
 
-    # ── 共享路线阶段 ──────────────────────────────────────
+    # ── 组合路线阶段 ──────────────────────────────────────
 
-    def _run_shared_route(self, accepted_count: int, accepted_keys: list, monitor, hwnd):
-        """沿共享路线走到 NPC 附近，走完即返回（不等待任务完成）。
+    def _run_shared_route(self, route_keys: list, monitor, hwnd):
+        """按本轮需执行任务动态组合原子路线。
 
-        :param accepted_keys: 本轮实际接取的任务 key 列表，用于过滤专属路线点
+        通用完成文本无法区分具体任务，因此组合路线不用它中断行走；完成与提交结果
+        统一在提交阶段用 -rw 按任务名验证。
         """
-        all_points = self.cfg.get("points", [])
-        if not all_points:
-            logger.error("未配置 points，无法执行共享路线")
+        route_segments = self._route_segments()
+        if not route_segments:
+            logger.error(f"{self.task_name}：未配置 route_segments，无法按配置组合杀怪路线")
             return
-
-        # 过滤路线点：带 task 标记的专属点仅在接取了对应任务时才走
-        # task 可以是字符串（单个任务）或列表（任一任务接取即走）
-        points = []
-        for pt in all_points:
-            pt_task = pt.get("task")
-            if pt_task is not None:
-                if isinstance(pt_task, str):
-                    pt_tasks = [pt_task]
-                else:
-                    pt_tasks = pt_task
-                if not any(t in accepted_keys for t in pt_tasks):
-                    continue
-            points.append(pt)
-
-        complete_text = (
-            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
-        )
-        if not complete_text:
-            logger.error("未配置 atomic_task.complete_text")
+        points = compose_atomic_route_points(route_segments, route_keys)
+        if not points:
+            logger.error("本轮任务无可组合路线，无法执行杀怪路线")
             return
-
-        # 注册完成事件监测（用于中断行走）
-        complete_event = monitor.watch(complete_text)
 
         gt = self.war3_cfg["general_time"]
+        for pt in points:
+            if self.nearby_cleaner is not None:
+                self.nearby_cleaner.tick()
 
-        try:
-            for pt in points:
-                # 定时清理英雄附近物品
-                if self.nearby_cleaner is not None:
-                    self.nearby_cleaner.tick()
-
-                logger.info(f"走到：{pt['desc']}，预计 {pt['time']}s")
-                self.dm.key_press_char("F1")
-                time.sleep(gt)
-                self.war3.move_to_minimap_point(
-                    pt["mini_coords"],
-                    pt["coords"],
-                    mode=pt.get("walk_mode", 1),
-                    wait_time=pt.get("time", 5),
-                    stop_event=self._stop_event,
-                )
-
-                # 到达 kill_start 标记的路线点时，记录指定任务的击杀时间
-                kill_start = pt.get("kill_start")
-                if kill_start is not None:
-                    now = time.time()
-                    for k in kill_start:
-                        self._last_kill_time[k] = now
-        finally:
-            monitor.unwatch(complete_event)
+            logger.info(f"走到：{pt['desc']}，预计 {pt['time']}s")
+            self.dm.key_press_char("F1")
+            time.sleep(gt)
+            interval_start = pt.get("interval_start") or []
+            self.war3.move_to_minimap_point(
+                pt["mini_coords"],
+                pt["coords"],
+                mode=pt.get("walk_mode", 1),
+                wait_time=pt.get("time", 5),
+                stop_event=self._stop_event,
+            )
+            if interval_start:
+                # 点位 hard wait 完成后才记录；该时间是真实击杀完成时间的保守上界。
+                now = time.time()
+                for key in interval_start:
+                    self._state(key).interval_start_at = now
 
     # ── 提交阶段 ──────────────────────────────────────────
 
-    def _submit_all(self, accepted_keys: list, hwnd) -> int:
-        """走到 NPC 附近，已完成的任务自动提交，返回实际提交次数。
-
-        走到 NPC 后通过弹窗查询剩余任务数，已提交 = 接取数 - 剩余数。
-        全部完成时记录冷却时间戳；未完成的记入 _in_progress，下轮不再接取。
-        """
-        if not accepted_keys:
-            self._in_progress.clear()
+    def _submit_all(self, submit_keys: list, hwnd) -> int:
+        """走到 NPC 附近自动提交，并用 -rw 按任务名验证，返回成功提交次数。"""
+        if not submit_keys:
             return 0
 
-        specs = self.cfg.get("atomic_tasks", [])
-
-        # 按NPC分组，仅处理已接取的任务
-        npc_groups: dict[str, tuple] = {}  # npc_key -> (task, walk_time)
+        specs = self._atomic_specs()
+        npc_groups: dict[str, tuple] = {}
         npc_order: list[str] = []
         for spec in specs:
-            key = spec["key"]
-            if key not in accepted_keys:
+            key = spec.get("key")
+            if key not in submit_keys:
                 continue
             walk_time = spec.get("walk_time", 5)
             task_cls = ATOMIC_TASK_REGISTRY.get(key)
             if task_cls is None:
                 continue
-            atomic_cfg = self._get_nested(self.full_cfg, ("war3", "jiubing2", "tasks", "atomic", key))
+            atomic_cfg = self._atomic_cfg(key)
             task = task_cls(
                 self.dm,
                 self.war3,
@@ -648,45 +777,44 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 atomic_cfg,
                 walk_time=walk_time,
                 nearby_cleaner=None,
+                state=self._state(key),
             )
             npc_key = task._npc_key
             if npc_key not in npc_groups:
                 npc_groups[npc_key] = (task, walk_time)
                 npc_order.append(npc_key)
 
-        # 每个 NPC 只走一次
         for npc_key in npc_order:
             task, walk_time = npc_groups[npc_key]
             self._walk_to_npc(task, walk_time)
             time.sleep(self.war3_cfg.get("general_time", 0.5))
 
-        # 弹窗查询：已提交的任务会从弹窗消失，弹窗中剩余的均为未提交
-        # 弹窗中可能包含上一轮遗留的未提交任务（在 _in_progress 但不在本轮 accepted_keys）
-        total = self._check_popup(hwnd)
-        if total < 0:
-            # 弹窗查询失败（OCR 无结果）：无法判断提交情况，本轮按 0 处理，
-            # 不清除 _in_progress，进行中任务保留下轮复查
-            logger.warning("弹窗查询失败，本轮提交数按 0 处理")
+        inspector = self._popup_inspector()
+        lines = inspector.query_lines(hwnd)
+        if lines is None:
+            logger.warning("提交后 -rw 查询失败，本轮提交数按 0 处理")
             return 0
-        all_outstanding = set(accepted_keys) | self._in_progress
-        submitted = len(all_outstanding) - total
+
+        submitted = 0
+        for key in dict.fromkeys(submit_keys):
+            state = self._state(key)
+            label = self._task_label(key)
+            status = inspector.status_for(lines, label)
+            if status == "absent":
+                state.mark_submitted()
+                submitted += 1
+                logger.info(f"{label}提交完成（-rw 已消失）")
+                if key == "venomous_snake":
+                    from GameBot.runner.tasks.war3.jiubing2.atomic.little_flame_snake import LittleFlameSnakeTask
+
+                    LittleFlameSnakeTask.prerequisite_done = True
+            else:
+                state.mark_unsubmitted(objective_complete=(status == "complete"))
+                progress = inspector.progress_for(lines, label)
+                progress_text = f"，进度 {progress[0]}/{progress[1]}" if progress else ""
+                logger.warning(f"{label}提交后仍在 -rw 弹窗中（状态 {status}{progress_text}），本次不计成功")
+
         logger.info(f"本轮完成 {submitted} 个任务")
-
-        # 更新进行中任务集合：carry_over 是遗留任务（肯定仍在弹窗中），
-        # 剩余名额从 accepted_keys 末尾取（假设按顺序完成，靠后的可能未完成）
-        carry_over = self._in_progress - set(accepted_keys)
-        remaining_from_accepted = max(0, total - len(carry_over))
-        self._in_progress.clear()
-        self._in_progress.update(carry_over)
-        if remaining_from_accepted > 0:
-            self._in_progress.update(accepted_keys[-remaining_from_accepted:])
-
-        # 毒蛇提交完成后，解锁小炎蛇（LV4）的前置要求
-        if submitted > 0 and "venomous_snake" in accepted_keys:
-            from GameBot.runner.tasks.war3.jiubing2.atomic.little_flame_snake import LittleFlameSnakeTask
-
-            LittleFlameSnakeTask.prerequisite_done = True
-
         return submitted
 
     def _walk_to_npc(self, atomic_task, walk_time: float):
@@ -699,107 +827,32 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=atomic_task.cfg.get("npc_walk_mode", 1),
+            mode=atomic_task.cfg.get("approach", {}).get("walk_mode", 1),
             wait_time=walk_time,
             stop_event=self._stop_event,
         )
 
-    # ── 弹窗查询 ──────────────────────────────────────────
+    # ── 弹窗查询兼容接口 ───────────────────────────────────
 
     def _check_popup(self, hwnd) -> int:
-        """发送 -rw 查询弹窗，返回弹窗中剩余任务行数；OCR 无结果返回 -1。
-
-        弹窗结构：顶部"任务"标题 → 中间 N 个任务行 → 底部"关闭"按钮。
-        已提交的任务不会显示在弹窗中，因此剩余行数 = 未提交任务数。
-        OCR 后关闭弹窗并复检，残留则重试关闭。
-        """
-        popup_cfg = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("task_popup", {})
-        command_cfg = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("command", {})
-
-        # 发送 -rw 打开弹窗
-        self.war3.send_msg(command_cfg.get("task_query", "-rw"))
-        time.sleep(popup_cfg.get("open_wait_time", 0.5))
-
-        # OCR 弹窗区域（逐行）
-        area_coords = popup_cfg.get("area_coords", [600, 200, 1300, 600])
-        ocr_cfg = {"area_coords": area_coords}
-        lines = self.war3.ocr_lines(hwnd, ocr_cfg)
-
-        window_kw = popup_cfg.get("window_keyword", "任务")
-        close_kw = popup_cfg.get("close_keyword", "关闭")
-
-        # 解析任务行，同时查找"关闭"按钮坐标
-        task_lines = []
-        close_coords = None
-        for i, line in enumerate(lines):
-            text = line.get("text", "")
-            if i == 0 and window_kw in text:
-                continue
-            if close_kw in text:
-                # OCR 坐标是相对截图区域的，转为客户区坐标
-                ox = area_coords[0] + int(line.get("x_center", 0))
-                oy = area_coords[1] + int(line.get("y_center", 0))
-                close_coords = (ox, oy)
-                continue
-            task_lines.append(text)
-
-        # 关闭弹窗并复检（点击"关闭"按钮，兜底 Escape）。
-        # 点击可能未命中、弹窗也可能晚于首次 OCR 才弹出，
-        # 残留弹窗会遮挡后续操作，须复检并重试（重试时用最新坐标）
-        gt = self.war3_cfg.get("general_time", 0.3)
-        for _ in range(3):
-            self._close_popup(close_coords)
-            time.sleep(gt)
-            is_open, retry_coords = self._popup_state(hwnd, ocr_cfg, area_coords, window_kw, close_kw)
-            if retry_coords is not None:
-                close_coords = retry_coords
-            if not is_open:
-                break
-        else:
-            logger.warning("任务弹窗可能未关闭")
-
-        if not lines:
-            # lines 为空 = 弹窗区域一个文字都没识别到（弹窗未弹出或 OCR 失败），
-            # 返回 -1 让调用方区分"查询失败"与"识别成功但 0 个任务行"
-            logger.warning("弹窗区域 OCR 未识别到任何文字（弹窗可能未弹出）")
-            return -1
-
-        return len(task_lines)
-
-    def _popup_state(self, hwnd, ocr_cfg: dict, area_coords: list, window_kw: str, close_kw: str) -> tuple:
-        """检测任务弹窗状态，返回 (是否打开, "关闭"按钮客户区坐标或 None)。
-
-        存在"任务"标题或"关闭"按钮即视为弹窗打开。
-        """
-        lines = self.war3.ocr_lines(hwnd, ocr_cfg)
-        is_open = False
-        close_coords = None
-        for line in lines:
-            text = line.get("text", "")
-            if close_kw in text:
-                close_coords = (
-                    area_coords[0] + int(line.get("x_center", 0)),
-                    area_coords[1] + int(line.get("y_center", 0)),
-                )
-                is_open = True
-            elif window_kw in text:
-                is_open = True
-        return is_open, close_coords
+        """查询 -rw 弹窗任务行数；OCR/弹窗失败返回 -1。"""
+        lines = self._popup_inspector().query_lines(hwnd)
+        return -1 if lines is None else len(lines)
 
     def _close_popup(self, close_coords: tuple = None):
-        """关闭任务弹窗：优先点击 OCR 识别到的"关闭"按钮，兜底按 Escape。
+        """兼容接口：关闭任务弹窗，实现集中在 TaskPopupInspector。"""
+        inspector = TaskPopupInspector(
+            self.dm,
+            getattr(self, "war3", None),
+            getattr(self, "full_cfg", {}),
+            self.war3_cfg,
+            getattr(self, "_stop_event", None),
+        )
+        inspector.close_popup(close_coords)
 
-        :param close_coords: "关闭"按钮的客户区坐标 (x, y)，为 None 时按 Escape
-        """
-        gt = self.war3_cfg.get("general_time", 0.3)
-        if close_coords is not None and close_coords[0] > 0 and close_coords[1] > 0:
-            self.dm.move_to(*close_coords)
-            time.sleep(gt)
-            self.dm.left_click()
-            time.sleep(gt)
-        else:
-            self.dm.key_press_char("Escape")
-            time.sleep(gt)
+    def _popup_state(self, hwnd, ocr_cfg: dict, area_coords: list, window_kw: str, close_kw: str) -> tuple:
+        """兼容接口：检测任务弹窗状态，实现集中在 TaskPopupInspector。"""
+        return self._popup_inspector().popup_state(hwnd, ocr_cfg, area_coords, window_kw, close_kw)
 
     def _wait_text_fade(self, monitor, text: str, max_wait: float = 6.0):
         """等待屏幕提示文本消失，避免重复触发监测。"""
@@ -809,3 +862,35 @@ class MultiAtomicLoopTask(AtomicLoopTask):
             if norm not in monitor.latest:
                 return
             time.sleep(0.5)
+
+
+class MultiReputationTask(MultiAtomicLoopTask):
+    """多原子声望循环 — 按选中方案组合任务，按声望上限/单次收益反推完成次数。"""
+
+    def _reputation_value(self, key: str, default):
+        """读取声望参数；允许选中方案覆盖城市级缺省值。"""
+        variant = self._selected_variant()
+        return variant.get(key, self.cfg.get(key, default))
+
+    def _effective_times(self) -> int:
+        target = self._reputation_value("target_reputation", 150)
+        per_run = self._reputation_value("reputation_per_run", 5)
+        times = math.ceil(target / per_run)
+        label = self._selected_variant().get("label", self.atomic_name)
+        logger.info(f"每日声望上限 {target}，每次{label} +{per_run}，需完成 {times} 次")
+        return times
+
+    def _report_progress(self, done: int, times: int):
+        """报告声望进度到浮窗：只更新本城市对应行，保留其他城市行不变。"""
+        if self._progress_lines is None:
+            return
+        per_run = self._reputation_value("reputation_per_run", 5)
+        target = self._reputation_value("target_reputation", 150)
+        current = min(done * per_run, target)
+        label = self.cfg.get("progress_label", self.task_name)
+        state = getattr(self, "_progress_state", None)
+        if state is not None:
+            state[label] = f"{label}：{current}/{target}"
+            self._progress_lines(list(state.values()))
+        else:
+            self._progress_lines([f"{label}：{current}/{target}"])

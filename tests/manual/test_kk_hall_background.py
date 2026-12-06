@@ -11,7 +11,7 @@
    失败则回退 gdi2 → gdi → normal。
 4. 截取全客户区并保存到 logs/diag_kk_hall_screenshot/。
 
-配置来源：src/GameBot/config/data/kk.toml
+配置来源：src/GameBot/config/data/kk/kk.toml
 """
 
 import argparse

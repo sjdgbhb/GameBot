@@ -7,39 +7,30 @@
 # 升级逻辑：每次升级前按F2打开圣痕面板，OCR读取各词条当前数值，与 stigmata.term_limit（jiubing2.toml）对比，
 #   选择未达上限且差距最大的词条进行升级；全部达上限则停止
 # =============================================================================
-# 默认依赖 heroes.engineer（城门骚扰路线点配置了「奥古斯振波」技能，需构造师技能池）；
-# 用户可在 Web 端通过 user_configs.json 的 hero 字段替换为其他英雄（英雄互斥，后加载者生效）。
-extends = ["war3.jiubing2.tasks.atomic.blackstone_gate_harassment"]
+extends = [
+    "war3.jiubing2.tasks.atomic.blackstone_gate_harassment",
+    "war3.jiubing2.tasks.atomic.crystal_mining",
+    "war3.jiubing2.tasks.atomic.quick_demolition",
+]
 
 [this]
 name = "升级圣痕"
-combat_mode = "auto_attack"    # 战斗模式：auto_attack（全程平A）/ cast_skills（自动施法）
+route = "upgrade_stigmata"  # 圣痕NPC与守卫队长往返路线，点位内容见 routes/upgrade_stigmata.toml
 success_text = "成功"          # 升级成功提示文本（OCR 在城门骚扰 prompt_text 区域检测）
 fail_text = "失败"             # 升级失败提示文本
 result_timeout = 8             # 升级后等待成功/失败提示的超时（秒），提示出现很快，与接任务文本提示一致
 result_check_interval = 0.5    # OCR 检测间隔（秒，仅无 monitor 回退时使用）
-loop_interval_time = 1.0       # 两次升级循环之间的间隔（秒）
 clear_nearby_probability = 0.30 # 每个路线点清理英雄附近物品的概率（0~1），0 = 禁用
+description = "循环前往圣痕升级点执行升级，并根据结果文本判定成败。"
 
-# =============================================================================
-# 路线点（2个）：城门骚扰完成后走到圣痕NPC（points[0]），升级后返回守卫队长（points[1]）
-# 城门骚扰自身的路线点见 tasks/atomic/blackstone_gate_harassment.toml
-# =============================================================================
-[[this.points]]
-desc = "走到圣痕NPC"
-mini_coords = [209, 887]
-coords = [1196, 339]
-walk_mode = 2
-time = 5
-
-[[this.points]]
-desc = "返回守卫队长"
-mini_coords = [254, 867]
-coords = [920, 369]
-walk_mode = 2
-time = 5
+# 升级机会来源：必须是黑石城原子任务；完成任务路线后获得一次升级机会。
+# 换其他黑石城原子任务时，同时替换 atomic_task 与 route（路线必须与该任务匹配）。
+[this.opportunity]
+atomic_task = "blackstone_gate_harassment"
+route = "blackstone_gate_harassment"
 
 # 浮窗显示用缩写映射
+
 [this.term_short]
 "物理攻击" = "物攻"
 "生命值" = "生命"
@@ -60,6 +51,9 @@ time = 5
 "lower" = "下位"
 
 # 浮窗位置（前台模式下别遮挡任务文本、圣痕词条）
+
+[this.loop]
+interval = 1.0       # 两次升级循环之间的间隔（秒）
 [base.float_window]
 x = 20       # 浮窗默认 x 坐标（屏幕坐标）
 y = 400      # 浮窗默认 y 坐标（屏幕坐标）

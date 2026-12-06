@@ -18,7 +18,7 @@ from .entity_registry import EntityRegistryError, ItemTable
 
 
 def _build_slot_hotkey_map(hero_cfg: dict) -> dict:
-    """构建 slot → hotkey 映射表（来自 hero_cfg["inventory_slots"]，kk.toml 默认或任务级覆盖）。"""
+    """构建 slot → hotkey 映射表（来自 hero_cfg["inventory_slots"]，由 kk.hotkeys 派生或显式覆盖）。"""
     slot_map = {}
     for slot_entry in hero_cfg.get("inventory_slots", []):
         slot = slot_entry.get("slot")
@@ -58,6 +58,26 @@ def get_inventory_hotkeys(hero_cfg: dict, item_id: int) -> list:
                 if hotkey:
                     hotkeys.append(hotkey)
     return hotkeys
+
+
+def inventory_travel_item_keys(hero_cfg: dict, items: ItemTable) -> set:
+    """背包中可用于导航的旅行物品 key 集合（有 landing 且实际配置了快捷键）。
+
+    配置加载后 inventory 通常已派生 item_id；测试或手写配置仍可能只有 item 文本，
+    这里两种都接受。未知物品不属于“可用旅行物品”，不在此额外报错。
+    """
+    keys = set()
+    for entry in hero_cfg.get("inventory", []):
+        if not isinstance(entry, dict):
+            continue
+        ref = entry.get("item_id") if entry.get("item_id") is not None else entry.get("item")
+        try:
+            item = items.item(ref)
+        except EntityRegistryError:
+            continue
+        if item.landing and get_inventory_hotkeys(hero_cfg, item.id):
+            keys.add(item.key)
+    return keys
 
 
 class CombatHelper:
@@ -106,10 +126,19 @@ class CombatHelper:
             return []
         pool = self.hero_cfg.get("skills", [])
         by_name = {s.get("desc"): s for s in pool if s.get("desc")}
+        by_name_key = {
+            (s.get("desc"), str(s.get("key", "")).lower()): s for s in pool if s.get("desc") and s.get("key")
+        }
         by_id = {s.get("id"): s for s in pool if s.get("id") is not None}
         result = []
         for skill_cfg in point_skills:
-            base = by_name.get(skill_cfg.get("skill"))
+            base = None
+            # 技能池按快捷键分组重复定义时（如构造师组合技能可落任意格子），
+            # 路线点同时给出 skill 与 key，优先按 desc+key 精确匹配格子条目
+            if skill_cfg.get("skill") and skill_cfg.get("key"):
+                base = by_name_key.get((skill_cfg["skill"], str(skill_cfg["key"]).lower()))
+            if base is None:
+                base = by_name.get(skill_cfg.get("skill"))
             if base is None and skill_cfg.get("id") is not None:
                 base = by_id.get(skill_cfg["id"])  # 兼容旧数值 id 引用
             if base is not None:

@@ -1,6 +1,6 @@
 [project]
 name = "GameBot"
-version = "0.1.2"
+version = "0.2.0"
 description = "魔兽争霸3 RPG地图九种兵器2的Python自动化脚本系统"
 readme = "README.md"
 authors = [
@@ -22,10 +22,8 @@ dependencies = [
     # ── Windows COM（IDE 静态分析需要；运行时走 bridge 驱动，不直接导入 win32com）──
     "pywin32>=311; sys_platform == 'win32'",
     "windows-capture==2.0.1",
+    "tomlkit>=0.15.3",
 ]
-
-[project.scripts]
-GameBot-web = "GameBot.web.server:main"
 
 [build-system]
 requires = ["uv_build>=0.11.2,<0.12.0"]
@@ -56,7 +54,6 @@ markers = [
     "dm: 依赖大漠插件 COM（经 dm_bridge 子进程调用）",
     "slow: 耗时较长的测试",
     "inference: 依赖 ONNX / AI 模型的推理测试",
-    "web: Web API / FastAPI 测试",
     "config: 配置系统测试",
 ]
 

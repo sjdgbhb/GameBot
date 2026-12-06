@@ -23,3 +23,25 @@ venomous_snake_grid = [1, 1]       # 「毒蛇」任务格子
 snake_egg_grid = [1, 2]            # 「蛇蛋」任务格子
 little_flame_snake_grid = [1, 3]   # 「小炎蛇（LV4）」任务格子
 
+# 卡米村传送卷落点：只需表达落地区域，路线从该锚点出发；坐标由路线点/鱼点承担
+[this.anchors.kami_landing]
+name = "卡米村传送落点"
+desc = "卡米村传送卷轴落点附近"
+
+# 卡米村钓鱼点
+# TODO：坐标尚未实测，当前沿用杰菲特附近坐标作为占位
+[this.anchors.fishing_spot]
+name = "卡米村钓鱼点"
+desc = "卡米村钓鱼点"
+mini_coords = [332,845]
+coords = [1146,245]
+todo = ["mini_coords", "coords"]
+
+# 传送落点 → 卡米村钓鱼点
+[this.edges.routes.kami_fishing_spot]
+from = "kami_village.kami_landing"
+to = "kami_village.fishing_spot"
+time = 8
+walk_mode = 2
+todo = ["time"]
+

@@ -31,7 +31,7 @@
    - 折叠属性面板 → 进皇宫 → 进无尽
    - 刷怪循环（`start_endless`）：按楼层循环清理怪物
    - 退出游戏（`quit_game`）
-3. 循环 `games` 局后结束
+3. 循环 `loop.count` 局后结束
 
 ### 异常处理
 
@@ -67,7 +67,7 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| `games` | 游戏总局数（多局无尽） |
+| `loop.count` | 游戏总局数（多局无尽） |
 | `min_level` | 起始楼层 |
 | `max_level` | 结束楼层 |
 | `points` | 无尽地图路径点列表（coords / skills / time / walk_mode） |
@@ -75,4 +75,4 @@
 | `use_shard_floor` | 从该层开始使用魔法水晶 |
 | `drink_floor` | 从该层开始喝药 |
 | `pet_feed_interval` | 喂宠物间隔（秒） |
-| `loop_interval_time` | 局间间隔时间 |
+| `loop.interval` | 局间间隔时间 |

@@ -1,62 +1,82 @@
-﻿# 声望任务
+# 声望任务
 
 ## 每日声望
 
 - **类名**：`DailyReputationTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/reputation/daily_reputation.py`
 - **配置**：`config/data/war3/jiubing2/tasks/reputation/daily_reputation.toml`
-  （黑石城/森之城子配置在 `[this.blackstone]` / `[this.forest]` 段，无独立 toml）
+  （黑石城/森之城/转场段都在 `[this.orchestration]` 下，无独立城市 toml）
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.reputation.daily_reputation`
-- **依赖**：`war3.jiubing2.tasks.atomic.blackstone_gate_harassment` +
-  `war3.jiubing2.tasks.atomic.swift_beast` + `war3.jiubing2.scenes.menethil` + `kk`
+- **依赖**：黑石城/森之城原子任务、`war3.jiubing2.scenes.menethil`、`kk`
 
 ### 功能
 
-顺序编排：黑石城声望（城门骚扰 ×N）→ 转场至森之城 → 森之城声望（迅猛野兽 ×N），各 150 点。
-`enable_blackstone` / `enable_forest` 可分别开关两段。
+顺序编排：黑石城声望 → 黑石城到森之城转场段 → 森之城声望，各做到目标声望。
+`orchestration.blackstone.enabled` / `orchestration.forest.enabled` 可分别开关两段；
+`orchestration.transfer_to_forest.enabled=false` 表示玩家已自行处理好位置，编排层不再自动转场。
+
+### 城市任务方案
+
+城市段用 `selected + variants[]` 选择本轮执行的任务方案。每个方案声明
+`atomic_tasks` 与 `route_segments`：共享刷新的多个原子任务映射到同一路线片段，位置分散的组合使用独立组合路线。
+
+- 黑石城 `selected`：
+  - `gate_harassment`：城门骚扰
+  - `mining_demolition`：水晶矿区 + 快速爆破（同一矿区，共享 `crystal_mining` 路线）
+- 森之城 `selected`：
+  - `swift_beast`：迅猛野兽
+  - `black_magic`：黑魔
+  - `swift_beast_black_magic`：迅猛野兽 + 黑魔（位置分散，使用 `swift_beast_black_magic` 独立组合路线）
 
 ### 流程
 
 1. 执行 `BlackstoneReputationTask.run()`（内部自行绑定窗口与循环）
-2. 转场：使用传送卷（hero 物品栏「远古森林外围入口传送卷轴」）传送至
-   远古森林外围入口 → 走进传送圈进入森之城（封装在 `ForestReputationTask._travel_to_forest_city`）
-3. 执行 `ForestReputationTask.run()`
+2. 编排层按 `orchestration.transfer_to_forest.destination` 调 `SceneNavigator.travel_to()`：
+   导航图自动搜索 `blackstone_city.* → forest_city.*` 的路径。当前拓扑下推导为
+   `forest_entrance_scroll` → `menethil.forest_waygate` 路线 → `menethil.forest_waygate` 传送边
+3. 执行 `ForestReputationTask.run(skip_travel=True)`，避免重复转场
+
+`travel_to()` 按成本（边耗时）+ 边数自动选路并逐边执行；`ForestReputationTask` 独立运行时
+也用同一目的地 `forest_city.*` 先自动转场，配置不再维护 `steps` 步骤清单。
 
 ## 黑石城声望
 
 - **类名**：`BlackstoneReputationTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/reputation/blackstone_reputation.py`
-- **配置**：`daily_reputation.toml` 的 `[this.blackstone]` 段
+- **配置**：`daily_reputation.toml` 的 `[this.orchestration.blackstone]` 段
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.reputation.blackstone_reputation`
-- **依赖**：`war3.jiubing2.tasks.atomic.blackstone_gate_harassment`（间接依赖黑石城场景）
-- **继承**：`ReputationTask` → `AtomicLoopTask`
+- **继承**：`MultiReputationTask` → `MultiAtomicLoopTask` / `AtomicLoopTask`
 
 ### 功能
 
-每日声望上限 150，每次城门骚扰 +5 声望。按 `target_reputation / reputation_per_run` 反推需完成次数，循环执行城门骚扰原子任务。
+每日声望上限默认 150。按 `target_reputation / reputation_per_run` 反推需完成次数，
+根据当前 `selected` variant 循环执行城门骚扰，或水晶矿区 + 快速爆破组合。
 
 ## 森之城声望
 
 - **类名**：`ForestReputationTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/reputation/forest_reputation.py`
-- **配置**：`daily_reputation.toml` 的 `[this.forest]` 段
+- **配置**：`daily_reputation.toml` 的 `[this.orchestration.forest]` 段
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.reputation.forest_reputation`
-- **依赖**：`war3.jiubing2.tasks.atomic.swift_beast`（间接依赖森之城场景）
-- **继承**：`ReputationTask` → `AtomicLoopTask`
+- **继承**：`MultiReputationTask` → `MultiAtomicLoopTask` / `AtomicLoopTask`
 
 ### 功能
 
-每日声望上限 150，每次迅猛野兽 +10 声望。按 `target_reputation / reputation_per_run` 反推需完成次数，循环执行迅猛野兽原子任务。
+每日声望上限默认 150。按 `target_reputation / reputation_per_run` 反推需完成次数，
+根据当前 `selected` variant 循环执行迅猛野兽、黑魔，或迅猛野兽 + 黑魔组合。
 
 ## 关键配置
 
 | 配置项 | 说明 |
 |--------|------|
-| `enable_blackstone` / `enable_forest` | 是否执行黑石城 / 森之城声望段 |
-| `[this.blackstone]` / `[this.forest]` | 子任务段：`progress_label` / `target_reputation` / `reputation_per_run` / `loop_interval_time` |
+| `orchestration.blackstone.enabled` / `orchestration.forest.enabled` | 是否执行黑石城 / 森之城声望段 |
+| `orchestration.<city>.selected` | 当前城市任务方案 key |
+| `orchestration.<city>.variants[]` | 可选任务方案：`key/label/atomic_tasks/route_segments` |
+| `orchestration.transfer_to_forest.enabled` | 黑石城完成后是否自动转场至森之城 |
+| `orchestration.transfer_to_forest.destination` | 转场目的地（默认 `forest_city.*`），路径由导航图自动推导 |
 | `target_reputation` | 声望上限（默认 150） |
-| `reputation_per_run` | 每次任务获得的声望（黑石城 5 / 森之城 10） |
-| `loop_interval_time` | 循环间隔时间（森之城默认 50s，对齐迅猛野兽刷新） |
+| `reputation_per_run` | 每次任务获得的声望（黑石城默认 5 / 森之城默认 10，黑魔收益仍待实测确认） |
+| `orchestration.<city>.loop.interval` | 城市子任务两轮之间的间隔；怪物刷新等待由原子任务按首杀点控制 |
 | `clear_nearby_probability` | 每个路线点清理附近物品的概率（子任务共用） |
 
 > 绑定模式：原子任务 `blackstone_gate_harassment` 把 `war3`/`kk` 补丁成
@@ -66,10 +86,11 @@
 ## 继承关系
 
 ```
-AtomicLoopTask（基类：窗口绑定、OCR 预热、原子任务循环）
-└── ReputationTask（增加声望上限反推次数）
-    ├── BlackstoneReputationTask
-    └── ForestReputationTask
+AtomicLoopTask（窗口绑定、OCR 预热、单原子任务循环）
+└── MultiAtomicLoopTask（多原子任务编排循环）
+    └── MultiReputationTask（声望目标反推次数 + variant 消费）
+        ├── BlackstoneReputationTask
+        └── ForestReputationTask
 
-DailyReputationTask（独立编排类，组合黑石城 + 森之城 + 转场）
+DailyReputationTask（独立编排类：黑石城 → 自动寻路转场 → 森之城）
 ```

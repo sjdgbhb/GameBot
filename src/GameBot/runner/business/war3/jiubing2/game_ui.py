@@ -47,19 +47,65 @@ class GameUI:
         first = panel.get("first_coords", [0, 0])
         return (first[0] + (index_y - 1) * panel.get("gap_x", 0), first[1] + (index_x - 1) * panel.get("gap_y", 0))
 
-    def learn_skill(self, stop_event=None):
+    def resolve_learn_positions(self, skill_names: list) -> list:
+        """按池技能名解析学习点击位置（纯计算，无 IO）。
+
+        机制：5/10/20/30 级各一轮学习机会，轮次依次对应 W/E/R/T 键位，
+        每轮在该键位互斥变体中选一个（各键位变体数量不定）；
+        点击位置 = 选中变体池条目的 learn_pos（候选面板格子坐标 [行, 列]）。
+
+        前置约束：前置键位未学则后续无法学习——W/E/R/T 顺序扫描，
+        某个键位无配置选择即停止，被丢弃的选择记 warning。
+
+        :param skill_names: 任务配置的学习技能选择（英雄池技能名 desc 列表，
+            顺序无关——学习顺序由键位轮次决定）
+        :return: [{index_x, index_y, name}, ...] 按 W/E/R/T 轮次顺序的点击位置序列
+        """
+        pool = self.hero_cfg.get("skills", [])
+        by_desc = {s.get("desc"): s for s in pool}
+        positions = []
+        matched = set()
+        for key in ("W", "E", "R", "T"):
+            # 该键位轮次：取配置中命中本键位可学变体的第一个技能名
+            choice = next(
+                (
+                    n
+                    for n in skill_names
+                    if n in by_desc and by_desc[n].get("key") == key and by_desc[n].get("learn_pos")
+                ),
+                None,
+            )
+            if choice is None:
+                # 前置未学，后续轮次无法学习——跳轮配置无效，到此为止
+                break
+            row, col = by_desc[choice]["learn_pos"]
+            positions.append({"index_x": row, "index_y": col, "name": choice})
+            matched.add(choice)
+        dropped = [n for n in skill_names if n not in matched]
+        if dropped:
+            logger.warning(f"学习技能选择因前置轮次缺失/未命中池变体被丢弃：{dropped}")
+        return positions
+
+    def learn_skill(self, skill_names: "list | None" = None, stop_event=None):
         """学习英雄技能。
 
         流程：循环点击"学习技能"按钮 → 点击每个待学技能格。
-        技能列表由 hero_cfg['learn_skills'] 配置。
+        优先按 skill_names（任务配置的选项名列表）经 learn_rounds 元数据解析；
+        未提供时回退 hero_cfg['learn_skills'] 手写坐标序列（旧格式，已废弃）。
 
+        :param skill_names: 任务配置的学习技能选择（选项名列表）；None 走旧坐标序列
         :param stop_event: 停止事件，设置时中断等待
         """
         logger.info("学习技能")
         panel = self.cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {})
         learn_coords = (self.get_skill_coords)(*panel["learn_skill_grid"])
         gt = self.war3_cfg["general_time"]
-        for item in self.hero_cfg["learn_skills"]:
+        if skill_names is not None:
+            items = self.resolve_learn_positions(skill_names)
+            logger.info(f"学习序列：{[it['name'] for it in items]}")
+        else:
+            items = self.hero_cfg.get("learn_skills", [])
+        for item in items:
             (self.dm.move_to)(*learn_coords)
             self._wait(gt, stop_event)
             self.dm.left_click()
@@ -103,7 +149,8 @@ class GameUI:
         :return: True=已点击目标难度, False=未选择
         """
         diff_cfg = self.cfg.get("war3", {}).get("jiubing2", {}).get("difficulty", {})
-        target = (task_cfg or {}).get("difficulty") or self.game_cfg.get("default_difficulty")
+        # 难度是多局任务专有参数（任务配置必写），不再存在 jiubing2 全局默认
+        target = (task_cfg or {}).get("difficulty")
 
         if not target or not diff_cfg:
             if only_if_visible:

@@ -45,9 +45,9 @@ KK 平台大厅经常弹出各种窗口（广告、活动、公告等），这�
 
 ### 共享注册表（`runner/driver/claim_registry.py`）
 
-- 文件：`%LOCALAPPDATA%\GameBot\claim_registry.json`；读写全程持
+- 文件：`%LOCALAPPDATA%\GameBot\cache\claim_registry.json`；读写全程持
   `Local\GameBot_Registry` 命名互斥锁，写盘用临时文件 + `os.replace` 原子替换；
-  损坏/缺失按空表处理告警自愈
+  损坏/缺失按空表处理告警自愈。缓存目录与用户配置库分离，配置器系统设置可清理该缓存
 - `instances`：存活脚本实例（注册时校验重复 `target_player`，读时剪枝死 PID）
 - `kk_owner`：`kk_pid → {player, start_time}`，启动时间戳防 PID 复用错认
 - `windows`：`kind:hwnd → kk_pid`；读时校验 `IsWindow` + 归属复核

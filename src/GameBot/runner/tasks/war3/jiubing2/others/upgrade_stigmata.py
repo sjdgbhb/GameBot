@@ -1,10 +1,10 @@
 """
-升级圣痕任务 — 每完成一次黑石城城门骚扰任务获得一次圣痕升级机会，机会不可叠加，
-故采用"城门骚扰(获取机会) → 走到圣痕NPC → 升级一次 → 返回守卫队长"交替循环，直至所有待升级词条达标。
+升级圣痕任务 — 每完成一次黑石城原子任务获得一次圣痕升级机会，机会不可叠加，
+故采用"机会任务 → 走到圣痕NPC → 升级一次 → 返回该任务的发布NPC"交替循环，直至所有待升级词条达标。
 
 复用 AtomicLoopTask 的公共对象装配与单次原子任务执行逻辑（_run_one_atomic）。
 配置通过 config.load_task("war3.jiubing2.tasks.others.upgrade_stigmata") 加载，
-其依赖 tasks.atomic.blackstone_gate_harassment（复用 prompt_text 检测区域与城门骚扰配置）。
+其默认依赖 tasks.atomic.blackstone_gate_harassment；机会任务可通过 opportunity.atomic_task 配置替换。
 """
 
 import copy
@@ -12,7 +12,7 @@ import re
 import sys
 import time
 
-from GameBot.config import config, get_task_view, resolve_bind_cfg
+from GameBot.config import ConfigurationError, config, get_task_view, resolve_bind_cfg
 from GameBot.inference import get_inference_client
 from GameBot.runner.business.war3.jiubing2.entity_registry import scene_anchor_view
 from GameBot.runner.driver.wgc_capture import WgcCapture
@@ -33,7 +33,7 @@ _TERM_RE = re.compile(r"([一-龥]+?)\s*(?:[+：:；;，,]\s*(\d+\.?\d*)?|(\d+\.
 
 
 class UpgradeStigmataTask(AtomicLoopTask):
-    """升级圣痕 — 交替执行城门骚扰(获取机会)与圣痕升级，直到所有词条达标。"""
+    """升级圣痕 — 交替执行机会原子任务与圣痕升级，直到所有词条达标。"""
 
     atomic_task_cls = GateHarassmentTask
     atomic_name = "城门骚扰"
@@ -99,11 +99,11 @@ class UpgradeStigmataTask(AtomicLoopTask):
         )
 
     def _build_atomic_cfg(self) -> dict:
-        """构建城门骚扰原子任务的有效配置（使用原子任务自身的路线点）。"""
+        """构建机会来源原子任务的有效配置（使用编排层选择的机会路线）。"""
         return copy.deepcopy(self.atomic_cfg)
 
     def _run_one_atomic(self, walk_time=None, monitor=None) -> bool:
-        """执行一次城门骚扰原子任务，返回是否成功。"""
+        """执行一次机会来源原子任务，返回是否成功。"""
         task = self.atomic_task_cls(
             self.dm,
             self.war3,
@@ -113,6 +113,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
             walk_time=walk_time,
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
+            state=self._atomic_state,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -129,10 +130,14 @@ class UpgradeStigmataTask(AtomicLoopTask):
         self._progress_lines = progress_lines_callback
         success_text = self.upgrade_cfg.get("success_text", "成功")
         fail_text = self.upgrade_cfg.get("fail_text", "失败")
-        loop_interval = self.upgrade_cfg.get("loop_interval_time", 1.0)
+        loop_interval = self.upgrade_cfg.get("loop", {}).get("interval", 1.0)
         points = self.cfg.get("points", [])
-        walk_to_stigmata = points[0] if len(points) > 0 else {}
-        walk_to_guard = points[1] if len(points) > 1 else {}
+        if len(points) != 2:
+            raise ConfigurationError(
+                "升级圣痕往返路线必须且只能包含 2 个点：第 1 点走到圣痕NPC，第 2 点返回机会任务的发布NPC"
+            )
+        walk_to_stigmata = points[0]
+        walk_to_guard = points[1]
 
         stigmata_cfg = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("stigmata", {})
         term_limit = stigmata_cfg.get("term_limit", {})
@@ -142,16 +147,14 @@ class UpgradeStigmataTask(AtomicLoopTask):
 
         logger.info(f"{self.task_name}开始：词条上限配置 {term_limit}")
 
-        hwnd = self.war3.find_game_window()
+        hwnd = self.war3.prepare_game_window()
         if not hwnd:
             logger.error("未找到 war3 窗口")
             return
 
-        # 尺寸调整放在绑定前：dx2 挂钩后 resize 会重建交换链导致闪屏
-        self.war3.set_client_size(hwnd)
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
             get_inference_client(load_chest=False, load_combat=False)  # 预热 OCR 子进程（仅需 OCR，不加载 AI 模型）
-            # 启动持续文字监测线程（整段脚本运行期间常驻，城门骚扰完成与升级结果共用）
+            # 启动持续文字监测线程（整段脚本运行期间常驻，机会任务完成与升级结果共用）
             monitor = self._make_monitor(hwnd)
             try:
                 attempts = 0
@@ -177,10 +180,14 @@ class UpgradeStigmataTask(AtomicLoopTask):
                         f"===== 第 {attempts} 次升级循环：{pos} {term_name} 当前 {current_val}/{limit_val} ====="
                     )
 
-                    # 2) 完成一次城门骚扰以获得升级机会（机会不可叠加，故每次必先做任务）
-                    #    每次先走到守卫队长附近，再开始接任务
+                    # 2) 完成一次机会原子任务以获得升级机会（机会不可叠加，故每次必先做任务）
+                    #    每次先走到机会任务的发布NPC附近，再开始接任务；未刷新时先等原子任务执行间隔
+                    interval_wait = self._atomic_interval_remaining()
+                    if interval_wait > 0:
+                        logger.info(f"等待{self.atomic_name}任务执行间隔 {interval_wait:.0f}s")
+                        self._interruptible_sleep(interval_wait)
                     if not self._run_one_atomic(walk_time=None, monitor=monitor):
-                        logger.warning("城门骚扰未完成，未获得升级机会，重试")
+                        logger.warning(f"{self.atomic_name}未完成，未获得升级机会，重试")
                         self._interruptible_sleep(loop_interval)
                         continue
 
@@ -198,7 +205,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
                         logger.info(f"未检测到成功/失败提示：{pos} {term_name}")
                         stats = {}  # 状态不确定（可能已升满或提示漏检），重读面板确认
 
-                    # 5) 返回守卫队长旁，为下一轮城门骚扰做准备
+                    # 5) 返回机会任务的发布NPC旁，为下一轮机会任务做准备
                     self._walk_to_point(walk_to_guard)
 
                     self._interruptible_sleep(loop_interval)
@@ -420,10 +427,15 @@ def main():
     # 用法：python -m GameBot.runner.tasks.war3.jiubing2.others.upgrade_stigmata upgrade_stigmata_善木木
     base_task_name = "war3.jiubing2.tasks.others.upgrade_stigmata"
     task_name = base_task_name
-    if len(sys.argv) > 1:
-        leaf_arg = sys.argv[1]
-        task_name = leaf_arg if "." in leaf_arg else f"war3.jiubing2.tasks.others.{leaf_arg}"
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.upgrade_stigmata --profile <方案名或id>")
+        sys.exit(0)
+    from GameBot.config.profiles import entry_profile_setup
+
+    profile, _positional = entry_profile_setup(config, sys.argv[1:], "others.upgrade_stigmata")
     task_cfg = config.load_task(task_name)
+    if profile:
+        logger.info(f"按方案启动: {profile['name']}（账号 {profile['account']}）")
 
     # 显示名动态计算：变体配置带 target_player 时拼上玩家名
     target_player = get_task_view(task_cfg, task_name).get("target_player", "")

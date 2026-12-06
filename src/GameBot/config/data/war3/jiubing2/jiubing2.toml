@@ -20,8 +20,10 @@ items = [
   {id = 5, key = "forest_entrance_scroll", name = "远古森林外围入口传送卷轴", cd = 32, delay = 4, landing = "menethil.forest_entrance"},
   {id = 6, key = "blink_dagger", name = "跳刀", cd = 62},
   {id = 7, key = "fishing_rod", name = "鱼竿", cd = 3},   # 钓鱼抛竿循环按此 cd 等冷却
-  {id = 8, key = "crystal", name = "水晶", cd = 62},
+  {id = 8, key = "crystal", name = "水晶（黄）", cd = 62},
   {id = 9, key = "pet_food", name = "宠物食物", cd = 0},
+  # id=10 是新增内部持久化标识，不代表游戏内物品格子；landing 锚点只表示落地区域，坐标可缺省
+  {id = 10, key = "kami_village_scroll", name = "卡米村传送卷轴", cd = 32, delay = 4, landing = "kami_village.kami_landing", todo = ["cd", "delay"]},
 ]
 
 # ------------------------------ 层级（位置状态的顶层区域，不挂锚点） ------------------------------
@@ -58,7 +60,6 @@ init_game_time = 15  # 游戏初始化时间（秒）
 teleport_time = 5  # 传送时间
 load_save_time = 8  # 读取存档的时间
 combat_timeout = 120  # 等待脱离战斗的最大秒数，超时强制继续
-default_difficulty = "普通"  # 默认难度名称（任务配置中可用 difficulty 覆盖），其他选项：困难、噩梦、地狱、诸神的黄昏、折磨一、折磨二、折磨三、折磨四、折磨五
 
 # 难度选择界面配置（OCR 识别难度选项并点击）
 [this.difficulty]
@@ -73,6 +74,15 @@ wait_ui_time = 8  # 认领前等待难度选择界面出现的最长时间（秒
 clear_nearby = "-delh"    # 清理英雄附近地面物品
 clear_endless = "-del"    # 清理无尽地图物品
 task_query = "-rw"        # 查询任务进度弹窗
+
+
+# ------------------------------ 怪物刷新公共规则 ------------------------------
+# 原子任务的执行间隔使用同一张公共表；具体任务只声明 respawn_type，
+# 不在任务配置里复制 60/120/300 这些游戏公共秒数。
+[this.respawn_time]
+normal = 60   # 普通怪刷新间隔（秒）
+elite = 120   # 精英怪刷新间隔（秒）
+boss = 300    # Boss 刷新间隔（秒）
 
 # ------------------------------ 圣痕系统 ------------------------------
 [this.stigmata]
@@ -149,10 +159,7 @@ feeding_interval = 9.5  # 分钟，大概每分钟掉3%饱和度？，符文礼�
 
 # ------------------------------ 原子任务通用配置（可继承） ------------------------------
 [this.atomic_task]
-accept_text = "已领取"
 complete_text = "前往任务发布者处完成任务"
-already_accepted_text = "已经接取"  # 接取被拒提示（任务已接取需完成后才能再接），命中则放弃重接
-abandon_wait_time = 60              # 放弃遗留任务后等待多久再重接（秒）
 monitor_interval = 0.2          # 持续文字监测线程的 OCR 间隔（秒），越小越实时
 
 # ------------------------------ 任务进度弹窗（-rw 触发） ------------------------------
@@ -164,7 +171,6 @@ window_keyword = "任务"                 # 确认弹窗已打开的关键字
 complete_keyword = "已完成"             # 任务完成标注
 close_keyword = "关闭"                  # 关闭按钮文字
 open_wait_time = 0.5                    # 发送 -rw 后等待弹窗弹出的时间（秒）
-abandon_keyword = "放弃"                  # 点击任务名后弹出的确认按钮文字（与任务弹窗同区域）
 
 # ------------------------------ 技能面板 ------------------------------
 [this.skill_panel]
@@ -174,6 +180,11 @@ gap_y = 75              # 每个格子 Y 方向间距
 rows = 3                # 技能面板行数
 cols = 4                # 技能面板列数
 learn_skill_grid = [2, 4]  # 打开待学习技能的格子位置（行列索引）
+# 键位格子布局（游戏默认，绝大多数英雄一致）：技能键位 → 面板格子 [行, 列]
+# 第三行从左至右依次 W/E/R/T，Q 在第二行。
+# 注意：个别英雄作者摆位混乱偏离此表（如萨满 E 在 [3,3]、R 在 [3,4]）——
+# 这类英雄在池条目上显式写 grid 覆盖，图标检测/面板点击优先读覆盖值。
+key_grid = {Q = [2, 3], W = [3, 1], E = [3, 2], R = [3, 3], T = [3, 4]}
 
 
 

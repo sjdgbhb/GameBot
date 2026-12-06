@@ -4,8 +4,12 @@
 
 ## 职责
 
-把 `config/data/` 下的 TOML 文件按依赖关系解析、合并成配置字典并应用用户覆盖。
-入口一次 `load_task` 拿到完整配置闭包，注入任务类和业务对象。
+把 `config/data/` 下的 TOML 文件按依赖关系解析、合并成配置字典，再按当前用户上下文
+（方案补丁、账号、浮窗偏移）应用覆盖。入口一次 `load_task` 拿到完整配置闭包，注入任务类和业务对象。
+
+用户层配置不落在 TOML：账号/方案/补丁存于用户配置库（SQLite，见 `store/`），
+由配置器（`config_ui` + config_server，见 docs/modules/config-ui.md）编辑；
+运行侧经 `activate_profile`/`set_user_context` 注入合并链。
 
 ## 对外能力
 
@@ -30,8 +34,13 @@
 | `resolver.py` | DFS 后序依赖解析、循环依赖检测、extends 分层约束 |
 | `builder.py` | 按加载顺序合并、深度合并、英雄互斥、provenance 记录 |
 | `derive.py` | `get_task_view`（任务视图）、`resolve_item_names`/`resolve_action_item_names`（物品名/别名/key→item_id）、`resolve_bind_cfg`/`force_bind_mode`（bind 调用时选择）、`collect_todos`（占位收集） |
-| `user.py` | `user_configs.json` 加载与覆盖（`_USER_KEY_ROUTES` 路由表） |
-| `core.py` | `Config` 单例（纯加载器）：`load_task` / `resolve_path` / `get_provenance` |
+| `remap.py` | `deep_merge` 深合并工具（exe 入口等复用） |
+| `core.py` | `Config` 单例（纯加载器）：`load_task` / `resolve_path` / `get_provenance` / `set_user_context`（方案补丁上下文注入） |
+
+用户层持久化在 `src/GameBot/config/` 根：`store/`（SQLite 库：accounts/profiles/overrides/routes）、
+`profiles.py`（方案激活/复制）、`patches.py`（补丁 diff/写入/链节点解析）、
+`route_names.py`（系统/用户路线命名唯一性）、`route_service.py`（配置器路线实体服务）、
+`migrate_legacy.py`（旧体系一次性迁移工具，仅历史留存）。
 
 ## 继承规则
 
@@ -45,13 +54,24 @@
 
 | TOML 写法 | 落点 | 说明 |
 |---|---|---|
-| `[this]` / `[this.x]` | 文件路径点化 + `.x` | 自身命名空间一律用 `[this]`；`kk.toml` 的 `[this.room]` → `cfg["kk"]["room"]` |
-| `[war3]`/`[kk]`/`[hero]`/`[war3.jiubing2.*]` | 对应命名空间路径 | **绝对寻址补丁**：给闭包内其他节点打补丁（如变体 `[kk] bind_mode`）；写**自身**完整路径会被拦截报错 |
+| `[this]` / `[this.x]` | 文件路径点化 + `.x` | 自身命名空间一律用 `[this]`；`kk/kk.toml` 的 `[this.room]` → `cfg["kk"]["room"]` |
+| `[war3]`/`[kk]`/`[hero]`/`[war3.jiubing2.*]` | 对应命名空间路径 | **绝对寻址补丁**：给闭包内其他节点打补丁；属主配置必须在 extends 闭包内，写**自身**完整路径会被拦截报错 |
 | 顶层裸键 | 报错 | 除 `hero` 外无共享区，必须归入命名空间 |
 | `hero` | `cfg["hero"]` | 唯一顶层键 |
 
 命名空间根 = 显式注册表 `NAMESPACE_ROOTS`（base/kk/war3/web）；
 新增任务/英雄/变体文件无需登记，新增一级命名空间才要登记。
+
+### 2.1 继承还是引用
+
+`extends` 只表达三种关系：分层覆盖、任务变体、任务编排。判断规则：
+
+- **继承**：B 是 A 的变体/编排/分层覆盖，沿用 A 的大部分值并需要 A 的整体语义；
+- **引用**：B 只读取 A 的一部分且不改写它，A 描述世界对象（地图、平台、场景、物品、英雄、路线、快捷键）——优先做实体 + 引用或显式派生。
+
+因此共享数据不再靠 `extends` 拉进任务闭包。`kk` 是完整 KK 平台操作配置，只有任务模块实际构造/使用 `KKBusiness`（当前为 `endless`、`game_count`）才继承；物品栏快捷键独立为引用实体 `kk.hotkeys`（`kk/hotkeys.toml`），配置引擎在结果含 `hero` 时狭窄合并它，并在用户补丁应用后派生 `hero.inventory_slots`。显式 `hero.inventory_slots` 优先于派生值。
+
+判断结果是否含完整 KK 平台配置统一用 `has_full_kk_platform(cfg)`，不要因为 `cfg` 里出现 `kk.hotkeys` 就误判为可操作 KK 平台。
 
 ### 3. 合并语义
 
@@ -67,33 +87,76 @@
 变体不写的参数自动继承。只合并任务节点——编排任务调子任务参数
 用绝对寻址段打到子任务节点，不进任务视图。非任务入参返回空 dict。
 
-### 5. 多开变体约定
+### 5. 用户层方案与补丁（多开机制）
 
-变体文件命名 `<任务>_<玩家名>.toml`（与基任务同目录），`extends` 基任务：
+用户差异配置不落在 TOML——账号/方案/补丁存于用户配置库（SQLite），默认路径为
+`%LOCALAPPDATA%\GameBot\db\user_config.db`；旧版根目录库会在首次打开时自动迁入该目录：
 
-- `[this]` 写 `target_player`（多开窗口认领目标）等差异字段
-- `[war3]`/`[kk]` 段写 `bind_mode="background"` 覆盖命名空间默认
-  （多开必须后台绑定；任务 `[this]` 不支持 bind_mode）
-- `[hero.xxx]` 覆盖账号差异配置（hero 浅合并，子键整表覆盖须写全字段）
-- `[base.float_window]` 可错开各实例浮窗位置
+- **方案（profile）**：一个"任务 + 账号 + 定制补丁集"的组合，如 `endless_善木木`。
+  每个方案属于一个任务类型，下挂若干 dot-path 补丁（如 `endless_single.max_level = 46`、
+  `hero.card.use_index = [1,2,3]`）；补丁打在原生持有该键的最深继承链节点上
+- **账号（account）**：KK 登录账号实体，含 `float_x`/`float_y`（浮窗绝对屏幕坐标，激活方案时自动注入
+  `base.float_window.x/y`）与备注；方案的 `target_player` 即账号名
+- **全局补丁**：`profile_id IS NULL` 的补丁对所有方案生效
+- **方案英雄**：`profiles.hero` 是方案一等字段。加载时先解析任务原始闭包，再按闭包结构放置所选英雄：
+  已有原生英雄依赖则在原位置替换；无原生英雄依赖则插入首个任务配置前。因此既能替换任务链原生英雄，
+  也能让刷装备、声望、声望钓鱼这类“无默认英雄但可选择英雄”的任务获得英雄技能池。任务自身 `[hero]`
+  段仍后加载并按浅合并覆盖英雄默认物品栏。少数强绑定英雄的任务模板
+  （如 `wind_dragon.paladin_wind_dragon`）仍可保留工厂层英雄适配
 
-若变体需要切换英雄技能池，不要在玩家变体里同时 `extends` 基任务和 `heroes.*`：
-先新增 `<任务>_<英雄>.toml` 英雄适配文件（可继承基任务与英雄池，并集中写该英雄的路线/技能差异；
-补 `[this] name`，通常与基任务一致，保证其本身是完整可加载任务节点），
-再让玩家变体 `<任务>_<英雄>_<玩家名>.toml` 只 `extends` 这个英雄适配文件。这样玩家变体始终只继承
-自己的直接基础配置，英雄差异与玩家差异分离，也能保留 `heroes.*` 互斥切换语义。
+多开 = 同一任务类型建多个方案（各绑各的账号），分别启动各自 exe；
+exe 启动弹方案选择窗口（`runner/ui/config_select.py`，读库列方案），
+选定后 `activate_profile` 把补丁集注入 `set_user_context`，合并链在 TOML 闭包之上应用覆盖。
+多开必须后台绑定（`bind_mode="background"` 补丁）；浮窗偏移随账号自动错开。
 
-启动：任务模块 `main()` 的第一个位置参数即变体名（叶子名如
-`endless_善木木` 或完整配置名均可），任务内部用 `get_task_view(cfg, task_name)`
-取合并后的任务视图。
+启动：exe 入口统一走 `runner/exe_entry.py::exe_entry_setup`（选择窗口 → 激活方案 →
+合并 cfg）；任务内部用 `get_task_view(cfg, task_name)` 取合并后的任务视图。
+
+### 5.1 用户补丁路径迁移
+
+版本升级导致配置点重命名时，使用 `config/data/path_migrations.json` 的版本化迁移表改写用户库补丁路径；打开用户库时按应用版本差量应用。当前 `kk.inventory_slots` 会在升级到 v0.1.3 时迁移为 `kk.hotkeys.inventory_slots`。迁移目标冲突或路径删除只标 orphaned 并暴露给用户，绝不静默删除补丁记录。`kk.bind_mode` 不是重命名：在不含完整 KK 的局内任务闭包中失去目标时，由普通补丁校验自然标记失效。
+
+### 6. 路线实体与引用
+
+路线是一等实体，分 **执行路线** 与 **导航路线** 两类，系统/用户共享同一全局 id 命名空间：
+
+- **系统执行路线**：`config/data/war3/jiubing2/routes/<id>.toml`，一文件一路线，
+  内容为 `points` 数组（每点一行内联表的紧凑写法），出厂层只读；任务写 `route = "<id>"` 引用
+- **系统导航路线**：仍在场景 TOML 的 `[this.edges.routes.<id>]`，引用形式为 `<场景>.<路线id>`，
+  因为它们是场景拓扑的有机部分
+- **用户路线**：SQLite `routes` 表（id/name/type/content JSON），与程序文件物理隔离；
+  通过路线管理页创建、fork、编辑、删除，并随用户库导出/导入
+- 用户路线不得与系统路线或其他用户路线撞 id/显示名；打开用户库、创建、重命名、导入都会校验
+
+配置构建在补丁应用完成后解析 `route`：先查系统层，再查用户层。执行路线命中后把
+`content.points` 深拷贝注入任务视图，运行层仍读 `points`；导航路线不进任务视图，
+而是作为 `_user_navigation_routes` 元数据随闭包传给 `EntityRegistry`，注册表构建时合并进
+对应场景的 `edges.routes`，`route(ref)`/`routes_from(state)` 对系统/用户路线透明。
+
+**多原子编排组合**：`MultiAtomicLoopTask` 类编排任务（当前为 `achievements.personal`）不拥有自己的
+单一路线实体，也不把原子任务路线复制成编排副本。编排任务必须在自身配置中显式写 `orchestration.route_segments`：
+每项包含 `route`（路线实体引用）和 `tasks`（这条路线影响哪些原子任务），数组顺序就是执行顺序。
+配置引擎同样会把片段中的 `route` 注入为 `points`，并校验片段覆盖全部 `orchestration.atomic_tasks`、不引用未知任务、
+每段路线有唯一 `first_kill`。运行层只按本轮需要杀怪的任务选择片段并组合：中间路线去掉最终返程点、
+相同交界点去重并保留运行标记。共享同一路线片段的任务会一起记录计时，因为它们杀的是同一批怪物。
+因此 `personal` 的 `get_task_view` 不暴露单一 `route`/`points`；更换个人成就路线组合应修改/覆盖
+`orchestration.route_segments`，而不是改脚本。
+
+**边界**：方案/账号隔离只允许写 `<任务>.route = "<路线id>"` 引用补丁；路线内容不得以
+`<任务>.points` 补丁形式出现。配置器保存会强制剔除 `points` diff，旧 `user_configs.json`
+的 points 覆盖由 `migrate_legacy.py` 转成用户路线实体加 `.route` 引用补丁；旧 patrol
+`route_scheme` 预设选择同样映射为对应系统路线引用。引用补丁路径落在继承链中原生持有
+`route` 的节点，避免叶节点幻影补丁失效。
 
 ## 读取速查
 
 ```python
-cfg = config.load_task("war3.jiubing2.tasks.endless.endless_善木木")
-war3_cfg, kk_cfg, hero_cfg = cfg["war3"], cfg["kk"], cfg["hero"]   # 注入业务对象
-task_cfg = get_task_view(cfg, task_name)      # 任务自身参数（extends 链合并）
-bind_cfg = resolve_bind_cfg(kk_cfg)           # 按 ns.bind_mode 选前/后台参数表
+# 运行侧（exe 入口/任务模块）：先激活方案再加载
+profile = activate_profile(profile_id, conn)  # 注入补丁/账号/float_y 上下文
+cfg = config.load_task("war3.jiubing2.tasks.endless.endless")
+war3_cfg, hero_cfg = cfg["war3"], cfg["hero"]  # 注入业务对象；完整 kk_cfg 仅 KK 平台任务读取
+task_cfg = get_task_view(cfg, task_name)  # 任务自身参数（extends 链合并 + 补丁覆盖）
+bind_cfg = resolve_bind_cfg(kk_cfg)  # 按 ns.bind_mode 选前/后台参数表
 ```
 
 定位某个值在哪个节点、被谁覆盖：用下文 `dump`/`explain`/`order` CLI。
@@ -107,12 +170,13 @@ bind_cfg = resolve_bind_cfg(kk_cfg)           # 按 ns.bind_mode 选前/后台�
 
 ## 关键约束
 
-- `user_configs.json` 覆盖英雄背包、目标物品、巡逻轮数等用户可调参数（mtime 变化缓存失效）
+- 用户层补丁（DB）覆盖英雄背包、目标物品、巡逻轮数等用户可调参数；
+  `set_user_context` 变更后缓存自动失效
 - extends 分层约束（告警阶段）：低层文件不得 extends `tasks.*`；task→task 允许
 - `name`/`extends` 是文件级控制键，不参与合并；`dependencies` 已废弃报错
 - 绑定参数不预写 `ns.bind` 派生字段，调用点 `resolve_bind_cfg(ns_cfg)` 实时选表；
   需要强制模式时可用 `force_bind_mode(cfg, "background")`（如手动测试脚本）
-- 配置值不要硬编码进代码；物品快捷键从 `hero.inventory` 取
+- 配置值不要硬编码进代码；物品快捷键由 `kk.hotkeys.inventory_slots` 派生到 `hero.inventory_slots` 后读取
 - 代码引用物品用 `ItemTable` 的 key（`ItemTable.from_cfg(cfg).item_id("pet_food")`），禁止写数字 id
 
 ## 物品表（`jiubing2.toml` 的 `items`）
@@ -129,7 +193,7 @@ items = [
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `id` | 是 | 数字持久化标识（`hero.inventory`/web/`user_configs.json` 的 `item_id`），**不得重新编号** |
+| `id` | 是 | 数字持久化标识（`hero.inventory`/用户补丁的 `item_id`），**不得重新编号** |
 | `key` | 是 | 稳定字符串标识（ASCII 小写下划线），代码与编排按它引用 |
 | `name` | 是 | 显示名，只在这里定义；不得含 `.`/`*`/空白；改名时旧名放 `aliases` |
 | `cd` | 是 | 冷却秒数（非负，**无缺省值**，是使用前置条件而非耗时）；未实测的估计值标 `todo = ["cd"]` |
@@ -142,7 +206,7 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
 ## 实体注册表与位置写法
 
 `runner/business/war3/jiubing2/entity_registry.py`：`ItemTable`（只读物品表）与
-`EntityRegistry`（层级/场景/锚点/路线/传送边 + 物品表），由已加载的 cfg 闭包构建，不 `load_task`。
+`EntityRegistry`（层级/场景/锚点/路线/传送边 + 物品表 + 局内导航图），由已加载的 cfg 闭包构建，不 `load_task`。
 
 - **层级**：`jiubing2.toml` 的 `[this.layers.<id>]`（`kk_room` KK房间、`ingame` 局内），只有 id 与显示名，不挂锚点
 - **场景**：各 `scenes/<场景id>.toml` 的 `[this]` 顶层字段（`name`、`layer`、可选 `aliases`），
@@ -167,9 +231,10 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
 
 ### 路线（以 id 为键的表，只走场景内）
 
-写在 `from` 所属场景的文件里，以 `<场景id>.<路线id>` 引用（路线 id = 终点）。`from`/`to` 必须同为
-本场景**具体锚点**（区域起点仅物品边 `ingame.*` 用；`*`-from 路线的固定耗时必然造假）。
-跨场景移动拆"路线→传送边→路线"，由编排器拼接，`time` 各自独立：
+写在 `from` 所属场景的文件里，以 `<场景id>.<路线id>` 引用（路线 id = 终点）。路线按声明方向执行：
+`points` 顺序本身就是移动脚本，不默认可逆；需要反向通行时须另声明反向路线。常规路线 `from`/`to` 必须同为
+本场景**具体锚点**；唯一例外是下节"接近走段"的 `from = "场景.*"`，表示场景内任意位置到锚点。
+跨场景移动不再由任务编排手写步骤，而是由导航图把物品边、场景内路线边、传送边自动拼接（见下文"局内导航寻路"），`time` 各自独立并作为选路代价：
 
 ```toml
 # scenes/forest_city.toml
@@ -202,8 +267,8 @@ time = 2
 ```
 
 **任务积木内部的走段不在此定义**：任务"走到 NPC 接/交任务"的接近参数写任务自己的
-`[this]`（`npc_walk_mode`/`npc_walk_time`），沿途走段写 `[[this.points]]`——场景级重复
-定义会与积木内数据漂移。消费方用 `entity_registry.scene_anchor_view(scfg, aid)` 取"锚点
+`[this.approach]`（`walk_mode`/`walk_time`），沿途执行走段抽到 `routes/` 下的执行路线实体，
+任务用 `route` 引用——场景级重复定义会与积木内数据漂移。消费方用 `entity_registry.scene_anchor_view(scfg, aid)` 取"锚点
 位置 + 接近路线参数"合并视图；路线点内 `npc` 引用只取锚点位置（`walk_offset` 应用），
 走法/耗时用路线级值。
 
@@ -228,6 +293,22 @@ to = "forest_city.menethil_waygate"               to = "menethil.forest_waygate"
 
 查落点用 `EntityRegistry.teleport_to("menethil.forest_waygate")`（目标场景不在闭包时才报错）。
 
+### 局内导航寻路
+
+`EntityRegistry.navigation_edges` 把局内移动统一成一张有向带权图，`find_path(start, to, allowed_items=...)` 做 Dijkstra 搜索；首要代价是总耗时 `time`，同耗时取边数更少的路径。边来源：
+
+| 边类型 | 生成规则 | 执行语义 |
+|---|---|---|
+| `item` | 有 `landing` 的物品；起点是落点场景所属层级的区域（当前均为 `ingame.*`），终点为 `landing` | 使用物品，代价为 `delay`；只有背包解析出快捷键的旅行物品会进入 `allowed_items` |
+| `route` | 场景 `edges.routes` 与用户导航路线合并结果 | 执行场景内路线，代价为路线 `time` |
+| `teleport` | 写了 `to` 的 `edges.teleport` 条目 | 触发传送圈，代价为传送 `time` |
+
+`reach` 是枢纽能力声明、不是具体落点，当前不进可执行寻路图；没有 `to` 的 click 传送边也不进图。
+`SceneNavigator.travel_to(destination, start="ingame.*")` 会按背包旅行物品过滤后绑定窗口、调用 `find_path`，
+并按边类型逐段执行；任务只声明目的地，不再配置 `steps`。已处于绑定上下文中的流程（如无尽进皇宫）使用
+`travel_to_in_current_binding` 复用同一能力，避免嵌套绑定。区域目的地（如 `forest_city.*`）在第一条
+进入该区域的边达成后即结束，不额外走到具体锚点。
+
 ### 会话边（edges.session.<id> = 跨层单向边，进出游戏）
 
 层间过渡写在 jiubing2.toml（不属于任何场景）：`from`/`to` 可为裸层级（`kk_room`）、
@@ -248,10 +329,12 @@ time = 5
 
 单边即单向；闭包外端点按延迟校验处理（可用 `EntityRegistry.session_edges` 查询）。
 
-变体按字段覆盖单条路线（不必整表重写）：
+系统导航路线在工厂层可按字段覆盖单条（不必整表重写）——用后继 TOML 节点 extends 覆盖。
+用户层不使用这种内容补丁：用户导航路线是 SQLite 独立实体，EntityRegistry 构建时合并；
+如需调整系统路线，先 fork 为用户路线再编辑：
 
 ```toml
-# tasks/festival/ingame_special_玩家名.toml
+# tasks/festival/ingame_special_xxxx.toml（工厂层后继节点示例）
 [war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot]
 points = [{mini_coords = [140,960], coords = [950,460]}]
 ```
@@ -277,8 +360,8 @@ python -m GameBot.config new <配置名>                    # 生成任务/变�
 python -m GameBot.runner.business.war3.jiubing2.entity_registry check  # 实体注册表全量校验
 ```
 
-provenance 来源名：TOML 配置名 / `user_configs.json` / `<派生:xxx>`（inventory_slots 注入、物品名→item_id）。
-代码侧：`config.get_provenance(task_name)` → `{dot_path: [来源链]}`。
+provenance 来源名：TOML 配置名 / `<补丁:{scope}>` / `<派生:xxx>`（inventory_slots 注入、
+物品名→item_id、route 引用注入、用户导航路线合并）。代码侧：`config.get_provenance(task_name)` → `{dot_path: [来源链]}`。
 
 ## 关联文档
 

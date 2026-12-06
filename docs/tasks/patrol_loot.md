@@ -30,11 +30,16 @@
    - 储物箱满或所有目标物品拾取完毕 → 进入仅喂宠物模式
 4. 清理地面物品
 
+## 首杀点刷新
+
+刷装备路线属于重复杀怪路线。路线中第一个杀怪点必须标记 `first_kill = true`；第二轮及以上在前往该点前，运行层按 `respawn_type` 读取九兵公共刷新表（当前 `normal = 60` 秒）判断/等待剩余时间，只有刷新满足才出发；由于无法知道精确击杀时刻，脚本在该点 hard wait 与动作完成后记录保守计时起点（通常晚于真实击杀，宁可多等也不提前）。
+
 ## 关键配置
 
 | 配置项 | 说明 |
 |--------|------|
 | `patrol.rounds` | 巡逻轮数（0 = 无限） |
+| `respawn_type` | 首杀点怪物类型；秒数读九兵公共规则 `war3.jiubing2.respawn_time` |
 | `route_scheme` | 路线方案名，从 `route_presets` 中按名选取 |
 | `route_presets` | 预置路线方案列表，各含 `points`（mini_coords / coords / time / walk_mode / actions） |
 | `points` | 用户自定义路线点，配置后优先于 `route_scheme` |

@@ -11,8 +11,8 @@
 （VS Code 可装 Markdown Preview Mermaid Support）查看；design.md 内嵌 ```mermaid 代码块亦可。
 
 边的画法与标签（简洁可读：种类 + 移动方式/耗时/前置）：
-- 场景内路线实线 <-->（路线默认可逆；from 可为 场景.* 表示任意位置出发的接近走段），
-  标签 = 走法+耗时；含转场腿的路线画有向。到达传送圈必须走具体路线，无隐式 .* 接近
+- 场景内路线实线 -->（按声明方向与 points 顺序执行；from 可为 场景.* 表示任意位置出发的接近走段），
+  标签 = 走法+耗时；含转场腿的路线同样有向。到达传送圈必须走具体路线，无隐式 .* 接近
 - 传送边实线（trigger=walk 踩圈）：单向 -->，两端互指合并为一条 <-->；标签 = 传送圈+耗时
 - 右键传送边虚线 -.->（trigger=click，单向，常有前置如传送戒指），标签 = 右键传送+耗时+前置
 - 枢纽边虚线 -.->（reach=<区域>：复活石技能传送板/森林圈等可达整片区域），标签 = 说明+耗时
@@ -105,11 +105,10 @@ def _route_legs(reg: EntityRegistry, route) -> list:
     return legs
 
 
-def _edge_op(a: str, b: str, label: str, kind: str, two_way: bool) -> str:
+def _edge_op(a: str, b: str, label: str, kind: str) -> str:
     if kind == "tp":
         return f'{a} ==>|"{label}"| {b}'
-    arrow = "<-->" if two_way else "-->"
-    return f'{a} {arrow}|"{label}"| {b}'
+    return f'{a} -->|"{label}"| {b}'
 
 
 def render_mermaid(reg: EntityRegistry) -> str:
@@ -219,20 +218,18 @@ def render_mermaid(reg: EntityRegistry) -> str:
                 label = f"传送圈 ~{t:g}s" if isinstance(t, (int, float)) else "传送圈"
                 edges.append(f'  {tnode} -->|"{label}"| {_state_node(reg, to)}')
 
-    # 场景内路线：沿点展开为腿链（途经传送圈显示为 ==> 转场腿）；
-    # 路线默认可逆画 <-->（walk 走法物理上可往返）；含转场腿的路线有向，
-    # 因为转场边的反向是否可用取决于对侧传送条目，不能假设
+    # 场景内路线：沿点展开为腿链（途经传送圈显示为 ==> 转场腿）。
+    # 路线按声明方向有向执行：points 顺序本身就是执行序列，不能默认可逆。
     for route in sorted(reg.routes.values(), key=lambda r: r.ref):
         if route.from_ is None:
             continue
         legs = _route_legs(reg, route)
-        two_way = not any(leg[2] == "tp" for leg in legs)
         wm = _WALK_MODE_LABEL.get(route.walk_mode, f"walk{route.walk_mode}")
         for i, (a, b, kind, t) in enumerate(legs):
             label = f"{wm} ~{route.time:g}s" if i == 0 else ""
             if i > 0 and t is not None:
                 label = f"~{t:g}s"
-            edges.append("  " + _edge_op(a, b, label, kind, two_way))
+            edges.append("  " + _edge_op(a, b, label, kind))
 
     # 物品边：ingame.* -.物品.-> landing（单向虚线，前置 = 持有+cd）；耗时=施法延迟 delay
     for item, st in landings:
@@ -247,7 +244,7 @@ def render_mermaid(reg: EntityRegistry) -> str:
     # 图例
     lines.append("  subgraph LG[图例]")
     lines.append("    direction TB")
-    lines.append('    lg_r1["锚点/区域"] <-->|"路线：走法+耗时（双向）"| lg_r2["锚点"]')
+    lines.append('    lg_r1["锚点/区域"] -->|"路线：走法+耗时（单向）"| lg_r2["锚点"]')
     lines.append('    lg_t1{{"传送圈/枢纽锚点"}} <-->|"传送圈：耗时"| lg_t2["锚点"]')
     lines.append('    lg_t3{{"单向传送边"}} -. "右键传送（有前置）" .-> lg_t4["锚点"]')
     lines.append('    lg_h1{{"枢纽"}} -. "枢纽边：可达整片区域" .-> lg_h2(["ingame.*"])')

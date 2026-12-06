@@ -5,12 +5,11 @@
 - _split_sections 边界：空文件、仅含控制键、全部命名空间节点
 - _file_path_for 回退路径：同名目录文件、base.toml 回退
 - _resolve_order 边界：自依赖、菱形依赖、空依赖
-- load_task 缓存失效：user_configs.json 修改后缓存失效
+- load_task 缓存失效：配置修改后缓存失效
 - _apply_user_overrides 边界：combat_mode 写入、route_scheme 写入、blackstone/forest_points
 - resolve_path 方法：相对路径解析、绝对路径
 """
 
-import json
 import shutil
 import tempfile
 import unittest
@@ -66,6 +65,16 @@ inventory = ["A", "B", "C"]
 
     _write_toml(
         tmp,
+        "kk/hotkeys.toml",
+        """
+extends = []
+[this]
+inventory_slots = [{slot = 0, hotkey = "1"}]
+""",
+    )
+
+    _write_toml(
+        tmp,
         "war3/jiubing2/heroes/mk.toml",
         """
 extends = []
@@ -95,7 +104,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "钓鱼"
-task_times = 5
+description = "测试钓鱼"
+
+[this.loop]
+count = 5
 """,
     )
 
@@ -107,7 +119,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]
 
 [this]
 name = "巡逻拾取"
-task_times = 3
+description = "测试巡逻"
+
+[this.loop]
+count = 3
 """,
     )
 
@@ -382,31 +397,22 @@ class TestResolveOrderEdge(TestEdgeBase):
 class TestLoadTaskCacheEdge(TestEdgeBase):
     """load_task 缓存失效测试。"""
 
-    def test_cache_invalidated_on_user_config_change(self):
-        """user_configs.json 修改后缓存应失效。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_cache_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_cache_invalidated_on_context_change(self):
+        """用户层上下文变更后缓存应失效（set_user_context/clear 清空缓存）。"""
+        result1 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result1["hero"]["inventory"], ["D", "E", "F"])
 
-            # 第一次加载
-            result1 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result1["hero"]["inventory"], ["D", "E", "F"])
+        patch = {"id": 1, "scope": "profile:1", "path": "hero.inventory", "value": ["X", "Y", "Z"], "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        result2 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result2["hero"]["inventory"], ["X", "Y", "Z"])
 
-            # 写入 user_configs.json 覆盖 inventory
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"inventory": ["X", "Y", "Z"]}), encoding="utf-8")
+        self.cfg.clear_user_context()
+        result3 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
+        self.assertEqual(result3["hero"]["inventory"], ["D", "E", "F"])
 
-            # 第二次加载应检测到 mtime 变化，缓存失效
-            result2 = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result2["hero"]["inventory"], ["X", "Y", "Z"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_cache_valid_when_user_config_unchanged(self):
-        """user_configs.json 未修改时缓存应有效（同一对象）。"""
+    def test_cache_valid_when_config_unchanged(self):
+        """配置未修改时缓存应有效（同一对象）。"""
         fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_cache2_"))
         try:
             fake_config_dir = fake_root / "a" / "b" / "c" / "config"
@@ -421,123 +427,59 @@ class TestLoadTaskCacheEdge(TestEdgeBase):
             shutil.rmtree(fake_root, ignore_errors=True)
 
 
-class TestApplyUserOverridesEdge(TestEdgeBase):
-    """_apply_user_overrides 边界测试。"""
+class TestPatchApplicationEdge(TestEdgeBase):
+    """用户层补丁边界测试——替代旧 _apply_user_overrides 白名单机制测试。
 
-    def test_combat_mode_override(self):
-        """combat_mode 应写入任务命名空间和每日声望子任务。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_combat_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    新机制下用户直接对配置树 dot-path 打补丁，不再有键映射白名单；
+    路径必须存在且类型兼容，结构化子树整树替换。
+    """
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"combat_mode": "cast_skills"}), encoding="utf-8")
+    def tearDown(self):
+        self.cfg.clear_user_context()
+        super().tearDown() if hasattr(super(), "tearDown") else None
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            task_cfg = result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
-            self.assertEqual(task_cfg.get("combat_mode"), "cast_skills")
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def _load_with_patch(self, path, value, task="war3.jiubing2.tasks.others.patrol_loot"):
+        patch = {"id": 1, "scope": "profile:1", "path": path, "value": value, "status": "active"}
+        self.cfg.set_user_context(patches=[patch])
+        return self.cfg.load_task(task)
 
-    def test_route_scheme_override(self):
-        """route_scheme 应写入任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_route_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
+    def test_type_mismatch_patch_skipped(self):
+        """类型不兼容补丁跳过，字段保持继承值。"""
+        result = self._load_with_patch("war3.jiubing2.tasks.others.patrol_loot.loop.count", "not_a_number")
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["loop"]["count"], 3)
 
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(json.dumps({"route_scheme": "custom_route"}), encoding="utf-8")
+    def test_subtree_wholesale_replacement(self):
+        """结构化子树补丁整树替换，不做逐元素合并。"""
+        result = self._load_with_patch("hero.inventory", ["ONLY"])
+        self.assertEqual(result["hero"]["inventory"], ["ONLY"])
 
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            task_cfg = result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
-            self.assertEqual(task_cfg.get("route_scheme"), "custom_route")
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_new_key_not_created(self):
+        """配置树中不存在的路径不会凭空创建（失效跳过）。"""
+        result = self._load_with_patch("war3.jiubing2.tasks.others.patrol_loot.custom_field", 42)
+        task_cfg = result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
+        self.assertNotIn("custom_field", task_cfg)
 
-    def test_blackstone_points_override(self):
-        """blackstone_points 应写入城门骚扰原子任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_bs_pts_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps({"patrol_loot": {"blackstone_points": [[10, 20], [30, 40]]}}), encoding="utf-8"
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            bs_cfg = result["war3"]["jiubing2"]["tasks"]["atomic"]["blackstone_gate_harassment"]
-            self.assertEqual(bs_cfg["points"], [[10, 20], [30, 40]])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_forest_points_override(self):
-        """forest_points 应写入迅猛野兽原子任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_fr_pts_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps({"patrol_loot": {"forest_points": [[50, 60], [70, 80]]}}), encoding="utf-8"
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            swift_cfg = result["war3"]["jiubing2"]["tasks"]["atomic"]["swift_beast"]
-            self.assertEqual(swift_cfg["points"], [[50, 60], [70, 80]])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_extra_fields_merged_to_task(self):
-        """非特殊键应合并到任务命名空间。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_extra_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            user_cfg_path = fake_root / "user_configs.json"
-            user_cfg_path.write_text(
-                json.dumps({"patrol_loot": {"custom_field": 42, "custom_list": [1, 2, 3]}}), encoding="utf-8"
-            )
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
-            task_cfg = result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]
-            self.assertEqual(task_cfg.get("custom_field"), 42)
-            self.assertEqual(task_cfg.get("custom_list"), [1, 2, 3])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
-
-    def test_old_user_config_json_compat(self):
-        """旧格式 user_config.json（无 active/configs）应兼容。"""
-        fake_root = Path(tempfile.mkdtemp(prefix="jiubing2_old_cfg_"))
-        try:
-            fake_config_dir = fake_root / "a" / "b" / "c" / "config"
-            fake_config_dir.mkdir(parents=True)
-            shutil.copytree(self.config_dir, fake_config_dir, dirs_exist_ok=True)
-            self.cfg.config_path = fake_config_dir
-
-            # 写入旧格式 user_config.json（非 user_configs.json）
-            old_path = fake_root / "user_config.json"
-            old_path.write_text(json.dumps({"inventory": ["OLD", "FORMAT"]}), encoding="utf-8")
-
-            result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
-            self.assertEqual(result["hero"]["inventory"], ["OLD", "FORMAT"])
-        finally:
-            shutil.rmtree(fake_root, ignore_errors=True)
+    def test_multi_scope_priority(self):
+        """同级/多级补丁按作用域优先级覆盖（profile 最具体）。"""
+        patches = [
+            {
+                "id": 1,
+                "scope": "global",
+                "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
+                "value": 99,
+                "status": "active",
+            },
+            {
+                "id": 2,
+                "scope": "profile:1",
+                "path": "war3.jiubing2.tasks.others.patrol_loot.loop.count",
+                "value": 20,
+                "status": "active",
+            },
+        ]
+        self.cfg.set_user_context(patches=patches)
+        result = self.cfg.load_task("war3.jiubing2.tasks.others.patrol_loot")
+        self.assertEqual(result["war3"]["jiubing2"]["tasks"]["others"]["patrol_loot"]["loop"]["count"], 20)
 
 
 class TestResolvePath(TestEdgeBase):
@@ -570,7 +512,10 @@ extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
 
 [this]
 name = "钓鱼"
-task_times = 5
+description = "测试钓鱼"
+
+[this.loop]
+count = 5
 
 [hero]
 inventory = ["CUSTOM", "ITEM"]

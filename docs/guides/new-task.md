@@ -26,6 +26,7 @@ name = "{中文名称}"
 注意事项：
 - **不要写顶层 `name`**——`[this]` 展开的命名空间由文件路径自动推导（文件名即配置名）
 - `extends` 必须声明，通常包含 `war3.jiubing2.heroes.{hero_name}` 来继承英雄配置和 `war3.jiubing2`
+- **不要为物品栏快捷键继承 `kk`**：快捷键由 `kk.hotkeys` 引用实体自动派生；只有任务模块实际构造/使用 `KKBusiness` 操作 KK 平台时才把 `kk` 加入 `extends`
 - `[this]` 直接展开为 `war3.jiubing2.tasks.{类别}.{task_name}`，是当前任务的数据节点
 - 不带前缀的节点（如 `[chest]`、`[pickup]`）可继承自 jiubing2.toml，按需覆盖
 - 配置继承机制详见 [配置系统](../modules/config.md)
@@ -102,7 +103,7 @@ if __name__ == "__main__":
   ```python
   from GameBot.runner.business.war3.jiubing2 import ItemTable, get_inventory_hotkey
 
-  rod_id = ItemTable.from_cfg(cfg).item_id("fishing_rod")   # key 见 jiubing2.toml 的 items
+  rod_id = ItemTable.from_cfg(cfg).item_id("fishing_rod")  # key 见 jiubing2.toml 的 items
   hotkey = get_inventory_hotkey(hero_cfg, rod_id)
   ```
 
@@ -121,7 +122,7 @@ if __name__ == "__main__":
 |----------|------|------|
 | 循环执行原子任务 | `AtomicLoopTask` | 自动绑定窗口、预热OCR、循环调用原子任务 |
 | 声望类任务 | `ReputationTask` | 在原子循环基础上，按声望上限反推次数 |
-| 多原子任务 | `MultiAtomicLoopTask` | 一次接取多个，走共享路线，依次提交 |
+| 多原子任务 | `MultiAtomicLoopTask` | 一次接取多个，按配置 `orchestration.route_segments` 动态组合路线，依次提交 |
 | 独立流程 | 无基类 | 自己实现 run()，参考 EndlessTask/FishingTask |
 
 ## 6. 多开变体（可选）
@@ -133,8 +134,8 @@ if __name__ == "__main__":
 2. 任务类用 `get_task_view(cfg, task_name)` 取自身配置（变体节点不在固定
    路径上），并把 `target_player` 注入 `war3.target_player` 供窗口认领链路读取
 3. 创建变体文件 `tasks/<组>/<任务>_<玩家名>.toml`：`extends` 基任务，
-   `[this]` 写 `target_player`，`[war3]`/`[kk]` 段写 `bind_mode="background"`
-   （多开必须后台绑定），按需加 `[hero.xxx]` 账号差异覆盖、`[base.float_window]`
+   `[this]` 写 `target_player`，`[war3]` 段写 `bind_mode="background"`
+   （多开必须后台绑定；完整 KK 任务的 KK 绑定模式继承基任务，不在局内变体另写 `[kk]`），按需加 `[hero.xxx]` 账号差异覆盖、`[base.float_window]`
    错开浮窗位置
 
 参考实现：`endless.py`（多局，KK 房间认领 + war3 PPID 认领）、
