@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from GameBot.config import Config
-from tests.common.config_helpers import write_toml as _write_toml_helper
+from tests.common.config_helpers import write_yaml as _write_yaml_helper
 
 _MARKERS = {
     "unit": "单元测试",
@@ -55,16 +55,16 @@ def reset_config():
 
 
 @pytest.fixture
-def write_toml():
-    """提供 TOML 文件写入工具（来自 config_helpers）。"""
-    return _write_toml_helper
+def write_yaml():
+    """提供 YAML 文件写入工具（来自 config_helpers）。"""
+    return _write_yaml_helper
 
 
 @pytest.fixture
 def test_config_dir(tmp_path):
-    """创建标准 TOML 测试配置目录并返回。
+    """创建标准 YAML 测试配置目录并返回。
 
-    委托给 tests/common/config_helpers.py 的 write_toml，
+    委托给 tests/common/config_helpers.py 的 write_yaml，
     在 tmp_path 下生成与 make_test_config_dir 相同结构的配置目录。
     """
     config_dir = tmp_path / "config"
@@ -110,51 +110,141 @@ def _copy_tree(src: Path, dst: Path) -> None:
 
 
 def _populate_standard_config(config_dir: Path) -> Path:
-    """生成标准测试配置目录，委托给 config_helpers.write_toml 写入文件。
+    """生成标准测试配置目录，委托给 config_helpers.write_yaml 写入文件。
 
     内容与 config_helpers.make_test_config_dir 完全一致，
     但写入指定目录而非临时随机目录。
     """
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "base.toml",
-        '\nextends = []\n[this.paths]\nlog_path = "logs"\n\n[this.dm]\nversion = "3.1233"\n',
+        "base.yaml",
+        """
+extends: []
+this:
+  paths:
+    log_path: logs
+  dm:
+    version: '3.1233'
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/war3.toml",
-        '\nextends = ["base"]\n\n[this]\nwindow_class = "War3Class"\nwindow_title = "Warcraft III"\nclient_size = [1902, 1033]\nkey_time = 0.05\ngeneral_time = 0.3\n',
+        "war3/war3.yaml",
+        """
+extends:
+- base
+this:
+  window_class: War3Class
+  window_title: Warcraft III
+  client_size:
+  - 1902
+  - 1033
+  key_time: 0.05
+  general_time: 0.3
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/jiubing2/jiubing2.toml",
-        '\nextends = ["war3"]\n\n[this.game]\nload_war3_time = 33\n\n[this.command]\nclear_nearby = "-delh"\n\n[hero]\ninventory = ["A", "B", "C"]\n',
+        "war3/jiubing2/jiubing2.yaml",
+        """
+extends:
+- war3
+this:
+  game:
+    load_war3_time: 33
+  command:
+    clear_nearby: -delh
+hero:
+  inventory:
+  - A
+  - B
+  - C
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/jiubing2/heroes/mk.toml",
-        '\nname = "war3.jiubing2.heroes.mk"\nextends = ["war3.jiubing2"]\n[hero]\ninventory = ["D", "E", "F"]\nattack = 100\n',
+        "war3/jiubing2/heroes/mk.yaml",
+        """
+name: war3.jiubing2.heroes.mk
+extends:
+- war3.jiubing2
+hero:
+  inventory:
+  - D
+  - E
+  - F
+  attack: 100
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/jiubing2/heroes/lancer.toml",
-        '\nname = "war3.jiubing2.heroes.lancer"\nextends = ["war3.jiubing2"]\n[hero]\ninventory = ["G", "H", "I"]\nattack = 80\ndefense = 50\n',
+        "war3/jiubing2/heroes/lancer.yaml",
+        """
+name: war3.jiubing2.heroes.lancer
+extends:
+- war3.jiubing2
+hero:
+  inventory:
+  - G
+  - H
+  - I
+  attack: 80
+  defense: 50
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/jiubing2/tasks/others/fishing.toml",
-        '\nname = "war3.jiubing2.tasks.others.fishing"\nextends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]\n\n[this]\nname = "钓鱼"\ntask_times = 5\nloop_interval_time = 2.0\n',
+        "war3/jiubing2/tasks/others/fishing.yaml",
+        """
+name: war3.jiubing2.tasks.others.fishing
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 钓鱼
+  task_times: 5
+  loop_interval_time: 2.0
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/jiubing2/tasks/others/patrol_loot.toml",
-        '\nname = "war3.jiubing2.tasks.others.patrol_loot"\nextends = ["war3.jiubing2", "war3.jiubing2.heroes.lancer"]\n\n[this]\nname = "巡逻拾取"\ntask_times = 3\npatrol_rounds = 10\n',
+        "war3/jiubing2/tasks/others/patrol_loot.yaml",
+        """
+name: war3.jiubing2.tasks.others.patrol_loot
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.lancer
+this:
+  name: 巡逻拾取
+  task_times: 3
+  patrol_rounds: 10
+""",
     )
-    _write_toml_helper(
+    _write_yaml_helper(
         config_dir,
-        "war3/jiubing2/tasks/endless/endless_single.toml",
-        '\nname = "war3.jiubing2.tasks.endless.endless_single"\nextends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]\n\n[this]\nname = "单局无尽"\ntask_times = 1\n',
+        "war3/jiubing2/tasks/endless/endless_single.yaml",
+        """
+name: war3.jiubing2.tasks.endless.endless_single
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 单局无尽
+  task_times: 1
+""",
     )
-    _write_toml_helper(config_dir, "circular_a.toml", '\nname = "circular_a"\nextends = ["circular_b"]\n[x]\nval = 1\n')
-    _write_toml_helper(config_dir, "circular_b.toml", '\nname = "circular_b"\nextends = ["circular_a"]\n[y]\nval = 2\n')
+    _write_yaml_helper(config_dir, "circular_a.yaml", """
+name: circular_a
+extends:
+- circular_b
+x:
+  val: 1
+""")
+    _write_yaml_helper(config_dir, "circular_b.yaml", """
+name: circular_b
+extends:
+- circular_a
+y:
+  val: 2
+""")
     return config_dir

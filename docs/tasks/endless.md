@@ -4,11 +4,11 @@
 
 - **类名**：`EndlessTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/endless/endless.py`
-- **配置**：`config/data/war3/jiubing2/tasks/endless/endless.toml`（继承 `endless_single.toml`）
+- **配置**：`config/data/war3/jiubing2/tasks/endless/endless.yaml`（继承 `endless_single.yaml`）
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.endless.endless`
 - **依赖**：`war3.jiubing2.tasks.endless.endless_single`（传递带入 `heroes.hxd`）+
   `kk` + `war3.jiubing2.scenes.menethil` + `war3.jiubing2.scenes.palace`
-- **多开变体**：`endless_<玩家名>.toml`（`target_player` + `bind_mode="background"`），
+- **多开变体**：`endless_<玩家名>.yaml`（`target_player` + `bind_mode="background"`），
   启动 `... endless endless_善木木`
 
 ### 功能
@@ -45,10 +45,10 @@
 
 - **类名**：`EndlessSingleTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/endless/endless_single.py`
-- **配置**：`config/data/war3/jiubing2/tasks/endless/endless_single.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/endless/endless_single.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.endless.endless_single`
 - **依赖**：`heroes.hxd`（间接依赖 `jiubing2` → `war3` → `base`）
-- **多开变体**：`endless_single_<玩家名>.toml`（`[this] target_player` +
+- **多开变体**：`endless_single_<玩家名>.yaml`（`this.target_player` +
   `[war3]`/`[kk]` `bind_mode="background"`），启动
   `... endless_single endless_single_善木木`；局内任务认领——启动时已在
   游戏内，war3 侧按 `ppid(war3_pid) == kk_pid` 判定（kk_pid 未知时聊天

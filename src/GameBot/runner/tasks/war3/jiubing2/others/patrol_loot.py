@@ -452,7 +452,7 @@ class PatrolLootTask:
         self._report_progress()
 
     def _feed_pet(self):
-        """喂宠物（间隔由 jiubing2.toml [pet].feeding_interval 控制）。"""
+        """喂宠物（间隔由 jiubing2.yaml [pet].feeding_interval 控制）。"""
         old_feed_time = getattr(self, "pet_feed_time", time.time())
         self.combat.feed_pet(self)
         # 统计喂食次数（feed_pet 内部更新 pet_feed_time，通过时间变化判断是否实际喂食）

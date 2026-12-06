@@ -24,13 +24,13 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 - 详见 [架构总览](docs/architecture/overview.md) → 双环境隔离
 
 ## 编码规范
-- 配置值不要硬编码在代码中，应从 TOML 配置文件读取
+- 配置值不要硬编码在代码中，应从 YAML 配置文件读取
 - 物品快捷键从英雄配置的 `inventory` 列表获取，不要硬编码
 - 代码引用物品用 `ItemTable` key（如 `ItemTable.from_cfg(cfg).item_id("pet_food")`），禁止写数字 id
 - 修改代码前先阅读相关配置文件和业务层代码
-- 遵循现有 TOML 配置继承机制；任务代码取自身参数用 `get_task_view(cfg, task_name)`（旧 `cfg["task"]` 已废弃）
-- TOML 数组表禁用 `[[...]]` 扁平展开写法，统一用紧凑内联表数组（`points = [ {k = v, ...}, ]`，每条目一行；含嵌套数组的长条目可只在数组值内部换行）
-- 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 TOML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
+- 遵循现有 YAML 配置继承机制；任务代码取自身参数用 `get_task_view(cfg, task_name)`（旧 `cfg["task"]` 已废弃）
+- YAML 列表条目统一使用缩进块序列；短坐标对可用 flow 风格（如 `coords: [302, 897]`），嵌套结构保持缩进清晰、不写成单行巨型 flow
+- 新增任务模块时在 `src/GameBot/config/data/war3/jiubing2/tasks/` 下创建对应 YAML 配置（可用 `python -m GameBot.config new <任务名>` 生成模板）
 - 详见 [配置系统](docs/modules/config.md) → 配置调用规范
 
 ## 实机测试规则

@@ -4,11 +4,11 @@
 
 - **类名**：`PatrolLootTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/others/patrol_loot.py`
-- **配置**：`config/data/war3/jiubing2/tasks/others/patrol_loot.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/others/patrol_loot.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.patrol_loot`
 - **依赖**：`war3.jiubing2` + `kk`（`chest`/`item_text`/`pickup`/`combat_status`
-  等通用识别配置在 jiubing2.toml）
-- **多开变体**：`patrol_loot_<玩家名>.toml`（`[this] target_player` +
+  等通用识别配置在 jiubing2.yaml）
+- **多开变体**：`patrol_loot_<玩家名>.yaml`（`this.target_player` +
   `[war3]`/`[kk]` `bind_mode="background"`），启动
   `... others.patrol_loot patrol_loot_善木木`；认领失败任务直接停止
 
@@ -32,7 +32,7 @@
 
 ## 首杀点刷新
 
-刷装备路线属于重复杀怪路线。路线中第一个杀怪点必须标记 `first_kill = true`；第二轮及以上在前往该点前，运行层按 `respawn_type` 读取九兵公共刷新表（当前 `normal = 60` 秒）判断/等待剩余时间，只有刷新满足才出发；由于无法知道精确击杀时刻，脚本在该点 hard wait 与动作完成后记录保守计时起点（通常晚于真实击杀，宁可多等也不提前）。
+刷装备路线属于重复杀怪路线。路线中第一个杀怪点必须标记 `first_kill: true`；第二轮及以上在前往该点前，运行层按 `respawn_type` 读取九兵公共刷新表（当前 `normal = 60` 秒）判断/等待剩余时间，只有刷新满足才出发；由于无法知道精确击杀时刻，脚本在该点 hard wait 与动作完成后记录保守计时起点（通常晚于真实击杀，宁可多等也不提前）。
 
 ## 关键配置
 
@@ -47,10 +47,10 @@
 | `mouse_avoid_pos` | 巡逻时鼠标避让位置 |
 | `feed_only_interval` | 仅喂宠物模式下的喂食间隔 |
 | `clear_nearby_interval` | 定时清理附近物品间隔（0 = 禁用） |
-| `chest` | 宝箱检测配置（jiubing2.toml：YOLOv8 模型路径、置信度阈值） |
-| `item_text` | 物品名称 OCR 区域配置（jiubing2.toml） |
-| `pickup` | 拾取配置（jiubing2.toml：max_retries / retry_interval / result_timeout） |
-| `combat_status` | 战斗状态检测配置（jiubing2.toml：AI 模型、截图帧数、间隔） |
+| `chest` | 宝箱检测配置（jiubing2.yaml：YOLOv8 模型路径、置信度阈值） |
+| `item_text` | 物品名称 OCR 区域配置（jiubing2.yaml） |
+| `pickup` | 拾取配置（jiubing2.yaml：max_retries / retry_interval / result_timeout） |
+| `combat_status` | 战斗状态检测配置（jiubing2.yaml：AI 模型、截图帧数、间隔） |
 
 ## 停止条件
 

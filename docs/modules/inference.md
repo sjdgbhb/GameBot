@@ -52,15 +52,15 @@
 
 | 配置项 | 位置 | 语义 |
 |--------|------|------|
-| `inference.device` | base.toml | 推理设备：cpu 或 gpu |
-| `inference.models_dir` | base.toml | ONNX 模型目录 |
-| `chest.ai_conf` | jiubing2.toml | 宝箱检测置信度阈值 |
-| `chest.ai_iou` | jiubing2.toml | 宝箱检测 NMS IoU 阈值 |
-| `chest.ai_input_size` | jiubing2.toml | 宝箱检测模型输入尺寸 |
-| `combat_status.ai_img_w/h` | jiubing2.toml | 战斗分类模型输入宽高 |
-| `combat_status.ai_threshold` | jiubing2.toml | 战斗分类阈值 |
-| `combat_status.frame_count` | jiubing2.toml | 战斗检测采样帧数 |
-| `combat_status.frame_interval` | jiubing2.toml | 战斗检测采样间隔（秒） |
+| `inference.device` | base.yaml | 推理设备：cpu 或 gpu |
+| `inference.models_dir` | base.yaml | ONNX 模型目录 |
+| `chest.ai_conf` | jiubing2.yaml | 宝箱检测置信度阈值 |
+| `chest.ai_iou` | jiubing2.yaml | 宝箱检测 NMS IoU 阈值 |
+| `chest.ai_input_size` | jiubing2.yaml | 宝箱检测模型输入尺寸 |
+| `combat_status.ai_img_w/h` | jiubing2.yaml | 战斗分类模型输入宽高 |
+| `combat_status.ai_threshold` | jiubing2.yaml | 战斗分类阈值 |
+| `combat_status.frame_count` | jiubing2.yaml | 战斗检测采样帧数 |
+| `combat_status.frame_interval` | jiubing2.yaml | 战斗检测采样间隔（秒） |
 
 ## 禁忌
 

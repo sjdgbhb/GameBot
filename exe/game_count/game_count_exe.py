@@ -4,12 +4,10 @@
 功能：KK 房间开始游戏 → 选难度 → 挂机满时长 → 退出，多局自动循环。
 大漠 COM 经同目录下的 dm_bridge/dm_bridge.exe（32 位）子进程调用。
 
-启动后先弹出配置选择窗口，列出 exe 同目录的配置文件：
-- 刷局数.toml（基础配置·单开）
-- 刷局数_<玩家名>.toml（变体配置：先加载基础配置，再用该文件覆盖差异字段，
-  [tasks.others.game_count] target_player 写本账号玩家名，用于多开认领）
+启动后先弹出方案选择窗口，从用户配置库（SQLite）列出该任务的方案；
+账号/英雄/差异参数由方案补丁注入，不再扫描 exe 同目录的用户配置文件。
 
-同一配置（按 target_player，未填则按文件名）只允许一个实例运行。
+同一方案（按 target_player，未填则按方案名）只允许一个实例运行。
 """
 
 import sys
@@ -31,9 +29,9 @@ else:
 # ===== 2. 初始化配置系统（必须在导入其他 GameBot 模块之前）=====
 from GameBot.config import config
 
-# 指向打包在 _internal 内的 TOML 配置文件
+# 指向打包在 _internal 内的 YAML 配置文件
 config.config_path = BUNDLED_DIR
-# project_root 指向 exe 所在目录（dm/、resources/、刷局数_config.toml 都在这里）
+# project_root 指向 exe 所在目录（dm/、resources/ 都在这里）
 if getattr(sys, "frozen", False):
     config._project_root_override = EXE_DIR
 

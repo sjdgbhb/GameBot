@@ -30,7 +30,7 @@ def _dm_cfg() -> dict:
 def resolve_bridge_python() -> str:
     """解析 dm_bridge 使用的 32 位 Python 路径。
 
-    优先 [dm].python_path 配置，未配置则自动检测 .venv-dm/Scripts/python.exe。
+    优先 dm.python_path 配置，未配置则自动检测 .venv-dm/Scripts/python.exe。
     """
     dm_cfg = _dm_cfg()
     raw = dm_cfg.get("python_path", "")
@@ -40,7 +40,7 @@ def resolve_bridge_python() -> str:
             p = config.project_root / p
         if p.exists():
             return str(p)
-        logger.warning(f"[dm].python_path 不存在: {p}，尝试自动检测 .venv-dm")
+        logger.warning(f"dm.python_path 不存在: {p}，尝试自动检测 .venv-dm")
     default = config.project_root / ".venv-dm" / "Scripts" / "python.exe"
     if default.exists():
         return str(default)
@@ -48,7 +48,7 @@ def resolve_bridge_python() -> str:
         "未找到 32 位大漠环境 Python。请创建 .venv-dm："
         "uv venv .venv-dm --python 3.8（需 32 位 Python 3.8），"
         "并安装依赖：uv pip install -r dm-requirements.txt --python .venv-dm；"
-        "或在 base.toml [dm].python_path 指定路径"
+        "或在 base.yaml 的 dm.python_path 指定路径"
     )
 
 

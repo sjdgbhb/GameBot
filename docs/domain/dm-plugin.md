@@ -63,7 +63,7 @@
 
 ### 模式选择规则
 - 由命名空间级 `bind_mode` 决定（`foreground` 或 `background`）
-- 切换方式：任务/变体文件写 `[war3]`/`[kk]` 段的 `bind_mode` 覆盖 `war3.toml`/`kk.toml` 默认值（绝对寻址补丁）；任务 `[this]` 不支持 bind_mode
+- 切换方式：任务/变体文件写 `war3`/`kk` 命名空间节点的 `bind_mode` 覆盖 `war3.yaml`/`kk.yaml` 默认值（绝对寻址补丁）；任务 `this` 节点不支持 bind_mode
 - 调用点用 `resolve_bind_cfg(ns_cfg)`（GameBot.config）按 `bind_mode` 实时选表，配置字典不生成 `bind` 派生字段
 
 ### 后台模式注意事项

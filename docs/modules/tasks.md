@@ -18,7 +18,7 @@
   - 自动装配大漠客户端、业务对象、绑定窗口、预热OCR、启动文字监测
   - 循环调用原子任务，支持进度展示和停止
 - **原子任务**：「走到NPC→接任务→沿路线行动→OCR检测完成→回NPC提交」的最小可复用单元，如城门骚扰、迅猛野兽、水晶矿区、快速爆破、黑魔
-- **声望任务**：在原子任务循环基础上，按声望上限/每次收益反推循环次数
+- **声望任务**：在多原子任务循环基础上，按实际提交的原子任务声望收益加权累计，达到目标声望后停止
 - **多原子任务**：一次接取多个原子任务，按编排配置 `orchestration.route_segments` 动态组合路线，依次提交
 - **具体任务**：无尽（多局/单局）、钓鱼、巡逻拾取、升级圣痕、每日声望、个人成就、声望钓鱼
 
@@ -40,7 +40,7 @@
 AtomicLoopTask（基类：窗口绑定、OCR预热、单原子任务循环）
 └── MultiAtomicLoopTask（多原子任务/路线片段编排循环）
     ├── PersonalAchievementTask  # 个人成就
-    └── MultiReputationTask（按声望目标反推次数，消费城市 variant）
+    └── MultiReputationTask（按原子任务声望收益加权累计，消费城市 variant）
         ├── BlackstoneReputationTask  # 黑石城声望
         └── ForestReputationTask      # 森之城声望
 
@@ -99,11 +99,11 @@ Web 入口通过推导模块路径直接启动任务子进程，两者都调用 
 - `achievements/` — 成就任务（个人）
 - `festival/` — 节日活动（声望钓鱼）
 
-每个任务 TOML 通过 `extends` 声明继承（通常包含 `war3.jiubing2`、`heroes.xxx`
-和 `scenes.xxx`），任务数据写在 `[this]` 下；`name` 是文件级控制键（显示名），
+每个任务 YAML 通过 `extends` 声明继承（通常包含 `war3.jiubing2`、`heroes.xxx`
+和 `scenes.xxx`），任务数据写在 `this` 下；`name` 是文件级控制键（显示名），
 命名空间由文件路径推导。
 
-**变体文件**：`<任务>_<玩家名>.toml` 与基任务同目录，`extends` 基任务，
+**变体文件**：`<任务>_<玩家名>.yaml` 与基任务同目录，`extends` 基任务，
 用于多开认领（`target_player` + `bind_mode="background"`）与账号差异覆盖；
 启动时在模块 `main()` 的位置参数传变体名。详见 [配置系统](config.md) 的
 「多开变体约定」。

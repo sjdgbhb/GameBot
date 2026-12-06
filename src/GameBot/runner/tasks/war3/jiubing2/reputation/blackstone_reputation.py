@@ -14,7 +14,7 @@ from GameBot.utils.exception_handler import setup_global_exception_hook
 
 
 class BlackstoneReputationTask(MultiReputationTask):
-    """每日黑石城声望 — 按声望上限/每次收益反推需要完成的城门骚扰次数。"""
+    """每日黑石城声望 — 按实际提交的黑石城原子任务收益累计到目标声望。"""
 
     atomic_task_cls = GateHarassmentTask
     atomic_name = "城门骚扰"

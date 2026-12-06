@@ -62,7 +62,7 @@ class Instance:
 
     player: str  # 预期归属玩家（变体 target_player）
     module: str  # 任务模块，如 GameBot.runner.tasks...endless.endless
-    variant: str  # 启动变体名（TOML 叶子名）
+    variant: str  # 启动变体名（YAML 叶子名）
     war3_claims: int  # 期望的 war3 认领次数（多局=2 验证局间重认领，局内=1）
     expect_room: bool  # 是否期待 kk_room 认领（多局任务从房间启动）
     wait_marker: str = ""  # 局间触发标记（如"已进入游戏"）：标记+停留期满 → 测试侧 quit_game 退本局进下一局
@@ -94,7 +94,7 @@ def _multi_instances() -> list:
             expect_room=True,
             wait_marker="已进入游戏",
             marker_dwell=15,
-            temp_variant=TASKS_DIR / "endless" / "endless_claimtest_善木木.toml",
+            temp_variant=TASKS_DIR / "endless" / "endless_claimtest_善木木.yaml",
         ),
         Instance(
             player="岁月神偷",
@@ -104,7 +104,7 @@ def _multi_instances() -> list:
             expect_room=True,
             wait_marker="已进入游戏",
             marker_dwell=15,
-            temp_variant=TASKS_DIR / "endless" / "endless_claimtest_岁月神偷.toml",
+            temp_variant=TASKS_DIR / "endless" / "endless_claimtest_岁月神偷.yaml",
         ),
         Instance(
             player="火焰头槌",
@@ -112,7 +112,7 @@ def _multi_instances() -> list:
             variant="game_count_claimtest_火焰头槌",
             war3_claims=2,
             expect_room=True,
-            temp_variant=TASKS_DIR / "others" / "game_count_claimtest_火焰头槌.toml",
+            temp_variant=TASKS_DIR / "others" / "game_count_claimtest_火焰头槌.yaml",
         ),
     ]
 

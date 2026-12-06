@@ -208,16 +208,80 @@ class TestMultiAtomicVariantSelection:
         assert segment["points"]
 
 
-def test_multi_reputation_effective_times_allow_variant_override():
-    """声望次数反推优先读取选中方案的每次收益，未覆盖时回退城市级参数。"""
+def _multi_reputation_task(cfg, full_cfg=None):
     from GameBot.runner.tasks.war3.jiubing2.base import MultiReputationTask
 
     task = MultiReputationTask.__new__(MultiReputationTask)
-    task.cfg = {
+    task.cfg = cfg
+    task.full_cfg = full_cfg or {}
+    task.atomic_name = "测试"
+    return task
+
+
+def test_multi_reputation_effective_times_is_target_reputation():
+    """多原子声望主循环的 target 是声望点数，不再反推为提交次数。"""
+    task = _multi_reputation_task(
+        {
+            "target_reputation": 150,
+            "reputation_per_run": 5,
+            "selected": "combo",
+            "variants": [{"key": "combo", "atomic_tasks": [{"key": "task_a"}]}],
+        }
+    )
+    assert task._effective_times() == 150
+
+
+def test_multi_reputation_progress_uses_atomic_task_rewards():
+    """同一轮提交多个原子任务时，按各原子任务声望收益加权累计。"""
+    cfg = {
         "target_reputation": 150,
         "reputation_per_run": 5,
         "selected": "combo",
-        "variants": [{"key": "combo", "reputation_per_run": 10}],
+        "variants": [{"key": "combo", "atomic_tasks": [{"key": "task_a"}, {"key": "task_b"}]}],
     }
-    task.atomic_name = "测试"
-    assert task._effective_times() == 15
+    full_cfg = {
+        "war3": {
+            "jiubing2": {
+                "tasks": {
+                    "atomic": {
+                        "task_a": {"reputation_per_run": 10},
+                        "task_b": {"reputation_per_run": 5},
+                    }
+                }
+            }
+        }
+    }
+    task = _multi_reputation_task(cfg, full_cfg)
+    assert task._atomic_reputation("task_a") == 10
+    assert task._atomic_reputation("task_b") == 5
+    assert task._submission_progress(["task_a", "task_b"]) == 15
+
+
+def test_multi_reputation_orchestration_reward_overrides_atomic_config():
+    """编排层 atomic_tasks 的 reputation_per_run 可覆盖原子任务默认值。"""
+    cfg = {
+        "selected": "combo",
+        "variants": [
+            {"key": "combo", "atomic_tasks": [{"key": "task_a", "reputation_per_run": 8}]}
+        ],
+    }
+    full_cfg = {"war3": {"jiubing2": {"tasks": {"atomic": {"task_a": {"reputation_per_run": 10}}}}}}
+    task = _multi_reputation_task(cfg, full_cfg)
+    assert task._atomic_reputation("task_a") == 8
+    assert task._submission_progress(["task_a"]) == 8
+
+
+def test_multi_reputation_falls_back_to_variant_then_city_default():
+    """原子任务未配置收益时，沿用选中方案覆盖，再回退城市级缺省值。"""
+    cfg = {
+        "reputation_per_run": 5,
+        "selected": "combo",
+        "variants": [
+            {"key": "combo", "reputation_per_run": 10, "atomic_tasks": [{"key": "task_a"}]}
+        ],
+    }
+    task = _multi_reputation_task(cfg, {})
+    assert task._atomic_reputation("task_a") == 10
+
+    cfg["variants"][0].pop("reputation_per_run")
+    assert task._atomic_reputation("task_a") == 5

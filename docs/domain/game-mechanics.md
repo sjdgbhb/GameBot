@@ -1,7 +1,7 @@
 # 九种兵器2 游戏机制
 
 > 本文档帮助 AI 理解游戏背景，减少对游戏机制的猜测。
-> 配置参数详见 `src/GameBot/config/data/war3/jiubing2/jiubing2.toml`。
+> 配置参数详见 `src/GameBot/config/data/war3/jiubing2/jiubing2.yaml`。
 
 ## 游戏概述
 
@@ -18,7 +18,7 @@
 
 - 共 22 个英雄，每局只能选一个（英雄互斥）
 - 每个英雄有：技能（Q/W/E/R/T等）、连招序列、物品栏配置、圣痕/卡牌/神碎配置
-- 英雄配置位于 `config/data/war3/jiubing2/heroes/`，通过 `name = "war3.jiubing2.heroes.{hero_name}"` 和 `extends = ["war3.jiubing2"]` 继承游戏机制
+- 英雄配置位于 `config/data/war3/jiubing2/heroes/`，通过文件路径确定配置名，并用 `extends` 继承 `war3.jiubing2` 游戏机制
 - 英雄在选择界面有固定坐标，通过点击小地图切换视角位置，双击目标英雄即可选择
 
 ## 物品系统
@@ -46,11 +46,11 @@
 
 | 场景 | 配置文件 | 说明 |
 |------|----------|------|
-| 黑石城 | scenes/blackstone_city.toml | 城门骚扰任务地点 |
-| 森之城 | scenes/forest_city.toml | 迅猛野兽任务地点 |
-| 米奈希尔 | scenes/menethil.toml | 中转场景 |
-| 皇宫 | scenes/palace.toml | 进入无尽的入口 |
-| 卡米村 | scenes/kami_village.toml | 毒蛇/蛇蛋/小炎蛇任务地点 |
+| 黑石城 | scenes/blackstone_city.yaml | 城门骚扰任务地点 |
+| 森之城 | scenes/forest_city.yaml | 迅猛野兽任务地点 |
+| 米奈希尔 | scenes/menethil.yaml | 中转场景 |
+| 皇宫 | scenes/palace.yaml | 进入无尽的入口 |
+| 卡米村 | scenes/kami_village.yaml | 毒蛇/蛇蛋/小炎蛇任务地点 |
 
 每个场景配置包含 NPC 位置、路线点等。
 
@@ -64,8 +64,8 @@
 - **小炎蛇**（卡米村）：要求本局已完成过一次毒蛇任务
 
 ### 声望任务
-- **黑石城声望**：反复完成城门骚扰，按声望上限/每次收益反推次数（目标150点）
-- **森之城声望**：反复完成迅猛野兽，按声望上限/每次收益反推次数（目标150点）
+- **黑石城声望**：反复完成城门骚扰或水晶矿区/快速爆破等任务，按实际提交收益累计声望（目标150点）
+- **森之城声望**：反复完成迅猛野兽、黑魔或两者组合，按实际提交收益累计声望（目标150点；黑魔每次 5，迅猛野兽每次 10）
 - **每日声望**：顺序编排黑石城声望 → 转场至森之城 → 森之城声望
 
 ### 成就任务

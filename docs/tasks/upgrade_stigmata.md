@@ -4,7 +4,7 @@
 
 - **类名**：`UpgradeStigmataTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/others/upgrade_stigmata.py`
-- **配置**：`config/data/war3/jiubing2/tasks/others/upgrade_stigmata.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/others/upgrade_stigmata.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.upgrade_stigmata`
 - **依赖**：`war3.jiubing2.tasks.atomic.blackstone_gate_harassment`
   （默认英雄由原子任务链带入；可用方案补丁覆盖 hero 字段）
@@ -46,7 +46,7 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| `term_limit` | 词条上限表（jiubing2.toml `[this.stigmata.term_limit]`），未配置的词条仅占位不升级 |
+| `term_limit` | 词条上限表（jiubing2.yaml `[this.stigmata.term_limit]`），未配置的词条仅占位不升级 |
 | 路线点 `actions` | 战斗行为：平A/技能动作按路线点显式编排 |
 | `success_text` / `fail_text` | 升级成功/失败提示文本 |
 | `result_timeout` / `result_check_interval` | 升级结果检测超时 / 回退检测间隔 |

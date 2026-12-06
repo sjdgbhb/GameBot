@@ -17,7 +17,7 @@ import pytest
 
 from GameBot.config import Config, ConfigurationError, has_full_kk_platform
 from tests.common.config_helpers import ConfigTestBase as TestConfigBase
-from tests.common.config_helpers import write_toml as _write_toml
+from tests.common.config_helpers import write_yaml as _write_yaml
 
 pytestmark = [pytest.mark.unit, pytest.mark.config]
 
@@ -57,7 +57,7 @@ class TestSplitSections(TestConfigBase):
     """测试可继承/命名空间节点拆分。"""
 
     def test_inheritable_vs_namespaced(self):
-        """jiubing2.toml 中 [hero] 可继承，[this.*] 展开为 war3.jiubing2.* 命名空间。"""
+        """jiubing2.yaml 中 [hero] 可继承，[this.*] 展开为 war3.jiubing2.* 命名空间。"""
         raw = self.cfg._load_file("war3.jiubing2")
         inheritable, namespaced = self.cfg._split_sections(raw)
         # hero 是唯一保留的可继承顶层键；[this.game]/[this.command] 归入 war3 命名空间
@@ -272,15 +272,15 @@ class TestUserContextPatches(TestConfigBase):
 
     def test_context_hero_injected_after_shared_parent_for_task_without_native_hero(self):
         """无原生英雄任务注入方案英雄时，公共父级 hero 默认值不得反向覆盖所选英雄。"""
-        _write_toml(
+        _write_yaml(
             self.config_dir,
-            "war3/jiubing2/tasks/others/no_native_hero.toml",
+            'war3/jiubing2/tasks/others/no_native_hero.yaml',
             """
-extends = ["war3.jiubing2"]
-
-[this]
-name = "无原生英雄"
-description = "测试无原生英雄任务"
+extends:
+- war3.jiubing2
+this:
+  name: 无原生英雄
+  description: 测试无原生英雄任务
 """,
         )
         self.cfg.set_user_context(hero="lancer")
@@ -331,7 +331,7 @@ description = "测试无原生英雄任务"
         )
 
     def test_no_context_pure_toml_chain(self):
-        """无用户层上下文时返回纯 TOML 继承链结果。"""
+        """无用户层上下文时返回纯 YAML 继承链结果。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         self.assertEqual(result["hero"]["inventory"], ["D", "E", "F"])  # mk 原始背包
         task_node = result["war3"]["jiubing2"]["tasks"]["others"]["fishing"]
@@ -386,18 +386,20 @@ class TestKkHotkeysReferenceEntity(TestConfigBase):
 
     def test_explicit_hero_inventory_slots_wins(self):
         """任务/英雄显式 hero.inventory_slots 优先，不被默认快捷键覆盖。"""
-        _write_toml(
+        _write_yaml(
             self.config_dir,
-            "war3/jiubing2/tasks/others/explicit_slots.toml",
+            'war3/jiubing2/tasks/others/explicit_slots.yaml',
             """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[hero]
-inventory_slots = [{slot = 0, hotkey = "Q"}]
-
-[this]
-name = "显式快捷键"
-description = "测试显式快捷键"
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+hero:
+  inventory_slots:
+  - slot: 0
+    hotkey: Q
+this:
+  name: 显式快捷键
+  description: 测试显式快捷键
 """,
         )
         result = self.cfg.load_task("war3.jiubing2.tasks.others.explicit_slots")
@@ -424,52 +426,58 @@ class TestFilePathMapping(TestConfigBase):
     """测试配置名到文件路径映射。"""
 
     def test_simple_name(self):
-        """war3 → config/war3/war3.toml"""
+        """war3 → config/war3/war3.yaml"""
         path = self.cfg._file_path_for("war3")
-        self.assertEqual(path.name, "war3.toml")
+        self.assertEqual(path.name, "war3.yaml")
 
     def test_nested_name(self):
-        """war3.jiubing2.tasks.others.fishing → config/war3/jiubing2/tasks/others/fishing.toml"""
+        """war3.jiubing2.tasks.others.fishing → config/war3/jiubing2/tasks/others/fishing.yaml"""
         path = self.cfg._file_path_for("war3.jiubing2.tasks.others.fishing")
-        self.assertEqual(path.name, "fishing.toml")
+        self.assertEqual(path.name, "fishing.yaml")
         self.assertTrue(path.parent.name, "others")
 
     def test_same_name_directory_layout_loads_kk(self):
-        """kk → config/kk/kk.toml 目录内同名文件布局应可完整加载。"""
-        _write_toml(
+        """kk → config/kk/kk.yaml 目录内同名文件布局应可完整加载。"""
+        _write_yaml(
             self.config_dir,
-            "kk/kk.toml",
+            'kk/kk.yaml',
             """
-extends = []
-[this]
-window_title = "KK官方对战平台"
-[this.main]
-window_size = [1332, 945]
+extends: []
+this:
+  window_title: KK官方对战平台
+  main:
+    window_size:
+    - 1332
+    - 945
 """,
         )
         result = self.cfg.load_task("kk")
         self.assertEqual(result["kk"]["window_title"], "KK官方对战平台")
         self.assertEqual(result["kk"]["main"]["window_size"], [1332, 945])
-        self.assertEqual(self.cfg._file_path_for("kk"), self.config_dir / "kk" / "kk.toml")
+        self.assertEqual(self.cfg._file_path_for("kk"), self.config_dir / "kk" / "kk.yaml")
 
     def test_lint_config_names_use_canonical_directory_layout_names(self):
-        """lint 枚举应把 kk/kk.toml、war3/war3.toml 归一为 kk、war3。"""
+        """lint 枚举应把 kk/kk.yaml、war3/war3.yaml 归一为 kk、war3。"""
         from GameBot.config.__main__ import _config_names
 
         names = _config_names(self.config_dir)
         self.assertIn("war3", names)
         self.assertNotIn("war3.war3", names)
-        _write_toml(self.config_dir, "kk/kk.toml", "extends = []\n")
-        _write_toml(self.config_dir, "kk/hotkeys.toml", "extends = []\n")
+        _write_yaml(self.config_dir, 'kk/kk.yaml', """
+extends: []
+""")
+        _write_yaml(self.config_dir, 'kk/hotkeys.yaml', """
+extends: []
+""")
         names = _config_names(self.config_dir)
         self.assertIn("kk", names)
         self.assertIn("kk.hotkeys", names)
         self.assertNotIn("kk.kk", names)
 
     def test_hero_name(self):
-        """war3.jiubing2.heroes.mk → config/war3/jiubing2/heroes/mk.toml"""
+        """war3.jiubing2.heroes.mk → config/war3/jiubing2/heroes/mk.yaml"""
         path = self.cfg._file_path_for("war3.jiubing2.heroes.mk")
-        self.assertEqual(path.name, "mk.toml")
+        self.assertEqual(path.name, "mk.yaml")
         self.assertEqual(path.parent.name, "heroes")
 
 
@@ -480,7 +488,7 @@ class TestNamespaceRoots(TestConfigBase):
         """namespace_roots 为注册表内容；war3 内部子目录名（heroes/tasks/scenes）不参与。"""
         roots = self.cfg.namespace_roots
         self.assertIn("war3", roots)  # 一级领域
-        self.assertIn("base", roots)  # 一级领域（顶层 .toml）
+        self.assertIn("base", roots)  # 一级领域（顶层 .yaml）
         # 子目录名不应出现在 roots 中
         self.assertNotIn("heroes", roots)
         self.assertNotIn("tasks", roots)
@@ -488,7 +496,9 @@ class TestNamespaceRoots(TestConfigBase):
 
     def test_unregistered_top_level_entry_warns(self):
         """config 目录下未登记的一级条目应告警（不静默改变合并语义）。"""
-        _write_toml(self.config_dir, "unreg/unreg.toml", "extends = []\n")
+        _write_yaml(self.config_dir, 'unreg/unreg.yaml', """
+extends: []
+""")
         with self.assertLogs("GameBot.config.system.loader", level="WARNING") as cm:
             self.cfg._ns_roots = None  # 清缓存触发重扫
             self.cfg.namespace_roots
@@ -509,15 +519,45 @@ class TestLintOwnerGuard(TestConfigBase):
         from pathlib import Path
 
         tmp = Path(tempfile.mkdtemp(prefix="lint_owner_cfg_"))
-        _write_toml(tmp, "base.toml", "extends = []\n[this.float_window]\ny = 100\n")
-        _write_toml(tmp, "war3/war3.toml", 'extends = ["base"]\n[this]\nbind_mode = "foreground"\n')
-        _write_toml(tmp, "war3/jiubing2/jiubing2.toml", 'extends = ["war3"]\n[this.command]\nclear_nearby = "-delh"\n')
-        _write_toml(tmp, "kk/kk.toml", 'extends = []\n[this]\nbind_mode = "foreground"\n')
-        _write_toml(tmp, "kk/hotkeys.toml", "extends = []\n[this]\ninventory_slots = []\n")
-        _write_toml(
+        _write_yaml(tmp, 'base.yaml', """
+extends: []
+this:
+  float_window:
+    y: 100
+""")
+        _write_yaml(tmp, 'war3/war3.yaml', """
+extends:
+- base
+this:
+  bind_mode: foreground
+""")
+        _write_yaml(tmp, 'war3/jiubing2/jiubing2.yaml', """
+extends:
+- war3
+this:
+  command:
+    clear_nearby: -delh
+""")
+        _write_yaml(tmp, 'kk/kk.yaml', """
+extends: []
+this:
+  bind_mode: foreground
+""")
+        _write_yaml(tmp, 'kk/hotkeys.yaml', """
+extends: []
+this:
+  inventory_slots: []
+""")
+        _write_yaml(
             tmp,
-            "war3/jiubing2/tasks/others/fishing.toml",
-            'extends = ["war3.jiubing2"]\n[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n',
+            'war3/jiubing2/tasks/others/fishing.yaml',
+            """
+extends:
+- war3.jiubing2
+this:
+  name: 钓鱼
+  description: 测试钓鱼
+""",
         )
         return tmp
 
@@ -534,32 +574,43 @@ class TestLintOwnerGuard(TestConfigBase):
 
     def test_kk_section_without_kk_in_closure_is_error(self):
         """任务写 [kk] 但 extends 闭包不含 kk 时 lint 报错。"""
-        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.toml"
+        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.yaml"
         fishing.write_text(
-            'extends = ["war3.jiubing2"]\n[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n[kk]\nbind_mode = "background"\n',
+            'extends:\n- war3.jiubing2\nthis:\n  name: 钓鱼\n  description: 测试钓鱼\nkk:\n  bind_mode: background\n',
             encoding="utf-8",
         )
         rc, out = self._lint()
         self.assertEqual(rc, 1)
-        self.assertIn("[错误] fishing.toml", out)
+        self.assertIn("[错误] fishing.yaml", out)
         self.assertIn("属主配置 kk 不在 extends 闭包", out)
 
     def test_legal_absolute_sections_do_not_false_positive(self):
         """合法 [war3]、[base.float_window]、子任务绝对寻址不误报。"""
-        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.toml"
+        fishing = self.config_dir / "war3/jiubing2/tasks/others/fishing.yaml"
         fishing.write_text(
-            'extends = ["war3.jiubing2"]\n'
-            '[this]\nname = "钓鱼"\ndescription = "测试钓鱼"\n'
-            '[war3]\nbind_mode = "background"\n'
-            "[base.float_window]\ny = 300\n",
+            'extends:\n- war3.jiubing2\n'
+            'this:\n  name: 钓鱼\n  description: 测试钓鱼\n'
+            'war3:\n  bind_mode: background\n'
+            'base:\n  float_window:\n    y: 300\n',
             encoding="utf-8",
         )
-        _write_toml(
+        _write_yaml(
             self.config_dir,
-            "war3/jiubing2/tasks/festival/ingame_special.toml",
-            'extends = ["war3.jiubing2.tasks.others.fishing"]\n'
-            '[this]\nname = "特殊"\ndescription = "测试特殊任务"\n'
-            "[war3.jiubing2.tasks.others.fishing.loop]\ncount = 20\n",
+            'war3/jiubing2/tasks/festival/ingame_special.yaml',
+            """
+extends:
+- war3.jiubing2.tasks.others.fishing
+this:
+  name: 特殊
+  description: 测试特殊任务
+war3:
+  jiubing2:
+    tasks:
+      others:
+        fishing:
+          loop:
+            count: 20
+""",
         )
         rc, out = self._lint()
         self.assertEqual(rc, 0, out)
@@ -574,16 +625,16 @@ class TestConfigNewTemplate(TestLintOwnerGuard):
 
         rc = _cmd_new("war3.jiubing2.tasks.others.new_task", self.cfg)
         self.assertEqual(rc, 0)
-        text = (self.config_dir / "war3/jiubing2/tasks/others/new_task.toml").read_text(encoding="utf-8")
-        self.assertIn('extends = ["war3.jiubing2"]', text)
-        self.assertNotIn('extends = ["war3.jiubing2", "kk"]', text)
-        self.assertNotIn("[kk]", text)
+        text = (self.config_dir / "war3/jiubing2/tasks/others/new_task.yaml").read_text(encoding="utf-8")
+        self.assertIn("- war3.jiubing2", text)
+        self.assertNotIn("- kk", text)
+        self.assertNotIn("kk:", text)
         self.assertIn("确实使用 KK 平台业务", text)
-        self.assertIn('name = ""', text)
-        self.assertIn('description = ""', text)
-        self.assertIn("# [this.loop]", text)
-        self.assertIn("# count = 1", text)
-        self.assertIn("# [this.approach]", text)
+        self.assertIn('name: ""', text)
+        self.assertIn('description: ""', text)
+        self.assertIn("#   loop:", text)
+        self.assertIn("#     count: 1", text)
+        self.assertIn("#   approach:", text)
         for legacy in (
             "task_times",
             "max_times",
@@ -600,7 +651,7 @@ class TestConfigNewTemplate(TestLintOwnerGuard):
 
         rc = _cmd_new("war3.jiubing2.tasks.others.fishing_玩家", self.cfg)
         self.assertEqual(rc, 0)
-        text = (self.config_dir / "war3/jiubing2/tasks/others/fishing_玩家.toml").read_text(encoding="utf-8")
-        self.assertIn('extends = ["war3.jiubing2.tasks.others.fishing"]', text)
-        self.assertNotIn("[kk]", text)
-        self.assertNotIn("kk]\nbind_mode", text)
+        text = (self.config_dir / "war3/jiubing2/tasks/others/fishing_玩家.yaml").read_text(encoding="utf-8")
+        self.assertIn("- war3.jiubing2.tasks.others.fishing", text)
+        self.assertNotIn("kk:", text)
+        self.assertNotIn("kk:\n  bind_mode", text)

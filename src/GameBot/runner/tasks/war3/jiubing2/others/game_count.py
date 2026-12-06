@@ -6,7 +6,7 @@
 
 多开用法（本机两个玩家各跑各的刷局数，互不干扰）：
     uv run python -m GameBot.runner.tasks.war3.jiubing2.others.game_count game_count_善木木
-变体配置 tasks/others/game_count_<玩家名>.toml 需写 target_player、
+变体配置 tasks/others/game_count_<玩家名>.yaml 需写 target_player、
 [war3]/[kk] bind_mode="background"（多开必须后台绑定）等差异字段：
 - KK 侧：认领本账号房间窗口——注册表命中 kk_pid 直接按 PID 判定，未知时
   房间聊天 token 自举；认领后 kk_pid 入注册表，弹窗/掉线处理全按 PID 过滤

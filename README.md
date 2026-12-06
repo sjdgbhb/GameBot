@@ -54,8 +54,8 @@ uv run python -m GameBot.runner.tasks.war3.jiubing2.achievements.personal
 ### 多开（变体配置）
 
 同一台机器多个账号各跑各的任务：为每个账号建变体配置
-`tasks/<组>/<任务>_<玩家名>.toml`（`extends` 基任务，`[this]` 写
-`target_player`，`[war3]`/`[kk]` 写 `bind_mode="background"`），
+`tasks/<组>/<任务>_<玩家名>.yaml`（`extends` 基任务，`this` 写
+`target_player`，`war3`/`kk` 节点写 `bind_mode: background`），
 启动时在模块命令后加变体名：
 
 ```bash
@@ -109,7 +109,7 @@ Num - 是全局热键，多开时两个脚本会一起停（单独停用各浮�
 |---|---|---|
 | **用途** | Web 服务器、OCR/AI 推理、全部业务逻辑 | 大漠 COM 调用（仅 dm_bridge 子进程） |
 | **依赖管理** | `pyproject.toml` | `dm-requirements.txt` |
-| **依赖** | fastapi、rapidocr、onnxruntime、numpy | loguru、Pillow、pywin32、tomli |
+| **依赖** | fastapi、rapidocr、onnxruntime、numpy | loguru、Pillow、pywin32、ruamel.yaml |
 
 跨环境调用：主环境（3.12）通过 dm_bridge 子进程（3.8）调用大漠 COM，推理在主进程内直接执行。
 详见 [架构总览](docs/architecture/overview.md)。

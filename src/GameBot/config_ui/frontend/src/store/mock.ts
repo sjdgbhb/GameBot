@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-// 真实配置快照：启动时由 main.ts 从 /api/snapshot 实时拉取（与 TOML 继承链同源），
+// 真实配置快照：启动时由 main.ts 从 /api/snapshot 实时拉取（与 YAML 继承链同源），
 // 经 boot 模块注入——禁止手抄配置数据进本文件（手抄会与真实配置漂移）
 import { boot } from './boot'
 import { api } from '../api'
@@ -76,7 +76,7 @@ export interface InvSlot {
   item: string | null
 }
 
-// 技能池条目：对齐真实 heroes/*.toml skills 结构
+// 技能池条目：对齐真实 heroes/*.yaml skills 结构
 export interface Skill {
   id: number
   key: string            // 游戏内快捷键（格子 Q/W/E/R/T）
@@ -115,7 +115,7 @@ export function parseSkillElements(desc: string | null | undefined): string[] {
   return Array.from(inner).filter(Boolean)
 }
 
-// 路线动作：对齐真实 TOML 结构
+// 路线动作：对齐真实 YAML 结构
 // skill 动作：{type, skill, key?, target_coords?}；item 动作：{type, item, coords?}；
 // msg 动作：{type, content}（item 在 UI 内存 key，真实配置为 item_id/物品名）
 export interface RouteAction {
@@ -127,7 +127,7 @@ export interface RouteAction {
   target_coords?: [number, number] | null
   coords?: [number, number] | null
 }
-// 路线节点：字段名对齐真实 TOML（coords/mini_coords/walk_mode）。
+// 路线节点：字段名对齐真实 YAML（coords/mini_coords/walk_mode）。
 // index 为 UI 编号（真实配置按数组顺序）；scene 为原型设计稿要求保留的编辑维度，
 // 真实配置当前无此键——不写入即不产出
 export interface RoutePoint {
@@ -192,7 +192,7 @@ for (const [key, h] of Object.entries(snap.heroes as Record<string, any>)) {
   heroNames[key] = h.name || key
   heroPools[key] = (h.skills ?? []).map(adaptSkill)
   const filled = new Map<number, string | null>((h.inventory ?? []).map((e: any) => [e.slot, itemKeyById[e.item_id] ?? null]))
-  // 第6格（slot 5）恒为拾取：游戏内固定分配不可配置，未写入 TOML 的英雄（stub/缺省）同样补足
+  // 第6格（slot 5）恒为拾取：游戏内固定分配不可配置，未写入 YAML 的英雄（stub/缺省）同样补足
   filled.set(5, 'pickup')
   heroInventories[key] = [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: filled.get(slot) ?? null }))
 }
@@ -310,7 +310,7 @@ function snapOf(s: any): string {
 // 可编辑状态全部方案级私有：切换方案时当前草稿stash、目标草稿恢复；
 // 未保存修改不丢（独立草稿），dirty 按方案各自追踪
 
-// 任务级物品栏基线：任务 TOML 自带 [hero] inventory 的以任务为准
+// 任务级物品栏基线：任务 YAML 自带 [hero] inventory 的以任务为准
 // （钓鱼鱼竿、刷装备跳刀/宠物食物、声望/声望钓鱼转场卷轴等），不继承英雄满配物品栏
 function adaptInventory(rawList: any[]): { slot: number; item: string | null }[] {
   // 补齐六格：未配置的槽位为空（第6格默认拾取），物品栏完整镜像war3背包UI
@@ -515,7 +515,7 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
 }
 
 // ============ 任务类型注册表 ============
-// 前端类型键（PlanPage 模板分支用） ↔ 后端 task_key（组.任务） ↔ 快照键（TOML 文件主名）
+// 前端类型键（PlanPage 模板分支用） ↔ 后端 task_key（组.任务） ↔ 快照键（YAML 文件主名）
 const TYPE_DEFS: { type: string; taskKey: string; snapKey: string }[] = [
   { type: 'endless', taskKey: 'endless.endless', snapKey: 'endless' },
   { type: 'endless_single', taskKey: 'endless.endless_single', snapKey: 'endless_single' },
@@ -541,7 +541,7 @@ function labelOfTypeDef(d: { type: string; snapKey: string }): string {
 }
 
 // 二级面板分组是“展示分类”，不等于任务模板：风龙两个模板同属一组；
-// 节日活动是分类，里面的模板名仍取任务 TOML（声望+钓鱼）。
+// 节日活动是分类，里面的模板名仍取任务 YAML（声望+钓鱼）。
 // 顺序为 2026-12-05 与用户确认的使用频率顺序。
 const GROUP_DEFS: { id: string; name: string; taskKeys: string[] }[] = [
   { id: 'fishing', name: '钓鱼', taskKeys: ['others.fishing'] },
@@ -1083,7 +1083,7 @@ export const useMockStore = defineStore('mock', {
 
     // 局内无尽表单：对齐 endless_single 真实结构。
     // 与多局的差异语义：无局数/读档/重置CD（玩家手动开局读档，脚本只管局内刷怪循环），
-    // 特有 BOSS 死亡 OCR 检测参数；路线点与多局共享（TOML 层面本就同源）
+    // 特有 BOSS 死亡 OCR 检测参数；路线点与多局共享（YAML 层面本就同源）
     endlessSingleForm: {
       account: '善木木',
       loop: deepClone(endlessSingleTask.view.loop ?? {}),
@@ -1220,7 +1220,7 @@ export const useMockStore = defineStore('mock', {
     activeOrphans(): any[] {
       return this.planContexts[this.activePlanId]?.orphans ?? []
     },
-    // 当前方案任务的中文名：取任务 TOML 自身 name（萨满风龙/圣骑士风龙可区分）
+    // 当前方案任务的中文名：取任务 YAML 自身 name（萨满风龙/圣骑士风龙可区分）
     activeTaskName(): string {
       return this.planContexts[this.activePlanId]?.view?.name ?? ''
     },
@@ -1250,7 +1250,7 @@ export const useMockStore = defineStore('mock', {
     // 英雄切换：写 heroKey，技能格重置为该英雄池默认链，物品栏重置为该英雄真实默认
     setHero(key: string | null) {
       // null = 不配置英雄：全程平A，技能池空。
-      // 物品栏优先级与配置继承一致：任务 TOML 自带 inventory 整表优先；
+      // 物品栏优先级与配置继承一致：任务 YAML 自带 inventory 整表优先；
       // 只有任务没有强制物品栏时才随英雄切换重置为该英雄默认栏。
       this.heroKey = key ?? ''
       this.skillKeys = key ? defaultSkillKeys(this.heroPools[key] ?? []) : { Q: null, W: null, E: null, R: null, T: null }

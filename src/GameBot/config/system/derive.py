@@ -133,7 +133,7 @@ def resolve_item_names(inventory: list, items: list) -> int:
     （冲突检查由 ItemTable 构建时负责，这里不引入新的失败点）。
 
     :param inventory: 条目列表（原地修改）
-    :param items: 物品定义表（含 id/name/key/aliases 字段，如 jiubing2.toml 的 items）
+    :param items: 物品定义表（含 id/name/key/aliases 字段，如 jiubing2.yaml 的 items）
     :return: 成功解析的条目数
     """
     if not inventory or not items:

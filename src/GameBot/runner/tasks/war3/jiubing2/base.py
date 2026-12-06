@@ -83,7 +83,7 @@ class AtomicLoopTask:
         if atomic_key:
             if not self.atomic_cfg:
                 raise ConfigurationError(
-                    f"原子任务 '{atomic_key}' 未加入当前任务 extends 闭包；请在编排任务 TOML 中补充 extends"
+                    f"原子任务 '{atomic_key}' 未加入当前任务 extends 闭包；请在编排任务 YAML 中补充 extends"
                 )
             self.atomic_name = self.atomic_cfg.get("name", atomic_key)
         self._apply_atomic_route_override(selection)
@@ -450,7 +450,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
             return
 
         loop_interval = self.cfg.get("loop", {}).get("interval", 1.5)
-        logger.info(f"{self.task_name}目标次数：{times}，每轮最多 {n} 个任务")
+        logger.info(self._target_log_message(times, n))
         self._report_progress(0, times)
 
         hwnd = self.war3.prepare_game_window()
@@ -467,7 +467,23 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 if monitor is not None:
                     monitor.stop()
 
-        logger.info(f"{self.task_name}结束：目标 {times} 次，成功 {done} 次")
+        logger.info(self._completion_log_message(times, done))
+
+    def _target_log_message(self, times: int, atomic_count: int) -> str:
+        """目标日志文案；声望任务按声望点数解释 target。"""
+        return f"{self.task_name}目标次数：{times}，每轮最多 {atomic_count} 个任务"
+
+    def _completion_log_message(self, times: int, done: int) -> str:
+        """结束日志文案；声望任务按声望点数解释 done。"""
+        return f"{self.task_name}结束：目标 {times} 次，成功 {done} 次"
+
+    def _submission_progress(self, submitted_keys: list[str]) -> int:
+        """一次提交阶段产生的进度单位；普通多原子任务按提交任务数计。"""
+        return len(submitted_keys)
+
+    def _loop_progress_text(self, done: int, times: int) -> str:
+        """每轮日志中的进度文案；声望子类按声望点数解释。"""
+        return f"已完成 {done}/{times} 次"
 
     def _report_progress(self, done: int, times: int):
         """默认多原子进度：单行成功次数；声望子类可覆写为城市声望进度。"""
@@ -479,7 +495,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         round_index = 0
         while done < times:
             round_index += 1
-            logger.info(f"===== 第 {round_index} 轮（已完成 {done}/{times} 次）=====")
+            logger.info(f"===== 第 {round_index} 轮（{self._loop_progress_text(done, times)}）=====")
 
             try:
                 route_keys, submit_keys = self._accept_all(hwnd)
@@ -496,8 +512,8 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 if route_keys:
                     self._run_shared_route(route_keys, monitor, hwnd)
 
-                submitted = self._submit_all(submit_keys, hwnd)
-                done += submitted
+                submitted_keys = self._submit_all(submit_keys, hwnd)
+                done += self._submission_progress(submitted_keys)
             except StopTaskError:
                 if monitor is not None and monitor.error is not None:
                     raise monitor.error
@@ -519,7 +535,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
     # ── 状态与执行间隔 ────────────────────────────────────
 
     def _atomic_cfg(self, key: str) -> dict:
-        return self._get_nested(self.full_cfg, ("war3", "jiubing2", "tasks", "atomic", key))
+        return self._get_nested(getattr(self, "full_cfg", {}), ("war3", "jiubing2", "tasks", "atomic", key))
 
     def _task_label(self, key: str) -> str:
         task_cls = ATOMIC_TASK_REGISTRY.get(key)
@@ -752,10 +768,10 @@ class MultiAtomicLoopTask(AtomicLoopTask):
 
     # ── 提交阶段 ──────────────────────────────────────────
 
-    def _submit_all(self, submit_keys: list, hwnd) -> int:
-        """走到 NPC 附近自动提交，并用 -rw 按任务名验证，返回成功提交次数。"""
+    def _submit_all(self, submit_keys: list, hwnd) -> list[str]:
+        """走到 NPC 附近自动提交，并用 -rw 按任务名验证，返回成功提交的任务 key。"""
         if not submit_keys:
-            return 0
+            return []
 
         specs = self._atomic_specs()
         npc_groups: dict[str, tuple] = {}
@@ -793,16 +809,16 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         lines = inspector.query_lines(hwnd)
         if lines is None:
             logger.warning("提交后 -rw 查询失败，本轮提交数按 0 处理")
-            return 0
+            return []
 
-        submitted = 0
+        submitted = []
         for key in dict.fromkeys(submit_keys):
             state = self._state(key)
             label = self._task_label(key)
             status = inspector.status_for(lines, label)
             if status == "absent":
                 state.mark_submitted()
-                submitted += 1
+                submitted.append(key)
                 logger.info(f"{label}提交完成（-rw 已消失）")
                 if key == "venomous_snake":
                     from GameBot.runner.tasks.war3.jiubing2.atomic.little_flame_snake import LittleFlameSnakeTask
@@ -814,7 +830,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 progress_text = f"，进度 {progress[0]}/{progress[1]}" if progress else ""
                 logger.warning(f"{label}提交后仍在 -rw 弹窗中（状态 {status}{progress_text}），本次不计成功")
 
-        logger.info(f"本轮完成 {submitted} 个任务")
+        logger.info(f"本轮完成 {len(submitted)} 个任务")
         return submitted
 
     def _walk_to_npc(self, atomic_task, walk_time: float):
@@ -865,32 +881,86 @@ class MultiAtomicLoopTask(AtomicLoopTask):
 
 
 class MultiReputationTask(MultiAtomicLoopTask):
-    """多原子声望循环 — 按选中方案组合任务，按声望上限/单次收益反推完成次数。"""
+    """多原子声望循环 — 按实际提交的原子任务声望收益加权累计。"""
+
+    @staticmethod
+    def _valid_reputation(value) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+
+    @staticmethod
+    def _format_reputation(value) -> str:
+        """声望显示：整数值不保留小数点。"""
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+        return str(value)
 
     def _reputation_value(self, key: str, default):
-        """读取声望参数；允许选中方案覆盖城市级缺省值。"""
+        """读取城市/方案级声望参数；允许选中方案覆盖城市级缺省值。"""
         variant = self._selected_variant()
         return variant.get(key, self.cfg.get(key, default))
 
+    def _atomic_reputation(self, key: str):
+        """读取某个原子任务每次提交获得的声望。
+
+        优先级：编排 atomic_tasks 单项覆盖 > 原子任务配置 > 选中方案/城市默认值。
+        声望收益本质属于原子任务；城市级 reputation_per_run 只作为旧方案/用户补丁
+        可继续使用的缺省值。
+        """
+        for spec in self._atomic_specs():
+            if spec.get("key") == key and self._valid_reputation(spec.get("reputation_per_run")):
+                return spec["reputation_per_run"]
+        atomic_value = self._atomic_cfg(key).get("reputation_per_run")
+        if self._valid_reputation(atomic_value):
+            return atomic_value
+        return self._reputation_value("reputation_per_run", 5)
+
+    def _reward_summary(self) -> str:
+        """当前方案各原子任务声望收益摘要。"""
+        parts = []
+        for spec in self._atomic_specs():
+            key = spec.get("key")
+            if key:
+                parts.append(f"{self._task_label(key)} +{self._format_reputation(self._atomic_reputation(key))}")
+        return "、".join(parts) or "未配置"
+
     def _effective_times(self) -> int:
+        """返回目标声望点数（沿用父类 target/times 主循环接口）。
+
+        多原子组合任务可能在一轮提交多个收益不同的任务，不能用“次数 × 单一收益”
+        表达；父类循环中的 done 在声望任务里表示已累计声望点数。
+        """
         target = self._reputation_value("target_reputation", 150)
-        per_run = self._reputation_value("reputation_per_run", 5)
-        times = math.ceil(target / per_run)
         label = self._selected_variant().get("label", self.atomic_name)
-        logger.info(f"每日声望上限 {target}，每次{label} +{per_run}，需完成 {times} 次")
-        return times
+        logger.info(f"每日声望上限 {target}，{label}收益：{self._reward_summary()}，按实际提交加权累计")
+        return target
+
+    def _submission_progress(self, submitted_keys: list[str]) -> int:
+        """按实际提交的原子任务加权累计声望。"""
+        return sum(self._atomic_reputation(key) for key in submitted_keys)
+
+    def _loop_progress_text(self, done: int, times: int) -> str:
+        return f"已累积声望 {self._format_reputation(done)}/{times}"
+
+    def _target_log_message(self, times: int, atomic_count: int) -> str:
+        return f"{self.task_name}目标声望：{times}，每轮最多 {atomic_count} 个任务"
+
+    def _completion_log_message(self, times: int, done: int) -> str:
+        return (
+            f"{self.task_name}结束：目标声望 {times}，"
+            f"累计 {self._format_reputation(min(done, times))}/{times}"
+        )
 
     def _report_progress(self, done: int, times: int):
         """报告声望进度到浮窗：只更新本城市对应行，保留其他城市行不变。"""
         if self._progress_lines is None:
             return
-        per_run = self._reputation_value("reputation_per_run", 5)
         target = self._reputation_value("target_reputation", 150)
-        current = min(done * per_run, target)
+        current = min(done, target)
         label = self.cfg.get("progress_label", self.task_name)
+        current_text = self._format_reputation(current)
         state = getattr(self, "_progress_state", None)
         if state is not None:
-            state[label] = f"{label}：{current}/{target}"
+            state[label] = f"{label}：{current_text}/{target}"
             self._progress_lines(list(state.values()))
         else:
-            self._progress_lines([f"{label}：{current}/{target}"])
+            self._progress_lines([f"{label}：{current_text}/{target}"])

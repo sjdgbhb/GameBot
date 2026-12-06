@@ -23,9 +23,9 @@
 - 全局未捕获异常钩子：安装后捕获所有未处理异常，StopTaskError 视为正常停止
 
 ### 文件IO（file_io.py）
-- TOML/JSON 文件加载辅助
+- YAML/JSON 文件加载辅助
 - 失败时返回 None 并记录 debug 日志（不吞编程错误）
-- 兼容 tomllib（3.11+）和 tomli
+- TOML 读取仅用于 `config_ui.toml` 等非 config/data 配置；config/data 统一走 YAML
 
 ### 进程互斥锁（process_lock.py）
 - `NamedMutex` 封装 Windows 命名互斥锁（CreateMutexW + WaitForSingleObject）
@@ -41,7 +41,7 @@
 
 - **配置系统**：读取日志目录、资源根目录、截图输出目录
 - **loguru**：日志引擎
-- **标准库**：tomllib/tomli、ctypes（字体安装）
+- **标准库**：tomllib、ctypes（字体安装）
 - 无业务模块依赖（是最底层，被所有模块依赖）
 
 ## 关键约束
@@ -59,9 +59,9 @@
 
 | 配置项 | 位置 | 语义 |
 |--------|------|------|
-| `base.paths.log_path` | base.toml `[this.paths]` | 日志输出目录 |
-| `base.paths.resources_path` | base.toml `[this.paths]` | 资源根目录（images/fonts/models） |
-| `base.paths.screenshot_path` | base.toml `[this.paths]` | 调试截图输出目录 |
+| `base.paths.log_path` | base.yaml `this.paths` | 日志输出目录 |
+| `base.paths.resources_path` | base.yaml `this.paths` | 资源根目录（images/fonts/models） |
+| `base.paths.screenshot_path` | base.yaml `this.paths` | 调试截图输出目录 |
 
 ## 禁忌
 

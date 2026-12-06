@@ -118,7 +118,7 @@ class TestProfileLoad:
         result, prov, _events = load_task_with_profile(TASK, profile, conn=conn, cfg=config)
         assert result["war3"]["jiubing2"]["command"]["task_query"] == "-task"
         assert prov[P_TQ][-1] == "<补丁:global>"
-        assert prov[P_TQ][0] == "war3.jiubing2"  # TOML 来源在前
+        assert prov[P_TQ][0] == "war3.jiubing2"  # YAML 来源在前
         assert result["war3"]["jiubing2"]["tasks"]["endless"]["endless"]["loop"]["count"] == 20
 
     def test_target_player_injected(self, conn, profile_ctx):
@@ -521,7 +521,7 @@ class TestPatchValidation:
 
 class TestLayerChain:
     def test_chain_with_patch_layers(self):
-        """build_layer_chain：TOML 层与补丁层按写入顺序完整（含各层原始值）。"""
+        """build_layer_chain：YAML 层与补丁层按写入顺序完整（含各层原始值）。"""
         events = [
             ("a.b", "war3.jiubing2", 99),
             ("a.b", "war3.jiubing2.tasks.endless.endless", 50),
@@ -545,14 +545,14 @@ class TestLayerChain:
         order: list = []
         config._resolve_order(TASK, order, [], set())
         config._build(order, {}, events)
-        # task_query 在 jiubing2.toml 定义，应至少有一层 TOML 写入事件
+        # task_query 在 jiubing2.yaml 定义，应至少有一层 YAML 写入事件
         layers = build_layer_chain(events, P_TQ)
         assert len(layers) >= 1
         assert layers[0]["source"].startswith("war3.jiubing2")
         assert layers[-1]["value"] == "-rw"
 
     def test_patch_events_append_after_toml(self, conn, profile_ctx):
-        """补丁层事件追加在 TOML 层之后，来源链完整可查。"""
+        """补丁层事件追加在 YAML 层之后，来源链完整可查。"""
         Config.reset()
         _pid, profile = profile_ctx
         upsert_override(conn, "global", P_TQ, "-task")
@@ -564,7 +564,7 @@ class TestLayerChain:
         apply_patches(result, patches, events=events)
         chain = build_layer_chain(events, P_TQ)
         assert chain[-1] == {"source": "<补丁:global>", "value": "-task"}
-        assert chain[0]["value"] == "-rw"  # TOML 层原始值可查
+        assert chain[0]["value"] == "-rw"  # YAML 层原始值可查
 
 
 # ==================== 2.5 路径迁移表 ====================

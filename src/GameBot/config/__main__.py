@@ -5,7 +5,7 @@
     uv run python -m GameBot.config order <配置名>                      # 打印依赖闭包的线性加载顺序
     uv run python -m GameBot.config explain <配置名> <dot路径>          # 查某个键的值与写入来源链
     uv run python -m GameBot.config dump <配置名> [--annotate] [--out 文件]  # 导出合并后的有效配置
-    uv run python -m GameBot.config lint                                # 结构校验全部 TOML（不执行任务）
+    uv run python -m GameBot.config lint                                # 结构校验全部 YAML（不执行任务）
     uv run python -m GameBot.config todos <配置名>                      # 列出配置闭包内全部 todo 占位
     uv run python -m GameBot.config new <配置名>                        # 生成新任务/变体配置模板
 
@@ -16,7 +16,7 @@
     uv run python -m GameBot.config dump war3.jiubing2.tasks.endless.endless_善木木 --annotate
 
 provenance 来源名说明：
-- 配置名（如 war3.jiubing2.tasks.endless.endless）：对应 config/data/ 下的 TOML 文件
+- 配置名（如 war3.jiubing2.tasks.endless.endless）：对应 config/data/ 下的 YAML 文件
 - <派生:xxx>：引擎派生步骤写入（inventory_slots 注入、物品名→item_id 解析）
 """
 
@@ -28,10 +28,10 @@ from GameBot.config import config
 
 
 def _short(source: str) -> str:
-    """来源名缩短显示：完整配置名取最后一段 + .toml；标记类来源原样保留。"""
+    """来源名缩短显示：完整配置名取最后一段 + .yaml；标记类来源原样保留。"""
     if source.startswith("<"):
         return source
-    return source.split(".")[-1] + ".toml"
+    return source.split(".")[-1] + ".yaml"
 
 
 def _lookup(node, dot_path: str):
@@ -156,14 +156,14 @@ _TASK_PREFIX = "war3.jiubing2.tasks."
 
 
 def _config_names(config_dir):
-    """枚举 data/ 下所有 TOML 对应的 canonical 配置名。
+    """枚举 data/ 下所有 YAML 对应的 canonical 配置名。
 
-    目录内同名文件（war3/war3.toml、kk/kk.toml）与目录内 base.toml
+    目录内同名文件（war3/war3.yaml、kk/kk.yaml）与目录内 base.yaml
     都是 loader 的命名空间回退布局，lint 必须按配置名 war3/kk 处理，
     而不是按物理路径名 war3.war3/kk.kk 再构造一条不存在的依赖链。
     """
     names = {}
-    for f in sorted(config_dir.rglob("*.toml")):
+    for f in sorted(config_dir.rglob("*.yaml")):
         parts = list(f.relative_to(config_dir).with_suffix("").parts)
         if len(parts) > 1 and (parts[-1] == parts[-2] or parts[-1] == "base"):
             parts = parts[:-1]
@@ -224,7 +224,7 @@ def _cmd_lint(cfg=None) -> int:
 
     # 1) 未登记的一级条目
     for entry in config_dir.iterdir():
-        name0 = entry.name if entry.is_dir() else (entry.stem if entry.suffix == ".toml" else None)
+        name0 = entry.name if entry.is_dir() else (entry.stem if entry.suffix == ".yaml" else None)
         if name0 and name0 not in NAMESPACE_ROOTS:
             findings.append(
                 (
@@ -244,7 +244,7 @@ def _cmd_lint(cfg=None) -> int:
         except ConfigurationError as e:
             findings.append(("错误", rel, str(e)))
             continue
-        except Exception as e:  # TOML 语法错误等
+        except Exception as e:  # YAML 语法错误等
             findings.append(("错误", rel, f"解析失败: {e}"))
             continue
 
@@ -357,43 +357,46 @@ def _cmd_new(config_name: str, cfg=None) -> int:
 
     if base:
         content = f'''# 变体配置：{leaf}（差异字段覆盖基任务，extends 基任务即可）
-extends = ["{base}"]
-
-[this]
-target_player = ""      # 多开认领目标玩家名
+extends:
+  - {base}
+this:
+  target_player: ""  # 多开认领目标玩家名
 
 # 多开认领必须后台绑定（取消注释即覆盖命名空间级默认值）：
-# [war3]
-# bind_mode = "background"
+# war3:
+#   bind_mode: background
 
 # 常用差异字段（按需添加）：
-# [base.float_window]
-# y = 500               # 错开浮窗位置
+# base:
+#   float_window:
+#     y: 500  # 错开浮窗位置
 '''
     else:
-        content = """extends = ["war3.jiubing2"]
-
-[this]
-name = ""               # 任务显示名（浮窗/日志）
-description = ""        # 任务说明（配置 UI 展示，基础任务必填）
+        content = """extends:
+  - war3.jiubing2
+this:
+  name: ""  # 任务显示名（浮窗/日志）
+  description: ""  # 任务说明（配置 UI 展示，基础任务必填）
 
 # 循环控制（按需）：
-# [this.loop]
-# count = 1               # 循环次数；支持无限循环的任务用 0 表示不限
-# interval = 1.0          # 两轮之间的间隔（秒）
+#   loop:
+#     count: 1  # 循环次数；支持无限循环的任务用 0 表示不限
+#     interval: 1.0  # 两轮之间的间隔（秒）
 
 # NPC 接近参数（按需）：
-# [this.approach]
-# walk_mode = 1           # 走法：0右键 / 1A+左键 / 2M+左键
-# walk_time = 5           # 走到 NPC 附近的等待时间（秒）
+#   approach:
+#     walk_mode: 1  # 走法：0右键 / 1A+左键 / 2M+左键
+#     walk_time: 5  # 走到 NPC 附近的等待时间（秒）
 
-# 绑定模式：默认 foreground；需后台/多开时写 [war3] 的 bind_mode = "background"
-# 只有任务模块确实使用 KK 平台业务（KKBusiness）时，才把 "kk" 加入 extends；
+# 绑定模式：默认 foreground；需后台/多开时写 war3.bind_mode: background
+# 只有任务模块确实使用 KK 平台业务（KKBusiness）时，才把 kk 加入 extends；
 # 物品栏快捷键由 kk.hotkeys 引用实体派生，不需要为快捷键继承完整 kk。
 
 # 物品栏（按需）：
-# [hero]
-# inventory = [{{slot = 0, item = "物品名"}}]   # 物品名见 jiubing2.toml 的 items
+# hero:
+#   inventory:
+#     - slot: 0
+#       item: 物品名  # 物品名见 jiubing2.yaml 的 items
 """
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_text(content, encoding="utf-8")
@@ -417,7 +420,7 @@ def main() -> int:
     p.add_argument("--annotate", action="store_true", help="展平为 dot 路径并标注来源链")
     p.add_argument("--out", default="", help="输出到文件（默认打印到 stdout）")
 
-    sub.add_parser("lint", help="结构校验全部 TOML（不执行任务）")
+    sub.add_parser("lint", help="结构校验全部 YAML（不执行任务）")
 
     p = sub.add_parser("todos", help="列出配置闭包内全部 todo 占位")
     p.add_argument("config_name")

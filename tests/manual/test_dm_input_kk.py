@@ -18,8 +18,8 @@
     uv run python tests/manual/test_dm_input_kk.py --mouse windows3 --keypad windows
 
 配置来源：
-- src/GameBot/config/data/kk/kk.toml
-- src/GameBot/config/data/war3/jiubing2/jiubing2.toml
+- src/GameBot/config/data/kk/kk.yaml
+- src/GameBot/config/data/war3/jiubing2/jiubing2.yaml
 """
 
 import argparse
@@ -198,7 +198,7 @@ def test_input_case(
 def main() -> int:
     parser = argparse.ArgumentParser(description="KK 主界面大漠后台键鼠兼容性测试")
     parser.add_argument("--delay", type=int, default=5, help="启动前等待秒数（默认 5）")
-    parser.add_argument("--map-name", type=str, default=None, help="搜索的地图名（默认读取 jiubing2.toml）")
+    parser.add_argument("--map-name", type=str, default=None, help="搜索的地图名（默认读取 jiubing2.yaml）")
     parser.add_argument("--keyword", type=str, default=None, help="用于验证搜索结果的关键词（默认与地图名相同）")
     parser.add_argument("--mouse", type=str, default=None, help="只测试指定的鼠标模式，多个用逗号分隔")
     parser.add_argument("--keypad", type=str, default=None, help="只测试指定的键盘模式，多个用逗号分隔")

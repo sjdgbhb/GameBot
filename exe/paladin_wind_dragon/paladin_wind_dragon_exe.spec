@@ -30,7 +30,7 @@ hiddenimports = [
     'win32con',
     'win32gui',
     'pywintypes',
-    'tomli',
+    'ruamel.yaml',
     'loguru',
     'PIL',
     'tkinter',

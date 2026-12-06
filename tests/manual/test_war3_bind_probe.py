@@ -9,7 +9,7 @@
 对每个候选 mouse 模式：
 1. 走生产 dm.bind_window 上下文绑定（_current_bind_hwnd 等内部状态与真实任务一致）
 2. 绑定成功后 capture_region 取小区域，判断是否黑屏
-3. 输出矩阵结果表，挑「绑定OK + 截图非黑」的组合去 war3.toml 配置
+3. 输出矩阵结果表，挑「绑定OK + 截图非黑」的组合去 war3.yaml 配置
 
 --click 追加目标选择态点击测试（与生产路径完全一致）：
 - 值格式 miniX,miniY,targetX,targetY（小地图坐标+主屏目标坐标，均为客户区坐标），
@@ -417,7 +417,7 @@ def main() -> int:
                     if input("  继续下一组？[回车=继续/q=中止]: ").strip().lower() == "q":
                         break
             print("-" * 130)
-            print("挑「绑定OK + 截图非黑 + ①②③全OK」的组合填入 war3.toml [this.bind_background].mouse")
+            print("挑「绑定OK + 截图非黑 + ①②③全OK」的组合填入 war3.yaml [this.bind_background].mouse")
         finally:
             if war3 is not None:
                 war3.release_wgc()

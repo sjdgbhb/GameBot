@@ -108,7 +108,7 @@ def clear_claim_cache(
     """清理窗口认领缓存文件，返回实际删除的文件路径列表。
 
     默认清理当前注册表、旧版遗留注册表及同目录原子写临时文件；``paths``
-    可追加自定义注册表路径（例如 base.toml 的 claim_registry.path）。
+    可追加自定义注册表路径（例如 base.yaml 的 claim_registry.path）。
     只删除精确命名的 claim_registry 文件/临时文件，绝不触碰用户配置数据库。
     """
     extra_paths = list(paths or [])

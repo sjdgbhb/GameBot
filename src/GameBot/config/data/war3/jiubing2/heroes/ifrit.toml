@@ -1,7 +1,0 @@
-############## 炎魔 ##############
-extends = ["war3.jiubing2"]
-
-
-[hero]
-name = "炎魔"
-floor_key = "O"

@@ -176,7 +176,7 @@ class TestMultiAtomicStateMachine:
 
         submitted = multi._submit_all(["venomous_snake", "snake_egg", "little_flame_snake"], hwnd=1)
 
-        assert submitted == 1
+        assert submitted == ["venomous_snake"]
         assert not multi._state("venomous_snake").in_progress
         assert multi._state("snake_egg").in_progress
         assert not multi._state("snake_egg").objective_complete

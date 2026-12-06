@@ -138,14 +138,14 @@ class RouteReferenceIn(BaseModel):
 
 
 def scan_tasks() -> list[dict]:
-    """扫描任务 TOML：id 为 组.文件名（如 endless.endless），label 取文件名。"""
+    """扫描任务 YAML：id 为 组.文件名（如 endless.endless），label 取文件名。"""
     tasks = []
     if not TASKS_DIR.exists():
         return tasks
     for group in sorted(TASKS_DIR.iterdir()):
         if not group.is_dir():
             continue
-        for f in sorted(group.glob("*.toml")):
+        for f in sorted(group.glob("*.yaml")):
             tasks.append({"id": f"{group.name}.{f.stem}", "label": f"{group.name}/{f.stem}"})
     return tasks
 
@@ -153,7 +153,7 @@ def scan_tasks() -> list[dict]:
 def scan_heroes() -> list[str]:
     if not HEROES_DIR.exists():
         return []
-    return sorted(f.stem for f in HEROES_DIR.glob("*.toml"))
+    return sorted(f.stem for f in HEROES_DIR.glob("*.yaml"))
 
 
 def full_task_name(task_key: str) -> str:
@@ -162,7 +162,7 @@ def full_task_name(task_key: str) -> str:
 
 
 def task_display_name(task_key: str) -> str:
-    """任务类型中文显示名（TOML `name`），异常时回退任务 key。"""
+    """任务类型中文显示名（YAML `name`），异常时回退任务 key。"""
     try:
         task_name = full_task_name(task_key)
         cfg = cfg_singleton.load_task(task_name)
@@ -1053,7 +1053,7 @@ def api_meta():
 
 
 def _configured_claim_registry_path() -> str:
-    """base.toml 中显式配置的认领注册表路径（空 = 默认 cache 目录）。"""
+    """base.yaml 中显式配置的认领注册表路径（空 = 默认 cache 目录）。"""
     try:
         cfg = cfg_singleton.load_task("base")
         return str(cfg.get("base", {}).get("claim_registry", {}).get("path") or "")

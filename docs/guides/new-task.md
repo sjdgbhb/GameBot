@@ -9,26 +9,27 @@
 - **任务描述**：这个任务做什么
 - **是否需要子目录**：如 `atomic/` 下的原子任务
 
-## 2. 创建 TOML 配置文件
+## 2. 创建 YAML 配置文件
 
-在 `src/GameBot/config/data/war3/jiubing2/tasks/` 对应类别目录下创建 `{task_name}.toml`。
+在 `src/GameBot/config/data/war3/jiubing2/tasks/` 对应类别目录下创建 `{task_name}.yaml`。
 
 基本结构：
-```toml
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.{hero_name}"]   # 指定继承的英雄和基础配置
-
-[this]
-name = "{中文名称}"
+```yaml
+extends:
+  - war3.jiubing2
+  - war3.jiubing2.heroes.{hero_name}
+this:
+  name: "{中文名称}"
 
 # 任务特有配置...
 ```
 
 注意事项：
-- **不要写顶层 `name`**——`[this]` 展开的命名空间由文件路径自动推导（文件名即配置名）
+- **不要写顶层 `name`**——`this` 展开的命名空间由文件路径自动推导（文件名即配置名）
 - `extends` 必须声明，通常包含 `war3.jiubing2.heroes.{hero_name}` 来继承英雄配置和 `war3.jiubing2`
 - **不要为物品栏快捷键继承 `kk`**：快捷键由 `kk.hotkeys` 引用实体自动派生；只有任务模块实际构造/使用 `KKBusiness` 操作 KK 平台时才把 `kk` 加入 `extends`
-- `[this]` 直接展开为 `war3.jiubing2.tasks.{类别}.{task_name}`，是当前任务的数据节点
-- 不带前缀的节点（如 `[chest]`、`[pickup]`）可继承自 jiubing2.toml，按需覆盖
+- `this` 直接展开为 `war3.jiubing2.tasks.{类别}.{task_name}`，是当前任务的数据节点
+- 不带 `this` 前缀的共享节点（如 `chest`、`pickup`）可继承自 jiubing2.yaml，按需覆盖
 - 配置继承机制详见 [配置系统](../modules/config.md)
 
 ## 3. 创建 Python 任务文件
@@ -48,7 +49,7 @@ from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import logger, setup_log_file
 from GameBot.utils.exception_handler import setup_global_exception_hook
 
-# 任务名（完整命名空间路径，与 TOML 文件路径对应）
+# 任务名（完整命名空间路径，与 YAML 文件路径对应）
 TASK_NAME = "war3.jiubing2.tasks.{类别}.{task_name}"
 
 
@@ -103,14 +104,14 @@ if __name__ == "__main__":
   ```python
   from GameBot.runner.business.war3.jiubing2 import ItemTable, get_inventory_hotkey
 
-  rod_id = ItemTable.from_cfg(cfg).item_id("fishing_rod")  # key 见 jiubing2.toml 的 items
+  rod_id = ItemTable.from_cfg(cfg).item_id("fishing_rod")  # key 见 jiubing2.yaml 的 items
   hotkey = get_inventory_hotkey(hero_cfg, rod_id)
   ```
 
-  TOML 里 `inventory` / `type="item"` 动作的 `item = "..."` 可写显示名、别名或 key
+  YAML 里 `inventory` / `type: item` 动作的 `item` 字段 可写显示名、别名或 key
 - **场景路线**：需要走位时优先复用场景路线（`EntityRegistry.from_cfg(cfg).route("<场景>.<路线>")`
   + `war3.walk_points(route.points)`，在 `bind_window` 上下文内），见 [配置系统](../modules/config.md) → 路线
-- **配置值**：从 TOML 读取，不要硬编码在代码中
+- **配置值**：从 YAML 读取，不要硬编码在代码中
 - **浮窗包装**：用 `run_with_float_window` 包装任务入口，支持停止
 - **参考现有任务**：如 `patrol_loot.py`、`endless_single.py` 的写法
 
@@ -121,7 +122,7 @@ if __name__ == "__main__":
 | 任务类型 | 基类 | 说明 |
 |----------|------|------|
 | 循环执行原子任务 | `AtomicLoopTask` | 自动绑定窗口、预热OCR、循环调用原子任务 |
-| 声望类任务 | `ReputationTask` | 在原子循环基础上，按声望上限反推次数 |
+| 声望类任务 | `ReputationTask` / `MultiReputationTask` | 单原子声望按声望上限反推次数；多原子声望按实际提交收益加权累计 |
 | 多原子任务 | `MultiAtomicLoopTask` | 一次接取多个，按配置 `orchestration.route_segments` 动态组合路线，依次提交 |
 | 独立流程 | 无基类 | 自己实现 run()，参考 EndlessTask/FishingTask |
 
@@ -133,9 +134,9 @@ if __name__ == "__main__":
    或直接用完整配置名），`load_task(task_name)` 后把 `task_name` 传给任务类
 2. 任务类用 `get_task_view(cfg, task_name)` 取自身配置（变体节点不在固定
    路径上），并把 `target_player` 注入 `war3.target_player` 供窗口认领链路读取
-3. 创建变体文件 `tasks/<组>/<任务>_<玩家名>.toml`：`extends` 基任务，
-   `[this]` 写 `target_player`，`[war3]` 段写 `bind_mode="background"`
-   （多开必须后台绑定；完整 KK 任务的 KK 绑定模式继承基任务，不在局内变体另写 `[kk]`），按需加 `[hero.xxx]` 账号差异覆盖、`[base.float_window]`
+3. 创建变体文件 `tasks/<组>/<任务>_<玩家名>.yaml`：`extends` 基任务，
+   `this` 下写 `target_player`，`war3` 下写 `bind_mode: background`
+   （多开必须后台绑定；完整 KK 任务的 KK 绑定模式继承基任务，不在局内变体另写 `kk`），按需加 `hero.xxx` 账号差异覆盖、`base.float_window`
    错开浮窗位置
 
 参考实现：`endless.py`（多局，KK 房间认领 + war3 PPID 认领）、
@@ -144,9 +145,9 @@ if __name__ == "__main__":
 
 ## 7. 验证
 
-- 检查 TOML 配置的 `extends` 是否正确（不要写顶层 `name`，文件名即配置名）
-- 检查 Python 文件的 import 是否完整，`TASK_NAME` 与 TOML 文件路径对应
-- 可用 `python -m GameBot.config lint` 校验全部 TOML 结构
+- 检查 YAML 配置的 `extends` 是否正确（不要写顶层 `name`，文件名即配置名）
+- 检查 Python 文件的 import 是否完整，`TASK_NAME` 与 YAML 文件路径对应
+- 可用 `python -m GameBot.config lint` 校验全部 YAML 结构
 - 可用 `python -m GameBot.config order war3.jiubing2.tasks.{类别}.{task_name}` 查看依赖加载顺序
 - 确认运行命令：`uv run python -m GameBot.runner.tasks.war3.jiubing2.{类别}.{task_name}`
 

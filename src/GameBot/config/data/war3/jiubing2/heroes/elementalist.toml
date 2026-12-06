@@ -1,7 +1,0 @@
-############## 元素法师 ##############
-extends = ["war3.jiubing2"]
-
-
-[hero]
-name = "元素法师"
-floor_key = "P"

@@ -1,7 +1,0 @@
-############## 刻师傅 ##############
-extends = ["war3.jiubing2"]
-
-
-[hero]
-name = "刻师傅"
-floor_key = "P"

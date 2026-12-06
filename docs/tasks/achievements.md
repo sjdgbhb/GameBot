@@ -4,14 +4,14 @@
 
 - **类名**：`PersonalAchievementTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/achievements/personal.py`
-- **配置**：`config/data/war3/jiubing2/tasks/achievements/personal.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/achievements/personal.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.achievements.personal`
 - **依赖**：`war3.jiubing2.tasks.atomic.venomous_snake` + `war3.jiubing2.tasks.atomic.snake_egg` + `war3.jiubing2.tasks.atomic.little_flame_snake` + `war3.jiubing2.heroes.hxd`
 - **继承**：`MultiAtomicLoopTask`
 
 ## 功能
 
-完成一定次数的个人任务成就。当前配置为卡米村村民杰菲特的 3 个原子任务：毒蛇、蛇蛋、小炎蛇（LV4）。个人成就不是独立路线实体，也不复制原子路线；路线组合显式写在 `personal.toml` 的 `orchestration.route_segments` 中：先 `venomous_snake`（映射毒蛇+蛇蛋），后 `little_flame_snake`（映射小炎蛇）。更换执行路线、调整顺序或改共享映射时只改配置，不改脚本。
+完成一定次数的个人任务成就。当前配置为卡米村村民杰菲特的 3 个原子任务：毒蛇、蛇蛋、小炎蛇（LV4）。个人成就不是独立路线实体，也不复制原子路线；路线组合显式写在 `personal.yaml` 的 `orchestration.route_segments` 中：先 `venomous_snake`（映射毒蛇+蛇蛋），后 `little_flame_snake`（映射小炎蛇）。更换执行路线、调整顺序或改共享映射时只改配置，不改脚本。
 
 ## 每轮流程
 
@@ -20,7 +20,7 @@
    - 跳过前置未完成、执行间隔未到或弹窗状态无法确认的新任务；
    - 新接取后再次用 `-rw` 按任务名验证，未出现任务行则本轮不执行该任务。
 3. **组合路线阶段**：
-   - 只组合本轮需要杀怪的路线片段；片段顺序、路线引用和任务映射均来自 `personal.toml` 的 `orchestration.route_segments`；
+   - 只组合本轮需要杀怪的路线片段；片段顺序、路线引用和任务映射均来自 `personal.yaml` 的 `orchestration.route_segments`；
    - 同一路线只走一次，中间路线去掉返程点，交界点去重；
    - `first_kill` 点执行完成后记录对应任务的保守执行间隔起点。
 4. **提交阶段**：走到各 NPC 附近自动提交，再用 `-rw` 按任务名检查；任务行消失才计数。

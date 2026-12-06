@@ -4,7 +4,7 @@
 流程：每日声望（黑石城 + 森之城）→ 自动寻路移动到所选鱼点 → 钓鱼 N 次抛竿。
 配置仅通过一次 config.load_task("war3.jiubing2.tasks.festival.ingame_special") 加载，
 依赖闭包含 tasks.reputation.daily_reputation 与 tasks.others.fishing（及其传递依赖）。
-TOML 中用绝对寻址段（如 [war3.jiubing2.tasks.others.fishing]）直接给子任务节点
+YAML 中用绝对寻址节点（如 war3.jiubing2.tasks.others.fishing）直接给子任务节点
 打补丁，合并阶段即生效，无需代码搬运。
 """
 
@@ -47,7 +47,7 @@ class IngameSpecialTask:
     def _apply_overrides(self, cfg: dict) -> dict:
         """target_player 透传到子任务命名空间，返回深拷贝配置。
 
-        子任务参数覆盖已由 TOML 绝对寻址段在合并阶段完成；
+        子任务参数覆盖已由 YAML 绝对寻址节点在合并阶段完成；
         target_player 是运行时身份（非配置语义），由编排层统一下发：
         声望子任务经 _parent_cfg 兜底读取，钓鱼子任务经 fishing 段读取。
         """

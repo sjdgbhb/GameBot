@@ -1,0 +1,68 @@
+# =============================================================================
+# 森之城场景配置 — NPC 坐标等
+# 供森之城相关任务（声望、迅猛野兽等）共享使用
+# 依赖 jiubing2 以获取 skill_panel 坐标计算公式
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 森之城
+  layer: ingame
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体；
+  # 与同键 edges.teleport 条目关联——锚点即该传送圈，坐标须一致）
+  anchors:
+    fishing_spot:
+      name: 鱼点
+      desc: 森之城钓鱼点
+      mini_coords: [138, 961]
+      coords: [945, 462]
+    menethil_waygate:
+      name: 森之城传送圈
+      mini_coords: [260, 993]
+      coords: [1326, 280]
+    # 月之女祭司狄安娜：发布"迅猛野兽"等日常任务的 NPC
+    diana:
+      name: 狄安娜
+      desc: 月之女祭司狄安娜
+      mini_coords: [230, 986]  # 小地图坐标
+      coords: [936, 432] # npc坐标
+      walk_offset: [0, 100] # 首轮行走目标偏移（y 加 100，避免直接走到 NPC 身上）
+      # 技能
+      beast_grid: [1, 1] # 技能面板中「迅猛野兽」任务的格子 [行, 列]（1-based）
+    # 德鲁伊大祭司：发布"黑魔"日常任务的 NPC
+    druid_high_priest:
+      name: 德鲁伊大祭司
+      desc: 森之城德鲁伊大祭司
+      mini_coords: [230, 986]  # 小地图坐标
+      coords: [1211, 498] # npc坐标
+      walk_offset: [0, 100] # 首轮行走目标偏移（与狄安娜一致，避免直接走到 NPC 身上）
+      black_magic_grid: [1, 1] # 技能面板中「黑魔」任务的格子 [行, 列]（1-based）
+  # -------------------------------- 边：传送 --------------------------------
+  # 森之城传送圈：从米奈希尔来的落点，也是回米奈希尔的出发圈（与 menethil.forest_waygate 互指）
+  # 边写触发方式/接近走法/传送耗时/目的地；圈的位置在同键锚点上
+  edges:
+    teleport:
+      menethil_waygate:
+        desc: 森之城传送圈（通往米奈希尔）
+        trigger: walk  # 踩圈即传，其他值如 click 需右键物体
+        walk_mode: 2 # 走到圈的走法
+        time: 2 # 传送耗时（踩圈后转场等待）
+        to: menethil.forest_waygate
+    # -------------------------------- 边：场景内路线 --------------------------------
+    # 引用：forest_city.<路线id>；变体可用 [war3.jiubing2.scenes.forest_city.edges.routes.<路线id>] 按字段覆盖
+    # 路线只走场景内：from/to 须为本场景具体锚点（区域起点仅物品边 ingame.* 用）；
+    # time/walk_mode 为路线级（"这段怎么走、走多久"），points 可省略（缺省 = 用 to 锚点接近数据直走）
+    routes:
+      diana:
+        from: forest_city.menethil_waygate
+        to: forest_city.diana
+        time: 5  # 从传送圈走到可以接取任务的距离
+        walk_mode: 2 # 0右键移动 / 1A+左键 / 2M+左键
+      # 森之城传送圈 → 鱼点（组合任务统一先用远古森林外围入口传送卷重置位置，
+      # 因此钓鱼移动路线从入城传送圈开始，而不是依赖声望结束时的 NPC 位置）
+      fishing_spot:
+        from: forest_city.menethil_waygate
+        to: forest_city.fishing_spot
+        time: 15  # 步行等待时间（秒），未实测估计
+        todo: [time]
+        walk_mode: 2

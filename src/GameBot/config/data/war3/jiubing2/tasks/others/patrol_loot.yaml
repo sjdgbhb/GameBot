@@ -1,0 +1,35 @@
+extends: [war3.jiubing2]
+# "war3.jiubing2.heroes.paladin",
+this:
+  name: 刷装备
+  desired_items:
+    - name: 玄武盔
+      count: 3
+    - name: 龙王盔
+      count: 5
+    - name: 白眼魔盔
+      count: 3
+    - name: 抗魔指环
+      count: 4
+    - name: 封魔指环
+      count: 4
+    - name: 神殿守卫者战靴
+      count: 1
+    - name: 神殿监察者皮靴
+      count: 1
+  route: patrol_strange_land_right  # 路线实体引用；原 route_scheme=strange_land_right
+  respawn_type: normal # 首杀点怪物类型；刷新秒数取九兵公共规则 respawn_time.normal
+  mouse_avoid_pos: [200, 200] # 鼠标避让位置（相对坐标），用于避免鼠标悬停在怪物身上
+  feed_only_interval: 10
+  description: 沿巡逻路线循环刷装备，拾取目标物品并按需喂养宠物。
+  skills: [] # 英雄五格技能选择；空=按英雄池默认链（配置器用于路线技能依赖校验）
+  loop:
+    count: 0
+hero:
+  inventory:
+    - slot: 3
+      item: 跳刀
+    - slot: 4
+      item: 宠物食物
+    - slot: 5
+      item: 拾取

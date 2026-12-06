@@ -11,7 +11,7 @@
 1. **执行间隔**
    - 怪物刷新秒数属于九兵游戏公共规则，集中配置在 `war3.jiubing2.respawn_time`：`normal = 60`、`elite = 120`、`boss = 300`。
    - 具体原子任务只声明 `respawn_type`（`normal` / `elite` / `boss`），不在任务配置里复制公共秒数。
-   - 计时使用路线中第一个杀怪点的保守完成时间：该点 hard wait 与动作结束后记录，通常晚于真实击杀，宁可多等也不提前。原子杀怪路线必须且只能有一个 `first_kill = true` 点；配置加载时会强制校验。
+   - 计时使用路线中第一个杀怪点的保守完成时间：该点 hard wait 与动作结束后记录，通常晚于真实击杀，宁可多等也不提前。原子杀怪路线必须且只能有一个 `first_kill: true` 点；配置加载时会强制校验。
    - 首次执行视为已刷新；之后接取或继续执行前都必须检查间隔，避免任务怪未刷新。
 2. **进行中状态**
    - 接取前先用 `-rw` 检查同一任务是否已接取；已接取但未完成的任务继续完成，**不放弃重接**。
@@ -32,7 +32,7 @@
 
 - **类名**：`SwiftBeastTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/swift_beast.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/swift_beast.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/swift_beast.yaml`
 - **场景**：森之城
 - **NPC**：月之女祭司狄安娜
 - **刷新类型**：`respawn_type = "elite"`（公共规则 120 秒）
@@ -45,7 +45,7 @@
 
 - **类名**：`GateHarassmentTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/blackstone_gate_harassment.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/blackstone_gate_harassment.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/blackstone_gate_harassment.yaml`
 - **场景**：黑石城
 - **NPC**：守卫队长
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
@@ -56,7 +56,7 @@
 
 - **类名**：`CrystalMiningTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/crystal_mining.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/crystal_mining.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/crystal_mining.yaml`
 - **场景**：黑石城
 - **NPC**：水晶矿区负责人（`blackstone_city.crystal_mining_leader`）
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
@@ -67,7 +67,7 @@
 
 - **类名**：`QuickDemolitionTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/quick_demolition.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/quick_demolition.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/quick_demolition.yaml`
 - **场景**：黑石城
 - **NPC**：水晶矿区负责人（`blackstone_city.crystal_mining_leader`）
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
@@ -78,7 +78,7 @@
 
 - **类名**：`BlackMagicTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/black_magic.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/black_magic.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/black_magic.yaml`
 - **场景**：森之城
 - **NPC**：德鲁伊大祭司（`forest_city.druid_high_priest`）
 - **技能格**：`[1, 1]`
@@ -91,31 +91,31 @@
 
 - **类名**：`VenomousSnakeTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/venomous_snake.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/venomous_snake.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/venomous_snake.yaml`
 - **场景**：卡米村
 - **NPC**：村民杰菲特
 - **技能格**：`[1, 1]`
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
 
-路线第一个杀怪点是“毒蛇1”（`first_kill = true`），不是路线第一个点“农场上部”。
+路线第一个杀怪点是“毒蛇1”（`first_kill: true`），不是路线第一个点“农场上部”。
 
 ## 蛇蛋
 
 - **类名**：`SnakeEggTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/snake_egg.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/snake_egg.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/snake_egg.yaml`
 - **场景**：卡米村
 - **NPC**：村民杰菲特
 - **技能格**：`[1, 2]`
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒，共享毒蛇刷新）
 
-蛇蛋与毒蛇共用 `routes/venomous_snake.toml`；农场共 6 只毒蛇，大概率完成，小概率会差一两个。未完成时任务继续保留，等待执行间隔后再走路线，不放弃重接。
+蛇蛋与毒蛇共用 `routes/venomous_snake.yaml`；农场共 6 只毒蛇，大概率完成，小概率会差一两个。未完成时任务继续保留，等待执行间隔后再走路线，不放弃重接。
 
 ## 小炎蛇（LV4）
 
 - **类名**：`LittleFlameSnakeTask`
 - **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/little_flame_snake.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/little_flame_snake.toml`
+- **配置**：`config/data/war3/jiubing2/tasks/atomic/little_flame_snake.yaml`
 - **场景**：卡米村
 - **NPC**：村民杰菲特
 - **技能格**：`[1, 3]`

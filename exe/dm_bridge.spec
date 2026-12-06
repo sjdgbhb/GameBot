@@ -31,7 +31,7 @@ hiddenimports = [
     'pythoncom',
     'pywintypes',
     'winreg',
-    'tomli',
+    'ruamel.yaml',
     'loguru',
     'PIL',
     'ctypes.wintypes',

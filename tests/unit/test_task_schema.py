@@ -4,7 +4,7 @@ import pytest
 
 from GameBot.config import Config, ConfigurationError
 from GameBot.config.system.task_schema import validate_task_view
-from tests.common.config_helpers import ConfigTestBase, write_toml
+from tests.common.config_helpers import ConfigTestBase, write_yaml
 
 pytestmark = [pytest.mark.unit, pytest.mark.config]
 
@@ -93,16 +93,17 @@ class TestLoadTaskSchemaIntegration(ConfigTestBase):
         assert node["loop"] == {"count": 5, "interval": 2.0}
 
     def test_legacy_key_rejects_load(self):
-        write_toml(
+        write_yaml(
             self.config_dir,
-            "war3/jiubing2/tasks/others/bad_task.toml",
+            'war3/jiubing2/tasks/others/bad_task.yaml',
             """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[this]
-name = "坏任务"
-description = "使用旧字段的任务"
-task_times = 1
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 坏任务
+  description: 使用旧字段的任务
+  task_times: 1
 """,
         )
         Config.reset()
@@ -111,18 +112,18 @@ task_times = 1
             self.cfg.load_task("war3.jiubing2.tasks.others.bad_task")
 
     def test_kk_override_requires_full_kk_platform(self):
-        write_toml(
+        write_yaml(
             self.config_dir,
-            "war3/jiubing2/tasks/others/bad_kk_task.toml",
+            'war3/jiubing2/tasks/others/bad_kk_task.yaml',
             """
-extends = ["war3.jiubing2", "war3.jiubing2.heroes.mk"]
-
-[this]
-name = "坏 KK 任务"
-description = "未继承完整 kk 却覆盖 kk"
-
-[kk]
-bind_mode = "background"
+extends:
+- war3.jiubing2
+- war3.jiubing2.heroes.mk
+this:
+  name: 坏 KK 任务
+  description: 未继承完整 kk 却覆盖 kk
+kk:
+  bind_mode: background
 """,
         )
         Config.reset()
@@ -139,7 +140,7 @@ class TestFactoryTaskSnapshot:
         root = Path("src/GameBot/config/data/war3/jiubing2/tasks")
         names = [
             "war3.jiubing2.tasks." + ".".join(p.relative_to(root).with_suffix("").parts)
-            for p in sorted(root.rglob("*.toml"))
+            for p in sorted(root.rglob("*.yaml"))
         ]
         assert names
         Config.reset()
@@ -157,4 +158,16 @@ class TestFactoryTaskSnapshot:
         assert "route" not in personal and "points" not in personal
         assert personal["orchestration"]["atomic_tasks"]
         assert personal["orchestration"]["route_segments"]
+
+    def test_reputation_atomic_rewards_snapshot(self):
+        """声望原子任务出厂收益快照：防止组合方案收益配置回退。"""
+        Config.reset()
+        cfg = Config()
+        merged = cfg.load_task("war3.jiubing2.tasks.reputation.daily_reputation")
+        atomic = merged["war3"]["jiubing2"]["tasks"]["atomic"]
+        assert atomic["blackstone_gate_harassment"]["reputation_per_run"] == 5
+        assert atomic["crystal_mining"]["reputation_per_run"] == 10
+        assert atomic["quick_demolition"]["reputation_per_run"] == 10
+        assert atomic["swift_beast"]["reputation_per_run"] == 10
+        assert atomic["black_magic"]["reputation_per_run"] == 5
         Config.reset()

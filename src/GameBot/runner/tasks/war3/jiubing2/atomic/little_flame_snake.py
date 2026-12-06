@@ -24,7 +24,7 @@ class LittleFlameSnakeTask(AtomicTaskBase):
     通过类属性 prerequisite_done 标志判断，由 MultiAtomicLoopTask 在编排时设置。
     """
 
-    # 统一的任务显示名（TOML 配置和日志均引用此常量，避免格式不一致）
+    # 统一的任务显示名（YAML 配置和日志均引用此常量，避免格式不一致）
     TASK_LABEL = "小炎蛇（LV4）"
 
     _task_label = TASK_LABEL

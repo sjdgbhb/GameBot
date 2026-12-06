@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     name       TEXT NOT NULL,             -- 用户命名，如"刷装备任务1"
     task       TEXT NOT NULL,             -- 基础任务标识（组.任务，如 endless.endless）
     account    TEXT NOT NULL REFERENCES accounts(nickname) ON DELETE CASCADE,
-    hero       TEXT DEFAULT '',           -- 英雄选择（空 = 跟随任务 TOML 继承链）
+    hero       TEXT DEFAULT '',           -- 英雄选择（空 = 跟随任务 YAML 继承链）
     enabled    INTEGER DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );

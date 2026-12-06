@@ -11,7 +11,7 @@ _prepare/_loop_extra 扩展挂机前准备与每轮附加检测。
 图标恢复就绪态，下一轮检测自然补上，无需额外重试逻辑。
 
 技能格坐标由 skill_panel 配置（first_coords + gap）计算，依赖统一窗口尺寸。
-配置见 tasks/wind_dragon/wind_dragon.toml。
+配置见 tasks/wind_dragon/wind_dragon.yaml。
 """
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ class WindDragonTask:
         self.icon_delta_color = self.cfg.get("icon_delta_color", "202020")
         self.icon_search_half = self.cfg.get("icon_search_half", [40, 30])
         # "喂宠物的时间是否到了"的检测间隔（秒），0 表示关闭；实际喂食间隔
-        # 由 jiubing2.toml [pet].feeding_interval（分钟）控制
+        # 由 jiubing2.yaml [pet].feeding_interval（分钟）控制
         self.pet_feed_interval = self.cfg.get("pet_feed_interval", 0)
         # 最大轮数（0=不限）：一轮 = _prepare + _cast_phase；
         # 圣骑风龙一轮即一只 boss，用于限制打 boss 次数
@@ -164,7 +164,7 @@ class WindDragonTask:
                 continue
             merged = {**base, **s}
             merged["key"] = str(merged.get("key", "")).lower()
-            # 面板格子：键位布局游戏固定（jiubing2.toml skill_panel.key_grid），按 key 带出；
+            # 面板格子：键位布局游戏固定（jiubing2.yaml skill_panel.key_grid），按 key 带出；
             # 任务/池条目显式 grid 优先（特殊布局英雄可覆盖）
             if not merged.get("grid"):
                 key_grid = self.full_cfg.get("war3", {}).get("jiubing2", {}).get("skill_panel", {}).get("key_grid", {})

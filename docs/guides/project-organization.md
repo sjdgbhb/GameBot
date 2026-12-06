@@ -22,7 +22,7 @@ GameBot/
 ├── dm-requirements.txt  # dm_bridge 子进程环境依赖（Python 3.8 32 位）
 ├── main.py              # 任务命令行入口
 ├── src/GameBot/         # 全部产品代码
-│   ├── config/          #   配置系统（引擎 + data/ 全部 TOML）
+│   ├── config/          #   配置系统（引擎 + data/ 全部 YAML）
 │   ├── runner/          #   运行时（driver/business/tasks/ui）
 │   ├── config_ui/       #   配置 UI（后端服务 + frontend/ Vue 前端 + electron/）
 │   ├── dm_bridge/       #   大漠 COM 桥接子进程（仅 .venv-dm）

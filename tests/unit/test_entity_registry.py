@@ -1,4 +1,4 @@
-"""实体注册表单元测试 — ItemTable / EntityRegistry（内存 cfg，不读 TOML）。"""
+"""实体注册表单元测试 — ItemTable / EntityRegistry（内存 cfg，不读 YAML）。"""
 
 import copy
 

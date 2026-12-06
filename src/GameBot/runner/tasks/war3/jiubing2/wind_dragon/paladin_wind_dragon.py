@@ -8,7 +8,7 @@
 全部继承自 WindDragonTask，本类只覆写模板方法与圣骑特有的走位/裂隙交互。
 
 技能格坐标由 skill_panel 配置（first_coords + gap）计算，依赖统一窗口尺寸。
-配置见 tasks/wind_dragon/paladin_wind_dragon.toml。
+配置见 tasks/wind_dragon/paladin_wind_dragon.yaml。
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ class PaladinWindDragonTask(WindDragonTask):
 
     @property
     def _npc(self) -> dict:
-        """风龙裂隙锚点配置（scenes/wind_dragon.toml [this.anchors.wind_dragon]）。"""
+        """风龙裂隙锚点配置（scenes/wind_dragon.yaml [this.anchors.wind_dragon]）。"""
         return scene_anchor_view(self._jiubing2.get("scenes", {}).get("wind_dragon", {}), "wind_dragon")
 
     # ── 挂机循环钩子 ──────────────────────────────────────
@@ -171,7 +171,7 @@ class PaladinWindDragonTask(WindDragonTask):
         region = npc.get("boss_rift_coords")
         if not region:
             return None
-        # 裂隙图为通用机制（jiubing2.toml [boss_rift]），场景侧只配区域
+        # 裂隙图为通用机制（jiubing2.yaml [boss_rift]），场景侧只配区域
         rift_cfg = self._jiubing2.get("boss_rift", {})
         image = rift_cfg.get("image", "rift.bmp")
         offset = rift_cfg.get("click_offset", [0, 0])

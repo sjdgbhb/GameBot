@@ -237,7 +237,7 @@ class TestClaimWindow(unittest.TestCase):
 
 
 class TestGetRegistryConfig:
-    """认领注册表配置读取：base.toml 机器级默认 + 显式传入覆盖。"""
+    """认领注册表配置读取：base.yaml 机器级默认 + 显式传入覆盖。"""
 
     def test_base_cfg_used_when_platform_cfg_has_no_claim_section(self, monkeypatch, tmp_path):
         from types import SimpleNamespace

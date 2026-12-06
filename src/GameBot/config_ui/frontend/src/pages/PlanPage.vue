@@ -1982,7 +1982,7 @@ function onActionPopToggle(index: number, v: boolean) {
     actionPopFor.value = null
   }
 }
-// 确认加动作：产出真实 TOML 动作结构——
+// 确认加动作：产出真实 YAML 动作结构——
 // skill: {type, skill, key?, target_coords?}；item: {type, item, coords?}；msg: {type, content}
 function confirmAddAction(index: number) {
   if (!actionValid.value || actionName.value == null) return
