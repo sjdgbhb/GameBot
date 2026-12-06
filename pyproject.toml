@@ -33,10 +33,16 @@ build-backend = "uv_build"
 dev = [
     "coverage>=7.15.4",
     "httpx>=0.28.1",
+    "opencv-python>=5.0.0.93",
     "py7zr>=1.1.4,<2",
+    "pyinstaller>=6.22.3",
     "pytest>=8.3",
     "pytest-cov>=5.0",
     "ruff>=0.16.2",
+]
+train = [
+    "torch>=2.15.0",
+    "ultralytics>=8.4.228",
 ]
 
 [tool.pytest.ini_options]
