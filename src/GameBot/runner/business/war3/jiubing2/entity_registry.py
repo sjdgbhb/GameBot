@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import copy
+import heapq
 import re
 import sys
 from dataclasses import dataclass, field
@@ -52,8 +53,8 @@ def scene_anchor_view(scene_cfg: dict, aid: str) -> dict:
 
     锚点条目只放位置与交互数据；"场景.* → 锚点"接近走段是一条 from 为区域起点的
     场景内路线（edges.routes，walk_mode/time 在路线上），用于业务导航接近（如复活石
-    落地、皇宫入口→无尽NPC）；任务积木内部的接/交走段写在任务自身配置
-    （[[this.points]] / npc_walk_*），不在场景文件重复。
+    落地、皇宫入口→无尽NPC）；任务积木内部的接/交走段由任务 route 引用的
+    执行路线与 npc_walk_* 表达，不在场景文件重复。
     """
     anchor = (scene_cfg.get("anchors") or {}).get(aid) or {}
     approach: dict = {}
@@ -156,6 +157,32 @@ class Route:
     points: tuple = ()  # tuple[RoutePoint, ...]
     unavailable_reason: Optional[str] = None
     todos: tuple = field(default=(), compare=False)  # tuple[TodoEntry, ...]
+
+
+@dataclass(frozen=True)
+class NavigationEdge:
+    """导航图边：item（物品）/ route（场景内路线）/ teleport（传送）。
+
+    payload 分别为 Item / Route / 传送条目原始 dict；边本身只表达拓扑与代价，
+    是否可执行在使用侧校验（如物品必须在背包且有快捷键）。
+    """
+
+    kind: str
+    ref: str
+    from_: State
+    to: State
+    time: float
+    payload: object = field(compare=False, hash=False)
+
+
+@dataclass(frozen=True)
+class NavigationPath:
+    """一次跨场景导航搜索结果：按顺序执行 edges 可到达 destination 覆盖的位置。"""
+
+    start: State
+    destination: State
+    edges: tuple = ()  # tuple[NavigationEdge, ...]
+    time: float = 0
 
 
 # ── 通用校验 ─────────────────────────────────────────────
@@ -311,16 +338,22 @@ class EntityRegistry:
     :param strict: 全量校验模式——引用不到的场景直接报错（而非按"闭包外"延迟）
     """
 
-    def __init__(self, cfg: dict, strict: bool = False):
+    def __init__(self, cfg: dict, strict: bool = False, user_routes: Optional[list] = None):
         self._strict = strict
         j2 = cfg.get("war3", {}).get("jiubing2", {})
         self.items = ItemTable(j2.get("items") or [])
-        self._scenes_cfg: dict = j2.get("scenes") or {}
+        raw_scenes: dict = dict(j2.get("scenes") or {})
+        # 用户层导航路线是路线实体，不是 dot-path 补丁。配置加载管线把它们放在
+        # _user_navigation_routes 元数据中；这里在构建注册表时合并进场景 routes，
+        # 后续 route()/routes_from() 对系统/用户路线透明一致。
+        nav_rows = user_routes if user_routes is not None else j2.get("_user_navigation_routes") or []
+        self._scenes_cfg: dict = self._merge_user_navigation_routes(raw_scenes, nav_rows)
         self.layers: dict = {}  # id -> Layer
         self.scenes: dict = {}  # id -> Scene
         self._areas = _NameIndex("层级/场景")
         self._anchor_index: dict = {}  # scene id -> _NameIndex
         self.routes: dict = {}  # ref -> Route
+        self.navigation_edges: list = []  # list[NavigationEdge]（物品/场景内路线/传送边）
         self.session_edges: dict = {}  # eid -> {from,to,time,desc,source}（层间会话边，单向）
         self._landings: dict = {}  # item key -> State | SceneUnavailableError
 
@@ -329,12 +362,13 @@ class EntityRegistry:
         self._check_teleport_tos()
         self._build_landings()
         self._build_routes()
+        self._build_navigation_edges()
         self._build_session_edges(j2.get("edges"))
 
     @classmethod
-    def from_cfg(cls, cfg: dict) -> "EntityRegistry":
+    def from_cfg(cls, cfg: dict, user_routes: Optional[list] = None) -> "EntityRegistry":
         """由任务配置闭包构建；闭包外场景的引用延迟到查询时报错。"""
-        return cls(cfg)
+        return cls(cfg, user_routes=user_routes)
 
     @classmethod
     def load_all(cls) -> "EntityRegistry":
@@ -353,6 +387,37 @@ class EntityRegistry:
         return cls(merged, strict=True)
 
     # ── 构建 ──
+
+    @staticmethod
+    def _merge_user_navigation_routes(scenes_cfg: dict, user_routes) -> dict:
+        """合并用户层 navigation 路线到场景 routes（不改输入配置闭包）。
+
+        用户路线 id 为 `<场景>.<路线id>`；场景不在当前闭包时保持不可见，
+        与系统场景的闭包语义一致。与系统路线撞 id 属于命名完整性破坏，直接报错。
+        """
+        merged = dict(scenes_cfg)
+        for row in user_routes or []:
+            if not isinstance(row, dict):
+                raise EntityRegistryError(f"用户导航路线条目须为对象，收到 {row!r}")
+            if row.get("type", "navigation") != "navigation":
+                continue
+            route_id = row.get("id")
+            if not isinstance(route_id, str) or route_id.count(".") != 1:
+                raise EntityRegistryError(f"用户导航路线 id 须为 '<场景>.<路线id>'，实际: {route_id!r}")
+            sid, rid = route_id.split(".", 1)
+            if sid not in merged:
+                continue  # 闭包外场景：不补造残缺场景声明
+            content = row.get("content")
+            if not isinstance(content, dict):
+                raise EntityRegistryError(f"用户导航路线 {route_id} 的 content 须为对象")
+            scene = copy.deepcopy(merged[sid])
+            edges = scene.setdefault("edges", {})
+            routes = edges.setdefault("routes", {})
+            if rid in routes:
+                raise EntityRegistryError(f"用户导航路线 {route_id} 与系统路线撞 id")
+            routes[rid] = copy.deepcopy(content)
+            merged[sid] = scene
+        return merged
 
     def _build_layers(self, raw):
         if not isinstance(raw, dict) or not raw:
@@ -512,7 +577,7 @@ class EntityRegistry:
             to = self.parse_state(to_text)
             if to.kind != "anchor" or to.area != sid:
                 raise EntityRegistryError(
-                    f"须为场景 {sid} 内的具体锚点，收到 '{to_text}'（跨场景移动拆为 路线→传送边→路线 由编排器拼接）"
+                    f"须为场景 {sid} 内的具体锚点，收到 '{to_text}'（跨场景移动由导航图自动拼接路线/传送边）"
                 )
         except SceneUnavailableError as e:
             unavailable = str(e)
@@ -540,6 +605,59 @@ class EntityRegistry:
                 points.append(point)
                 todos.extend(ref_todos)
         return Route(ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos)))
+
+    def _build_navigation_edges(self):
+        """由物品落点、场景内路线与传送边构建局内导航图。
+
+        - 物品边：物品有 landing 时，视为从落点所在层级区域（如 ingame.*）出发的单向边；
+          是否持有/有快捷键不在注册表判断，由运行侧传入 allowed_items 过滤
+        - 路线边：场景内路线按声明方向执行；不假设反向可执行
+        - 传送边：只有显式 to 的条目参与寻路；reach 枢纽边因没有具体落点，暂不参与自动执行
+        """
+        edges = []
+        for item in self.items:
+            landing = self._landings.get(item.key)
+            if not isinstance(landing, State):
+                continue
+            scene = self.scenes.get(landing.area)
+            if scene is None:
+                continue
+            edges.append(
+                NavigationEdge(
+                    "item",
+                    item.key,
+                    State("region", scene.layer),
+                    landing,
+                    float(item.delay or 0),
+                    item,
+                )
+            )
+
+        for route in self.routes.values():
+            if route.unavailable_reason or route.to is None:
+                continue
+            edges.append(NavigationEdge("route", route.ref, route.from_, route.to, float(route.time), route))
+
+        for sid, scfg in self._scenes_cfg.items():
+            for tid, entry in _edges(scfg, "teleport").items():
+                if not isinstance(entry, dict) or not entry.get("to"):
+                    continue
+                try:
+                    frm = self.parse_state(f"{sid}.{tid}")
+                except EntityRegistryError:
+                    continue  # 无同键锚点的交互条目没有可执行接近点，不参与自动导航
+                try:
+                    to = self.parse_state(entry["to"])
+                except SceneUnavailableError:
+                    continue
+                if to.kind != "anchor":
+                    continue
+                cost = entry.get("time")
+                if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
+                    cost = 0
+                edges.append(NavigationEdge("teleport", f"{sid}.{tid}", frm, to, float(cost), entry))
+
+        self.navigation_edges = sorted(edges, key=lambda e: (e.kind, e.ref))
 
     def _build_session_edges(self, edges):
         """层间会话边（war3.jiubing2.edges.session.<id>）：如进游戏 kk_room→出生点、
@@ -783,6 +901,21 @@ class EntityRegistry:
             raise EntityRegistryError(f"{epath} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）")
         return st
 
+    def teleport_point(self, ref: str) -> dict:
+        """传送边执行视图：edges.teleport 字段 + 同键锚点的圈坐标。
+
+        供编排器执行显式 teleport 步骤；字段完整性要求与注册表路线中的 teleport 点一致。
+        """
+        entry, epath = self._lookup_entry(ref, "teleport", f"传送边 '{ref}'")
+        sid, tid = ref.split(".")
+        anchor = (self._scenes_cfg[sid].get("anchors") or {}).get(tid) or {}
+        data = {k: copy.deepcopy(v) for k, v in entry.items() if k != "todo"}
+        for field_name in ("mini_coords", "coords"):
+            if field_name not in data and field_name in anchor:
+                data[field_name] = copy.deepcopy(anchor[field_name])
+        self._require(data, _TELEPORT_FIELDS, f"传送边 {epath}（含同键锚点合并的接近坐标）")
+        return data
+
     def route_entries(self, sid: str) -> dict:
         """场景内路线原始配置（id -> 条目），供工具读取 Registry 未收录的附加字段。"""
         return _edges(self._scenes_cfg.get(sid) or {}, "routes")
@@ -803,6 +936,63 @@ class EntityRegistry:
         """当前位置可用的路线（route.from_ 覆盖该位置，且路线在本闭包可用）。"""
         st = self.parse_state(state)
         return [r for r in self.routes.values() if not r.unavailable_reason and self.covers(r.from_, st)]
+
+    def find_path(self, start: Union[str, State], destination: Union[str, State], allowed_items=None) -> NavigationPath:
+        """在局内导航图中搜索 start → destination 的最短路径。
+
+        边代价取物品 delay / 路线 time / 传送 time；第一排序键为总耗时，第二排序键为边数。
+        `allowed_items=None` 表示不限制物品边；传入空集合则表示没有任何旅行物品可用。
+        目的地写区域（如 forest_city.*）时，到达该区域覆盖的任意状态即视为成功。
+        """
+        start_state = self.parse_state(start)
+        dest_state = self.parse_state(destination)
+        allowed = None
+        if allowed_items is not None:
+            allowed = {self.items.item(ref).key for ref in allowed_items}
+
+        # (累计耗时, 边数) 双键最短路；边数是平局时的稳定性/简洁性优化
+        best = {start_state: (0.0, 0)}
+        previous = {}  # state -> (prev_state, NavigationEdge)
+        queue = [(0.0, 0, 0, start_state)]
+        counter = 0
+        end_state = None
+
+        while queue:
+            cost, edge_count, _, current = heapq.heappop(queue)
+            if best.get(current) != (cost, edge_count):
+                continue
+            if self.covers(dest_state, current):
+                end_state = current
+                break
+            for edge in self.navigation_edges:
+                if edge.kind == "item" and allowed is not None and edge.ref not in allowed:
+                    continue
+                if not self.covers(edge.from_, current):
+                    continue
+                next_cost = cost + edge.time
+                next_count = edge_count + 1
+                candidate = (next_cost, next_count)
+                if candidate >= best.get(edge.to, (float("inf"), float("inf"))):
+                    continue
+                best[edge.to] = candidate
+                previous[edge.to] = (current, edge)
+                counter += 1
+                heapq.heappush(queue, (next_cost, next_count, counter, edge.to))
+
+        if end_state is None:
+            raise EntityRegistryError(
+                f"无法从 {self.display(start_state)} 导航到 {self.display(dest_state)}："
+                "当前配置闭包、路线/传送边或可用旅行物品无法组成可达路径"
+            )
+
+        edges = []
+        cursor = end_state
+        while cursor != start_state:
+            prev_state, edge = previous[cursor]
+            edges.append(edge)
+            cursor = prev_state
+        edges.reverse()
+        return NavigationPath(start_state, dest_state, tuple(edges), sum(e.time for e in edges))
 
     def item_todos(self, ref: Union[str, int]) -> list:
         return self.items.item_todos(ref)

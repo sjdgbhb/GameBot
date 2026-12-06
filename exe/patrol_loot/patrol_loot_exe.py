@@ -64,11 +64,11 @@ def main():
 
     task_view = get_task_view(cfg, TASK_NAME)
     target_player = task_view.get("target_player", "")
-    route_scheme = task_view.get("route_scheme", "")
+    route_id = task_view.get("route", "")
     title = (
         f"{DISPLAY_PREFIX}-{target_player}"
         if target_player
-        else (f"{DISPLAY_PREFIX}（{route_scheme}）" if route_scheme else DISPLAY_PREFIX)
+        else (f"{DISPLAY_PREFIX}（{route_id}）" if route_id else DISPLAY_PREFIX)
     )
 
     setup_log_file(title)

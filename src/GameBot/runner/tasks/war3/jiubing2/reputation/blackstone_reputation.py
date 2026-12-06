@@ -8,18 +8,19 @@
 
 from GameBot.config import config
 from GameBot.runner.tasks.war3.jiubing2.atomic.blackstone_gate_harassment import GateHarassmentTask
-from GameBot.runner.tasks.war3.jiubing2.base import ReputationTask
+from GameBot.runner.tasks.war3.jiubing2.base import MultiReputationTask
 from GameBot.utils import logger, setup_log_file
 from GameBot.utils.exception_handler import setup_global_exception_hook
 
 
-class BlackstoneReputationTask(ReputationTask):
+class BlackstoneReputationTask(MultiReputationTask):
     """每日黑石城声望 — 按声望上限/每次收益反推需要完成的城门骚扰次数。"""
 
     atomic_task_cls = GateHarassmentTask
     atomic_name = "城门骚扰"
-    task_config_path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "blackstone")
+    task_config_path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation", "orchestration", "blackstone")
     atomic_config_path = ("war3", "jiubing2", "tasks", "atomic", "blackstone_gate_harassment")
+    parent_config_path = ("war3", "jiubing2", "tasks", "reputation", "daily_reputation")
 
     @property
     def task_name(self) -> str:

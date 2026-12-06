@@ -37,6 +37,8 @@ class PaladinWindDragonTask(WindDragonTask):
         super()._load_params()
         # 找图检测前的鼠标避让位置（防光标/tooltip 遮挡）
         self.mouse_avoid_pos = self.cfg.get("mouse_avoid_pos", [200, 200])
+        self.mouse_avoid_wait = self.cfg.get("mouse_avoid_wait", 0.15)
+        self.rift_click_wait = self.cfg.get("rift_click_wait", 1.0)
         # 等待裂隙首次出现的上限（秒）：超时未找到则跳过开 boss 直接进入施法
         self.boss_open_timeout = self.cfg.get("boss_open_timeout", 10)
         # 开 boss 流程总超时（秒）：循环右击确认裂隙消失的上限；
@@ -153,11 +155,12 @@ class PaladinWindDragonTask(WindDragonTask):
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
         self._reselect_hero()
+        approach = self.cfg.get("approach", {})
         self.war3.move_to_minimap_point(
             npc.get("mini_coords"),
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=self.cfg.get("npc_walk_mode", 1),
-            wait_time=self.cfg.get("npc_walk_time", 5),
+            mode=approach.get("walk_mode", 1),
+            wait_time=approach.get("walk_time", 5),
             stop_event=self._stop_event,
         )
         logger.info("已走到风龙裂隙附近")
@@ -176,7 +179,7 @@ class PaladinWindDragonTask(WindDragonTask):
         delta_color = rift_cfg.get("delta_color", "000000")
         # 找图前把鼠标挪开，避免光标/tooltip 遮挡裂隙图
         self.dm.move_to(*self.mouse_avoid_pos)
-        self._interruptible_wait(0.15)
+        self._interruptible_wait(self.mouse_avoid_wait)
         index, x, y = self.dm.find_pic(*region, image, sim=sim, delta_color=delta_color)
         if index == -1:
             return None
@@ -217,7 +220,16 @@ class PaladinWindDragonTask(WindDragonTask):
         clicked = False
         miss_streak = 0
         attempt = 0
+        next_battle_check = 0.0
         while time.monotonic() < deadline:
+            # 其他玩家可能已经开了 boss。此时裂隙必然不存在，继续找满 boss_open_timeout
+            # 只会白等；屏幕一旦出现 boss 战提示文本，应立即放弃开怪并进入自动施法。
+            now = time.monotonic()
+            if self.boss_alive_text and now >= next_battle_check:
+                next_battle_check = now + max(float(self.boss_alive_interval), float(self.poll_interval))
+                if self._boss_alive():
+                    logger.info(f"检测到“{self.boss_alive_text}”（boss战已开始），立即进入自动施法流程")
+                    return
             pos = self._find_rift()
             if pos:
                 miss_streak = 0
@@ -225,7 +237,7 @@ class PaladinWindDragonTask(WindDragonTask):
                 self._click_rift(*pos, attempt)
                 clicked = True
                 # 右击后等 1s：给"走到裂隙+触发开怪"留时间，勿马上重找重按
-                self._interruptible_wait(1.0)
+                self._interruptible_wait(self.rift_click_wait)
             elif not clicked:
                 if time.monotonic() >= find_deadline:
                     logger.warning("超时未在裂隙区域找到裂隙图，跳过开 boss 直接进入挂机")

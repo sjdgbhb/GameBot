@@ -178,16 +178,10 @@ def _config_file_for(config_dir: Path, name: str) -> Path:
     return config_dir / Path(*parts) / "base.toml"
 
 
-def _minimal_config_paths(config_dir: Path) -> set:
-    """按 extends 闭包计算需要打包的配置文件（相对路径集合）。
-
-    种子：TASKS 里各任务的配置名 + 运行时无条件加载的 base / war3.jiubing2
-    （logger/resource_manager 加载 base，inference/local 加载 jiubing2）。
-    未打包任务（timed_quit、通用风龙等）与所有真实玩家变体一律不进包。
-    """
+def _extends_closure_paths(config_dir: Path, seeds: list) -> set:
+    """按 extends 闭包计算给定配置种子需要的文件（相对路径集合）。"""
     import tomllib
 
-    seeds = [t["task_ns"] for t in TASKS if t.get("task_ns")] + ["base", "war3.jiubing2"]
     keep: set = set()
     stack, seen = list(seeds), set()
     while stack:
@@ -208,6 +202,18 @@ def _minimal_config_paths(config_dir: Path) -> set:
         stack.extend(data.get("extends", []))
     base_rel = config_dir.resolve()
     return {p.relative_to(base_rel) for p in keep}
+
+
+def _minimal_config_paths(config_dir: Path) -> set:
+    """按 extends 闭包计算需要打包的配置文件（相对路径集合）。
+
+    种子：TASKS 里各任务的配置名 + 运行时无条件加载的 base / war3.jiubing2
+    （logger/resource_manager 加载 base，inference/local 加载 jiubing2）+
+    引擎引用实体 kk.hotkeys。完整 kk 仍只随 endless/game_count 的 extends 闭包进包。
+    未打包任务（timed_quit、通用风龙等）与所有真实玩家变体一律不进包。
+    """
+    seeds = [t["task_ns"] for t in TASKS if t.get("task_ns")] + ["base", "war3.jiubing2", "kk.hotkeys"]
+    return _extends_closure_paths(config_dir, seeds)
 
 
 _ABSORB_TRUE_RE = re.compile(rb"(?m)^([ \t]*is_absorb[ \t]*=[ \t]*)true\b")

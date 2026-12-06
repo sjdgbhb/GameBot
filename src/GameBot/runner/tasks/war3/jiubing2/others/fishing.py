@@ -163,8 +163,9 @@ class FishingTask:
             self.test_check_area()
             return
 
-        max_times = self.fishing_cfg.get("max_times", 10000)
-        interval = self.fishing_cfg.get("fishing_interval_time", 1)
+        loop_cfg = self.fishing_cfg.get("loop", {})
+        max_times = loop_cfg.get("count", 10000)
+        interval = loop_cfg.get("interval", 1)
 
         # 预热 WGC：for_hwnd 惰性创建且 start() 同步等首帧（~0.5-1s），
         # 抛竿前先取一帧建好会话，否则填充排的头几秒无帧可检、突增被吞进基线

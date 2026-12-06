@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
-from GameBot.config import config
+from GameBot.config import config, has_full_kk_platform
 from GameBot.config.system.remap import deep_merge
 
 # exe 环境路径覆盖：dm/paths/inference 归属 base 命名空间；
@@ -30,11 +30,16 @@ def apply_exe_env_overrides(cfg: dict) -> None:
     """把 frozen 环境路径写入任务闭包及常用加载闭包的缓存。
 
     load_task 按配置名缓存闭包 dict（同一对象引用）；dm_bridge 启动参数、
-    推理参数、日志目录等由各自模块另行 load_task("base"/"war3.jiubing2"/"kk")
+    推理参数、日志目录等由各自模块另行 load_task("base"/"war3.jiubing2")
     获取，此处对这些常用闭包同步打补丁，使其读到 exe 环境路径。
+    完整 KK 缓存只在当前任务闭包确实含 KK 平台能力时处理；局内任务仅有
+    kk.hotkeys 快捷键实体，不应为它创建完整 kk 闭包缓存。
     """
     deep_merge(cfg, EXE_ENV_OVERRIDES)
-    for name in ("base", "kk", "war3.jiubing2"):
+    names = ["base", "war3.jiubing2"]
+    if has_full_kk_platform(cfg):
+        names.append("kk")
+    for name in names:
         other = config.load_task(name)
         deep_merge(other, {k: v for k, v in EXE_ENV_OVERRIDES.items() if k in other})
 
@@ -58,7 +63,7 @@ def exe_entry_setup(task_key: str, task_name: str, display_prefix: str) -> Optio
         from GameBot.config.profiles import activate_profile
         from GameBot.config.store import connect
 
-        conn = connect()
+        conn = connect(migrate_paths=False)  # 任务进程只读快照：补丁路径迁移由配置器执行
         try:
             activate_profile(config, conn, profile)
         finally:

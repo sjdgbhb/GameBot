@@ -92,6 +92,8 @@ class WindDragonTask:
         # 施放确认窗口（秒）：按键到图标变灰存在施法动画/UI 延迟，窗口内需大于
         # 技能最大变灰延迟；超时仍未变灰才判定按键被吞（被控制/未生效），重按
         self.cast_confirm_time = self.cfg.get("cast_confirm_time", 2.0)
+        self.gray_confirm_delay = self.cfg.get("gray_confirm_delay", 0.06)
+        self.cast_watch_interval = self.cfg.get("cast_watch_interval", 0.05)
         self.f1_min_interval = self.cfg.get("f1_min_interval", 0.6)
         self.reselect_idle_time = self.cfg.get("reselect_idle_time", 5)
         self.icon_sim = self.cfg.get("icon_sim", 0.9)
@@ -102,7 +104,7 @@ class WindDragonTask:
         self.pet_feed_interval = self.cfg.get("pet_feed_interval", 0)
         # 最大轮数（0=不限）：一轮 = _prepare + _cast_phase；
         # 圣骑风龙一轮即一只 boss，用于限制打 boss 次数
-        self.max_times = self.cfg.get("max_times", 0)
+        self.max_times = self.cfg.get("loop", {}).get("count", 0)
 
     def _init_state(self):
         """初始化运行时状态。"""
@@ -302,7 +304,7 @@ class WindDragonTask:
 
     def _gray_confirmed(self, skill: dict) -> bool:
         """变灰确认：间隔后二次检查仍未命中才算进入 CD（找图偶发漏检，单次不算数）。"""
-        self._interruptible_wait(0.06)
+        self._interruptible_wait(self.gray_confirm_delay)
         return not self._is_ready(skill)
 
     def _poll_and_cast(self, skill: dict) -> bool:
@@ -344,7 +346,7 @@ class WindDragonTask:
             if not self._is_ready(skill) and self._gray_confirmed(skill):
                 self._confirm_deadline.pop(skill["key"], None)
                 return
-            self._interruptible_wait(0.05)
+            self._interruptible_wait(self.cast_watch_interval)
 
     def _cast_ready_skills(self) -> bool:
         """轮询各技能图标，就绪即放；返回本轮是否施放过技能。"""

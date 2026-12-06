@@ -185,7 +185,7 @@ class EndlessTask:
             self._handle_kk_disconnect()
             return False
 
-        self._interruptible_wait(self.endless_cfg.get("loop_interval_time", 5))
+        self._interruptible_wait(self.endless_cfg.get("loop", {}).get("interval", 5))
         return True
 
     def _handle_kk_disconnect(self) -> None:
@@ -195,7 +195,7 @@ class EndlessTask:
     def run(self, stop_event=None, progress_callback=None):
         self._stop_event = stop_event
         self._progress_callback = progress_callback or (lambda text: None)
-        games = self.endless_cfg.get("games", 10)
+        games = self.endless_cfg.get("loop", {}).get("count", 10)
         min_level = self.endless_cfg.get("min_level", 15)
         max_level = self.endless_cfg.get("max_level", 100)
         logger.info(f"游戏总局数：{games}，每局刷怪楼层：{min_level} -> {max_level}")

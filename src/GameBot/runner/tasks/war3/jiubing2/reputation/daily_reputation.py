@@ -28,8 +28,9 @@ class DailyReputationTask:
         return self.cfg.get("name", "每日声望")
 
     def run(self, stop_event=None, progress_lines_callback=None):
-        enable_blackstone = self.cfg.get("enable_blackstone", True)
-        enable_forest = self.cfg.get("enable_forest", True)
+        orchestration = self.cfg.get("orchestration", {})
+        enable_blackstone = orchestration.get("blackstone", {}).get("enabled", True)
+        enable_forest = orchestration.get("forest", {}).get("enabled", True)
         targets_desc = []
         if enable_blackstone:
             targets_desc.append("黑石城")
@@ -63,11 +64,27 @@ class DailyReputationTask:
         if enable_blackstone:
             self.blackstone.run(stop_event=stop_event, progress_lines_callback=progress_lines_callback)
 
-        # 2) 森之城声望（ForestReputationTask 内部会先转场再循环）
+        # 2) 黑石城 → 森之城自动寻路转场，再执行森之城声望
         if enable_forest and (stop_event is None or not stop_event.is_set()):
-            self.forest.run(stop_event=stop_event, progress_lines_callback=progress_lines_callback)
+            self._travel_to_forest(stop_event)
+            self.forest.run(stop_event=stop_event, progress_lines_callback=progress_lines_callback, skip_travel=True)
 
         logger.info(f"{self.task_name}结束")
+
+    def _travel_to_forest(self, stop_event=None):
+        """按目的地自动寻路，执行黑石城 → 森之城转场段。
+
+        enabled=false 表示玩家已自行处理好位置，本编排不再自动转场。
+        """
+        transfer = self.cfg.get("orchestration", {}).get("transfer_to_forest", {})
+        if not transfer.get("enabled", True):
+            logger.info("黑石城 → 森之城转场段已禁用，跳过自动转场")
+            return
+        destination = transfer.get("destination")
+        if not destination:
+            raise RuntimeError("黑石城 → 森之城转场段 enabled=true 但未配置 destination")
+        logger.info("黑石城 → 森之城转场")
+        self.forest.nav.travel_to(destination, start="ingame.*", stop_event=stop_event, label="黑石城 → 森之城")
 
 
 def main():

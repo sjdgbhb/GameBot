@@ -13,7 +13,7 @@
 多开用法（本机多个玩家各跑各的定时退出，互不干扰）：
     uv run python -m GameBot.runner.tasks.war3.jiubing2.others.timed_quit timed_quit_善木木
 变体配置 tasks/others/timed_quit_<玩家名>.toml 写 target_player、
-[war3]/[kk] bind_mode="background"（多开必须后台绑定）：
+[war3] bind_mode="background"（多开必须后台绑定；局内任务不写 [kk] bind_mode）：
 - War3 侧按 `ppid(war3_pid) == kk_pid` 直接父进程比对认领（纯只读，
   读图期窗口零操作），kk_pid 未知时发聊天 token 自举
 - 认领失败抛 ClaimError 终止任务，避免误操作另一账号窗口
@@ -64,6 +64,8 @@ class TimedQuitTask:
         if isinstance(value, datetime):
             return value.replace(microsecond=0)
         text = str(value or "").strip()
+        if not text:
+            return (datetime.now() + timedelta(days=1)).replace(hour=5, minute=1, second=0, microsecond=0)
         for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
             try:
                 return datetime.strptime(text, fmt)

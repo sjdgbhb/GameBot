@@ -1,6 +1,6 @@
 """
 个人任务成就 — 完成一定次数的个人任务。
-流程：一次性接取多个同场景原子任务 → 走共享路线同时完成 → 依次提交，每次提交算 1 次。
+流程：一次性接取多个同场景原子任务 → 动态组合各原子任务路线同时完成 → 依次提交，每次提交算 1 次。
 任务状态通过 -rw 弹窗确认（屏幕提示完成时触发查询）。
 """
 
@@ -12,7 +12,7 @@ from GameBot.utils.exception_handler import setup_global_exception_hook
 
 
 class PersonalAchievementTask(MultiAtomicLoopTask):
-    """个人任务成就 — 接取多个原子任务 → 共享路线完成 → 依次提交。"""
+    """个人任务成就 — 接取多个原子任务 → 组合原子路线完成 → 依次提交。"""
 
     atomic_name = "个人任务成就"
     task_config_path = ("war3", "jiubing2", "tasks", "achievements", "personal")

@@ -1,9 +1,10 @@
 """进程级命名互斥锁 — 多脚本场景下的资源认领原语。
 
-基于 Windows Named Mutex（CreateMutexW + WaitForSingleObject(0) 非阻塞获取），
+基于 Windows Named Mutex（CreateMutexW + WaitForSingleObject，支持非阻塞/限时等待），
 句柄持有到进程退出（崩溃也自动释放）。用于：
 - war3 多开窗口认领（Local\\\\GameBot_War3_{hwnd}）
 - KK 大厅 PID 识别串行化（Local\\\\GameBot_KK_Hall_Identify_PID_{pid}）
+- 用户配置库目录搬迁串行化（Local\\\\GameBot_UserConfig_Relocate）
 """
 
 import ctypes

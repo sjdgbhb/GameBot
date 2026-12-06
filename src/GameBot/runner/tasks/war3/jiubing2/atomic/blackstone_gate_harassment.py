@@ -22,6 +22,7 @@ class GateHarassmentTask(AtomicTaskBase):
     _task_label = "城门骚扰"
     _walk_offset = [-100, 0]
     _task_grid_key = "harassment_grid"
+    _npc_key = "blackstone_city.guard_captain"
 
     @property
     def _npc(self) -> dict:

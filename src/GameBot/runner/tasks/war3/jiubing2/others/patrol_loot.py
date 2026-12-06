@@ -10,7 +10,7 @@ import threading
 import time
 from typing import Optional
 
-from GameBot.config import config, get_task_view, resolve_bind_cfg
+from GameBot.config import ConfigurationError, config, get_task_view, resolve_bind_cfg
 from GameBot.inference import get_inference_client
 from GameBot.runner import create_dm_client
 from GameBot.runner.business.war3 import TextMonitor, War3Business
@@ -60,10 +60,10 @@ class PatrolLootTask:
         self.chest_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("chest", {})
         self.item_text_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("item_text", {})
         self.pickup_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("pickup", {})
-        self.patrol_cfg = self.cfg.get("patrol", {})
+        self.loop_cfg = self.cfg.get("loop", {})
         self.combat_cfg = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("combat_status", {})
 
-        # 路线点：配置构建期已按 route 引用注入任务视图（含用户自定义 points 覆盖）
+        # 路线点：配置构建期已按 route 引用把路线实体 points 注入任务视图
         self.points = self.cfg.get("points", [])
         self.route_id = self.cfg.get("route", "")
 
@@ -71,6 +71,8 @@ class PatrolLootTask:
         self.pet_feed_time = time.time()
         self.item_targets = self._parse_item_targets(self.cfg.get("desired_items", []))
         self.storage_full = False
+        # 路线 first_kill 点的本轮开始执行时间；第二轮起按公共怪物刷新表等待
+        self._first_kill_started_at = None
 
         # 初始上报进度
         self._report_progress()
@@ -103,7 +105,7 @@ class PatrolLootTask:
     # ── 主流程 ──────────────────────────────────────────
 
     def run(self):
-        rounds = self.patrol_cfg.get("rounds", 0)
+        rounds = self.loop_cfg.get("count", 0)
         points = self.points
         logger.info(
             f"刷装备任务开始：路线「{self.route_id}」，路线点 {len(points)} 个，轮数 {'无限' if rounds == 0 else rounds}"
@@ -135,7 +137,7 @@ class PatrolLootTask:
         logger.info("正在初始化推理子进程（OCR + AI 模型）...")
         get_inference_client()
         logger.info("模型初始化完成")
-        rounds = self.patrol_cfg.get("rounds", 0)
+        rounds = self.loop_cfg.get("count", 0)
         points = self.points
         monitor = None
         try:
@@ -152,10 +154,7 @@ class PatrolLootTask:
                 logger.info(f"===== 巡逻第 {round_idx} 轮开始 =====")
                 try:
                     for i, pt in enumerate(points):
-                        self._navigate_to_point(pt)
-                        self._kill_monsters(pt)
-                        self._feed_pet()
-                        self._pickup_loop(monitor)
+                        self._execute_route_point(pt, monitor)
                         if self.storage_full or self._all_items_satisfied():
                             break
                 except StopTaskError:
@@ -201,6 +200,39 @@ class PatrolLootTask:
                 raise StopTaskError("用户请求停止任务")
         else:
             time.sleep(seconds)
+
+    def _execute_route_point(self, pt: dict, monitor):
+        """执行单个路线点；首杀点在点位动作完成后重置保守计时起点。"""
+        first_kill = bool(pt.get("first_kill"))
+        if first_kill:
+            self._wait_first_kill_respawn()
+        self._navigate_to_point(pt)
+        self._kill_monsters(pt)
+        if first_kill:
+            # hard wait 与点位动作完成后，真实首杀 normally 已发生；
+            # 这是击杀完成时间的保守上界，宁可多等也不能提前。
+            self._first_kill_started_at = time.time()
+        self._feed_pet()
+        self._pickup_loop(monitor)
+
+    def _wait_first_kill_respawn(self):
+        """第二轮起前往首杀点前，等待公共怪物刷新间隔。
+
+        `first_kill` 是路线点属性；只有标记了它的可重复杀怪路线才执行该等待。
+        秒数来自九兵公共规则表，任务只声明首杀怪物类型。
+        """
+        if self._first_kill_started_at is None:
+            return
+        respawn_type = self.cfg.get("respawn_type")
+        table = self.task_cfg.get("war3", {}).get("jiubing2", {}).get("respawn_time", {})
+        if not isinstance(respawn_type, str) or respawn_type not in table:
+            raise ConfigurationError(
+                f"刷装备 respawn_type={respawn_type!r} 未在 war3.jiubing2.respawn_time 公共刷新表中定义"
+            )
+        remaining = float(table[respawn_type]) - (time.time() - self._first_kill_started_at)
+        if remaining > 0:
+            logger.info(f"等待首杀点怪物刷新 {remaining:.0f}s")
+            self._interruptible_wait(remaining)
 
     def _navigate_to_point(self, pt: dict):
         self.dm.key_press_char("F1")

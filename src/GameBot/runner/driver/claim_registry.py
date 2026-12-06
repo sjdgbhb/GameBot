@@ -1,6 +1,6 @@
 """机器级共享认领注册表 — 多脚本实例间的窗口归属协调。
 
-注册表文件：`%LOCALAPPDATA%\\GameBot\\claim_registry.json`（机器级路径，
+注册表文件：`%LOCALAPPDATA%\\GameBot\\cache\\claim_registry.json`（机器级路径，
 同机不同安装目录的实例共享同一文件）。读-改-写全程持命名互斥锁
 `Local\\GameBot_Registry`，写盘用临时文件 + `os.replace` 原子替换；
 文件损坏/缺失按空注册表处理并告警，不使脚本崩溃。
@@ -33,10 +33,10 @@ import time
 from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
-from GameBot.runner.driver.process_lock import NamedMutex
 from GameBot.utils import ClaimError, logger
+from GameBot.utils.process_lock import NamedMutex
 
 _kernel32 = ctypes.windll.kernel32
 _user32 = ctypes.windll.user32
@@ -81,10 +81,75 @@ class PROCESSENTRY32W(ctypes.Structure):
     ]
 
 
-def default_registry_path() -> str:
-    """注册表默认路径：%LOCALAPPDATA%\\GameBot\\claim_registry.json。"""
+def _gamebot_local_root() -> Path:
+    """GameBot 本机数据根目录（%LOCALAPPDATA%\\GameBot）。"""
     base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return str(Path(base) / "GameBot" / "claim_registry.json")
+    return Path(base) / "GameBot"
+
+
+def default_registry_path() -> str:
+    """注册表默认路径：%LOCALAPPDATA%\\GameBot\\cache\\claim_registry.json。
+
+    缓存独立放 cache 子目录，与用户配置库 user_config.db 隔离；
+    清理缓存时不会误触账号/方案数据库。
+    """
+    return str(_gamebot_local_root() / "cache" / "claim_registry.json")
+
+
+def legacy_registry_path() -> str:
+    """旧版注册表路径（%LOCALAPPDATA%\\GameBot\\claim_registry.json），仅用于清理遗留缓存。"""
+    return str(_gamebot_local_root() / "claim_registry.json")
+
+
+def clear_claim_cache(
+    paths: Optional[Iterable[str | Path]] = None,
+    lock_timeout_ms: int = DEFAULT_LOCK_TIMEOUT_MS,
+) -> list[str]:
+    """清理窗口认领缓存文件，返回实际删除的文件路径列表。
+
+    默认清理当前注册表、旧版遗留注册表及同目录原子写临时文件；``paths``
+    可追加自定义注册表路径（例如 base.toml 的 claim_registry.path）。
+    只删除精确命名的 claim_registry 文件/临时文件，绝不触碰用户配置数据库。
+    """
+    extra_paths = list(paths or [])
+    for raw in extra_paths:
+        if raw and Path(raw).name != "claim_registry.json":
+            raise ClaimError(f"认领缓存路径文件名必须是 claim_registry.json，拒绝清理: {raw}")
+    raw_paths = [default_registry_path(), legacy_registry_path(), *extra_paths]
+    targets: list[Path] = []
+    seen = set()
+    for raw in raw_paths:
+        if not raw:
+            continue
+        path = Path(raw)
+        key = str(path).casefold()
+        if key not in seen:
+            seen.add(key)
+            targets.append(path)
+
+    mutex = NamedMutex(REGISTRY_MUTEX_NAME)
+    if not mutex.acquire(timeout_ms=lock_timeout_ms):
+        raise ClaimError(f"清理认领缓存时获取互斥锁超时（{lock_timeout_ms}ms）：{REGISTRY_MUTEX_NAME}")
+    deleted: list[str] = []
+    errors: list[str] = []
+    try:
+        for path in targets:
+            candidates = [path]
+            if path.parent.exists():
+                candidates.extend(path.parent.glob("claim_registry_*.tmp"))
+            for target in candidates:
+                try:
+                    target.unlink()
+                    deleted.append(str(target))
+                except FileNotFoundError:
+                    pass
+                except OSError as e:
+                    errors.append(f"{target}: {e}")
+    finally:
+        mutex.release()
+    if errors:
+        raise ClaimError("清理窗口认领缓存失败：" + "；".join(errors))
+    return deleted
 
 
 def pid_alive(pid: int) -> bool:

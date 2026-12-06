@@ -22,6 +22,7 @@ class SwiftBeastTask(AtomicTaskBase):
     _task_label = "迅猛野兽"
     _walk_offset = [0, 100]
     _task_grid_key = "beast_grid"
+    _npc_key = "forest_city.diana"
 
     @property
     def _npc(self) -> dict:

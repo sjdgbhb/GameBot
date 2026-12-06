@@ -172,7 +172,7 @@ class GameCountTask:
             self._handle_kk_disconnect()
             return False
 
-        self._interruptible_wait(self.game_cfg.get("loop_interval_time", 5))
+        self._interruptible_wait(self.game_cfg.get("loop", {}).get("interval", 5))
         return True
 
     def _handle_kk_disconnect(self) -> None:
@@ -182,7 +182,7 @@ class GameCountTask:
     def run(self, stop_event=None, progress_callback=None):
         self._stop_event = stop_event
         self._progress_callback = progress_callback or (lambda text: None)
-        games = self.game_cfg.get("games", 10)
+        games = self.game_cfg.get("loop", {}).get("count", 10)
         idle_time = float(self.game_cfg.get("idle_time", 630))
         logger.info(f"游戏总局数：{games}，每局挂机时长：{idle_time:.0f}s")
         try:

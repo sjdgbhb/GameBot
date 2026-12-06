@@ -64,7 +64,7 @@ def list_profile_options(task_key: str, conn=None) -> Tuple[List[Tuple[str, Opti
 
         own = conn is None
         if own:
-            conn = open_db()
+            conn = open_db(migrate_paths=False)  # 任务进程只读快照：补丁路径迁移由配置器执行
         try:
             rows = [p for p in list_profiles(conn, task=task_key) if p.get("enabled", 1)]
         finally:

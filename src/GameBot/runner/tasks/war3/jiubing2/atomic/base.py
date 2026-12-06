@@ -15,6 +15,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Optional
 
+from GameBot.runner.tasks.war3.jiubing2.atomic.state import AtomicTaskState, TaskPopupInspector
 from GameBot.utils import StopTaskError, logger
 
 if TYPE_CHECKING:
@@ -45,6 +46,7 @@ class AtomicTaskBase:
         walk_time: Optional[float] = None,
         monitor: "TextMonitor" = None,
         nearby_cleaner: "NearbyCleaner" = None,
+        state: AtomicTaskState = None,
     ):
         self.dm = dm
         self.war3 = war3
@@ -59,6 +61,8 @@ class AtomicTaskBase:
         self.nearby_cleaner = nearby_cleaner
         # 用户停止事件（由 run 参数传入，None 时不支持中断）
         self._stop_event = None
+        # 跨轮次保持的任务状态；独立单次运行时由本实例自建
+        self.state = state if state is not None else AtomicTaskState()
 
     def _interruptible_wait(self, seconds: float):
         """可被停止信号中断的等待，检测到停止时抛出 StopTaskError。"""
@@ -71,12 +75,19 @@ class AtomicTaskBase:
     def run(self, stop_event=None) -> bool:
         self._stop_event = stop_event
         logger.info(f"开始{self._task_label}任务")
+        hwnd = self.war3._find_war3_hwnd()
+        if not hwnd:
+            logger.error("未找到 war3 窗口，无法检查任务弹窗")
+            return False
         try:
-            if not self._accept():
-                logger.error("接取任务失败")
+            if not self._accept(hwnd):
+                logger.error("接取任务失败或接取状态未通过 -rw 确认")
                 return False
             if not self._clear_route():
                 logger.error("杀怪阶段失败")
+                return False
+            if not self._verify_submission(hwnd):
+                logger.warning(f"{self._task_label}提交后未确认完成，本次不计成功")
                 return False
         except StopTaskError:
             logger.info(f"用户请求停止，终止{self._task_label}任务")
@@ -95,28 +106,60 @@ class AtomicTaskBase:
 
     # ── 接取任务 ──────────────────────────────────────────
 
-    def _accept(self) -> bool:
-        if self._try_accept():
-            return True
-        # 接取被拒：若提示"任务已接取需完成后才能再接"（上次遗留未完成），
-        # 放弃遗留任务并等待冷却后重接一次
-        if self._handle_already_accepted():
-            return self._try_accept()
-        return False
+    def _popup_inspector(self) -> TaskPopupInspector:
+        """创建本轮 -rw 弹窗查询器。"""
+        return TaskPopupInspector(self.dm, self.war3, self.combat.cfg, self.combat.war3_cfg, self._stop_event)
 
-    def _try_accept(self) -> bool:
+    def _accept(self, hwnd) -> bool:
+        """确保任务已接取；已接取任务继续完成，不放弃重接。"""
+        inspector = self._popup_inspector()
+        if self.state.in_progress:
+            logger.info(f"{self._task_label}仍在进行中，继续完成，不重复接取")
+            return True
+
+        # 接取前必须用 -rw 排除同一任务正在进行；查询失败时不能安全接取
+        before_lines = inspector.query_lines(hwnd)
+        if before_lines is None:
+            logger.warning(f"{self._task_label}接取前 -rw 查询失败，取消本次接取")
+            return False
+        before_status = inspector.status_for(before_lines, self._task_label)
+        if before_status != "absent":
+            self.state.mark_accepted(objective_complete=(before_status == "complete"))
+            logger.info(f"{self._task_label}已在 -rw 弹窗中，继续完成，不重复接取")
+            return True
+
+        self._click_accept()
+        lines = inspector.query_lines(hwnd)
+        if lines is None:
+            logger.warning(f"{self._task_label}接取后 -rw 查询失败")
+            return False
+
+        status = inspector.status_for(lines, self._task_label)
+        if status == "absent":
+            logger.warning(f"{self._task_label}接取后未在 -rw 弹窗出现，判定接取失败")
+            return False
+
+        self.state.mark_accepted(objective_complete=(status == "complete"))
+        progress = inspector.progress_for(lines, self._task_label)
+        progress_text = f"，进度 {progress[0]}/{progress[1]}" if progress else ""
+        logger.info(f"{self._task_label}接取成功（-rw 状态 {status}{progress_text}）")
+        return True
+
+    def _click_accept(self) -> None:
+        """走到 NPC 并点击任务格子；是否接取成功由 -rw 弹窗最终判定。"""
         gt = self.combat.war3_cfg["general_time"]
         npc = self._npc
         self.dm.key_press_char("F1")
         self._interruptible_wait(gt)
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
-        # 先走到 NPC 附近，再点击接任务（走法/等待是任务自身的接近参数 npc_walk_*）
-        wait_time = self.walk_time if self.walk_time is not None else self.cfg.get("npc_walk_time", 5)
+        # 先走到 NPC 附近，再点击接任务（走法/等待是任务自身的接近参数 approach.*）
+        approach = self.cfg.get("approach", {})
+        wait_time = self.walk_time if self.walk_time is not None else approach.get("walk_time", 5)
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
-            mode=self.cfg.get("npc_walk_mode", 1),
+            mode=approach.get("walk_mode", 1),
             wait_time=wait_time,
             stop_event=self._stop_event,
         )
@@ -133,111 +176,21 @@ class AtomicTaskBase:
         self.dm.left_click()
         self._interruptible_wait(gt)
 
-        accept_text = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("accept_text", "")
-        accept_timeout = self.cfg.get("accept_timeout", 8)
-        prompt_text = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text")
-        if self.monitor is not None:
-            return self.monitor.wait_for(accept_text, timeout=accept_timeout)
-        return self.war3.wait_for_text(
-            prompt_text,
-            accept_text,
-            timeout=accept_timeout,
-            stop_event=self._stop_event,
-        )
-
-    # ── 放弃遗留任务 ──────────────────────────────────────
-
-    def _handle_already_accepted(self) -> bool:
-        """接取失败后检测"任务已接取"提示，命中则放弃遗留任务并等待重接冷却。
-
-        :return: True=已执行放弃流程可重试接取；False=非"已接取"原因，直接判失败
-        """
-        atomic_cfg = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {})
-        accepted_kw = self.war3._normalize_ocr(atomic_cfg.get("already_accepted_text", ""))
-        if not accepted_kw:
-            return False
-        # 读最近一次提示区 OCR 文本：有监测线程取 latest，否则现场读一次
-        if self.monitor is not None:
-            seen = self.monitor.latest
-        else:
-            prompt_text = self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("prompt_text")
-            if not prompt_text:
-                return False
-            try:
-                seen = self.war3._normalize_ocr(self.war3._ocr_region_text(prompt_text))
-            except Exception as e:
-                logger.debug(f"接取失败后读提示区文本失败: {e}")
-                return False
-        if accepted_kw not in seen:
-            return False
-
-        logger.info(f"{self._task_label}已接取未完成，放弃遗留任务后重接")
-        if not self._abandon_task():
-            return False
-        wait_time = atomic_cfg.get("abandon_wait_time", 60)
-        logger.info(f"等待 {wait_time}s 后重新接取")
-        self._interruptible_wait(wait_time)
-        return True
-
-    def _abandon_task(self) -> bool:
-        """-rw 打开任务弹窗 → 点击任务名 → 点击确认弹窗"放弃"按钮。
-
-        :return: 放弃操作是否完成（弹窗未开/未找到任务名/未找到放弃按钮均 False）
-        """
-        jiubing2 = self.combat.cfg.get("war3", {}).get("jiubing2", {})
-        popup_cfg = jiubing2.get("task_popup", {})
-        command_cfg = jiubing2.get("command", {})
-        gt = self.combat.war3_cfg["general_time"]
-        swt = self.combat.war3_cfg["small_window_response_time"]
-        area = popup_cfg.get("area_coords", [])
-        hwnd = self.war3._find_war3_hwnd()
-        if not hwnd or not area:
-            logger.error("放弃任务失败：未找到 war3 窗口或未配置 task_popup.area_coords")
-            return False
-
-        def _click_text(ocr_area, keyword, desc) -> bool:
-            """OCR 区域内找含 keyword 的行并点击其中心，返回是否点到。"""
-            lines = self.war3.ocr_lines(hwnd, {"area_coords": ocr_area})
-            for line in lines:
-                if keyword in line.get("text", ""):
-                    x = ocr_area[0] + int(line.get("x_center", 0))
-                    y = ocr_area[1] + int(line.get("y_center", 0))
-                    logger.info(f"点击{desc}「{line.get('text')}」: ({x},{y})")
-                    self.dm.move_to(x, y)
-                    self._interruptible_wait(gt)
-                    self.dm.left_click()
-                    self._interruptible_wait(swt)
-                    return True
-            logger.warning(f"未找到{desc}「{keyword}」，OCR: {[l.get('text') for l in lines]}")
-            return False
-
-        # 1) -rw 打开任务弹窗，点击本任务名行
-        self.war3.send_msg(command_cfg.get("task_query", "-rw"), stop_event=self._stop_event)
-        self._interruptible_wait(popup_cfg.get("open_wait_time", 0.5))
-        if not _click_text(area, self._task_label, "任务名"):
-            self._close_task_popup(gt)
-            return False
-        # 2) 弹出的确认窗口与任务弹窗同区域，点击"放弃"按钮
-        if not _click_text(area, popup_cfg.get("abandon_keyword", "放弃"), "放弃按钮"):
-            self._close_task_popup(gt)
-            return False
-        # 3) 关闭残留的任务弹窗
-        self._close_task_popup(gt)
-        return True
-
-    def _close_task_popup(self, gt: float):
-        """关闭任务弹窗：按 Escape（弹窗无 X 按钮）。"""
-        self.dm.key_press_char("Escape")
-        self._interruptible_wait(gt)
-
     # ── 路线清怪 ──────────────────────────────────────────
 
     def _clear_route(self) -> bool:
         """沿路线点推进，后台 OCR 实时检测"已完成"。
 
+        若上次 -rw 已显示目标完成但提交未确认，本轮只回 NPC 补提交，不重走杀怪路线。
+
         中途检测到完成时，不再按路线依次走，立刻执行最后一个路线点（回 NPC 附近，
         不中断、走完整等待时间）以自动提交；路线正常走完则最后一点已执行，无需再走。
         """
+        if self.state.objective_complete:
+            logger.info(f"{self._task_label}目标已完成，直接回 NPC 补提交")
+            self._walk_to_npc()
+            return True
+
         complete_text = (
             self.combat.cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
         )
@@ -268,6 +221,7 @@ class AtomicTaskBase:
                 self.dm.key_press_char("F1")
                 self._interruptible_wait(gt)
                 try:
+                    first_kill = bool(pt.get("first_kill"))
                     self.war3.move_to_minimap_point(
                         pt.get("mini_coords"),
                         pt.get("coords"),
@@ -276,19 +230,27 @@ class AtomicTaskBase:
                         stop_event=combined_event,
                     )
                     self._on_point_arrival(pt, complete_event)
+                    if first_kill:
+                        # 点位 hard wait 与动作完成后再记录，作为真实击杀完成时间的保守上界；
+                        # 不能用开始前往该点的时间，否则会比真实击杀时间偏早。
+                        self.state.interval_start_at = time.time()
+                        logger.debug(f"{self._task_label}第一个杀怪点执行完成，记录任务间隔起点")
                 except StopTaskError:
                     if self._stop_event is not None and self._stop_event.is_set():
                         raise  # 用户停止，向上传播
-                    break  # complete_event 触发，正常中断去提交任务
+                    # 完成事件说明怪物目标已经达成；中断时刻晚于或等于真实击杀完成时间，
+                    # 可作为下一轮间隔的保守起点。
+                    if pt.get("first_kill"):
+                        self.state.interval_start_at = time.time()
+                        logger.debug(f"{self._task_label}完成提示中断首杀点，记录保守任务间隔起点")
+                    break
 
-            # 若路线走完仍未检测到完成，兜底等待（也响应停止）
+            # 屏幕完成提示只用于提前中断路线；未检测到不代表失败。
+            # 是否完成必须以回 NPC 后的 -rw 弹窗状态为准，因此仍继续返回 NPC 提交验证。
             if not complete_event.is_set():
-                timeout = self.cfg.get("route_complete_timeout", 120)
-                if not combined_event.wait(timeout=timeout):
-                    logger.error("路线走完仍未检测到完成提示")
-                    return False
+                logger.warning("路线走完仍未检测到完成提示，继续回 NPC 用 -rw 验证")
 
-            # 检测到完成后，确保回到最后一个路线点（NPC 附近）以自动提交任务
+            # 确保回到最后一个路线点（NPC 附近）以自动提交任务
             # （移动可能被 complete_event 中断，英雄未必已到达末点）
             if points:
                 last_pt = points[-1]
@@ -308,6 +270,43 @@ class AtomicTaskBase:
                 self.monitor.unwatch(complete_event)
             else:
                 self.war3.stop_text_watcher(complete_event)
+
+    def _walk_to_npc(self) -> None:
+        """走到任务 NPC 附近（用于自动提交）。"""
+        npc = self._npc
+        coords = npc["coords"]
+        offset = npc.get("walk_offset", [0, 0])
+        gt = self.combat.war3_cfg["general_time"]
+        self.dm.key_press_char("F1")
+        self._interruptible_wait(gt)
+        approach = self.cfg.get("approach", {})
+        wait_time = self.walk_time if self.walk_time is not None else approach.get("walk_time", 5)
+        self.war3.move_to_minimap_point(
+            npc["mini_coords"],
+            [coords[0] + offset[0], coords[1] + offset[1]],
+            mode=approach.get("walk_mode", 1),
+            wait_time=wait_time,
+            stop_event=self._stop_event,
+        )
+
+    def _verify_submission(self, hwnd) -> bool:
+        """交任务后用 -rw 验证：任务行消失才算本次成功并计数。"""
+        inspector = self._popup_inspector()
+        lines = inspector.query_lines(hwnd)
+        if lines is None:
+            logger.warning(f"{self._task_label}提交后 -rw 查询失败，本次不计成功")
+            return False
+
+        status = inspector.status_for(lines, self._task_label)
+        if status == "absent":
+            self.state.mark_submitted()
+            return True
+
+        self.state.mark_unsubmitted(objective_complete=(status == "complete"))
+        progress = inspector.progress_for(lines, self._task_label)
+        progress_text = f"，进度 {progress[0]}/{progress[1]}" if progress else ""
+        logger.warning(f"{self._task_label}提交后仍在 -rw 弹窗中（状态 {status}{progress_text}），本次不计成功")
+        return False
 
 
 class _CombinedEvent:

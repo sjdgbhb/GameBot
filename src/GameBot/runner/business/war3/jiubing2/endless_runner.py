@@ -143,7 +143,7 @@ class EndlessRunner:
         progress_callback = getattr(task, "_progress_callback", None) or (lambda text: None)
         path_points = endless_cfg["points"]
         max_level = endless_cfg["max_level"]
-        total_games = endless_cfg.get("games")
+        total_games = endless_cfg.get("loop", {}).get("count")
         is_multi = total_games is not None
         for floor in range(endless_cfg["min_level"], max_level + 1):
             logger.info(f"开始清理无尽第 {floor} 层...")
