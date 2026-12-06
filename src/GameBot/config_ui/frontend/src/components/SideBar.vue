@@ -181,7 +181,7 @@ function goModule(m: MenuModule) {
 .panel.collapsed :deep(.group-items) { display: none; }
 .panel.collapsed :deep(.group-head) { padding: 2px 4px 5px; }
 .panel.collapsed :deep(.plan-row) { padding: 6px 4px; }
-.panel.collapsed :deep(.plan-line1) { gap: 0; }
+.panel.collapsed :deep(.plan-line1) { gap: 0; padding-right: 0; }
 /* 窄条态选中组可见：橙字 + 淡橙底 + 左缘橙条 */
 .panel.collapsed :deep(.group-head.has-active) {
   background: rgba(232,163,61,.12);

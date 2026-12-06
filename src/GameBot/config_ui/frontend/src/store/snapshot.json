@@ -74,6 +74,19 @@
    "name": "宠物食物",
    "cd": 0,
    "need_target": false
+  },
+  {
+   "id": 10,
+   "key": "kami_village_scroll",
+   "name": "卡米村传送卷轴",
+   "cd": 32,
+   "delay": 4,
+   "landing": "kami_village.kami_landing",
+   "todo": [
+    "cd",
+    "delay"
+   ],
+   "need_target": false
   }
  ],
  "heroes": {
@@ -798,7 +811,7 @@
     },
     {
      "slot": 1,
-     "item": "水晶"
+     "item_id": 8
     },
     {
      "slot": 2,
@@ -1365,6 +1378,64 @@
    "name": "风龙"
   }
  ],
+ "atomic_tasks": [
+  {
+   "key": "black_magic",
+   "name": "黑魔",
+   "scene_key": "forest_city",
+   "route": "black_magic",
+   "npc_anchor": "druid_high_priest"
+  },
+  {
+   "key": "blackstone_gate_harassment",
+   "name": "城门骚扰",
+   "scene_key": "blackstone_city",
+   "route": "blackstone_gate_harassment",
+   "npc_anchor": "guard_captain"
+  },
+  {
+   "key": "crystal_mining",
+   "name": "水晶矿区",
+   "scene_key": "blackstone_city",
+   "route": "crystal_mining",
+   "npc_anchor": "crystal_mining_leader"
+  },
+  {
+   "key": "little_flame_snake",
+   "name": "小炎蛇（LV4）",
+   "scene_key": "kami_village",
+   "route": "little_flame_snake",
+   "npc_anchor": ""
+  },
+  {
+   "key": "quick_demolition",
+   "name": "快速爆破",
+   "scene_key": "blackstone_city",
+   "route": "crystal_mining",
+   "npc_anchor": "crystal_mining_leader"
+  },
+  {
+   "key": "snake_egg",
+   "name": "蛇蛋",
+   "scene_key": "kami_village",
+   "route": "venomous_snake",
+   "npc_anchor": ""
+  },
+  {
+   "key": "swift_beast",
+   "name": "迅猛野兽",
+   "scene_key": "forest_city",
+   "route": "swift_beast",
+   "npc_anchor": "diana"
+  },
+  {
+   "key": "venomous_snake",
+   "name": "毒蛇",
+   "scene_key": "kami_village",
+   "route": "venomous_snake",
+   "npc_anchor": ""
+  }
+ ],
  "game": {
   "difficulty_keywords": [
    "普通",
@@ -1383,9 +1454,9 @@
    "hero_name": "异界之人",
    "view": {
     "name": "多局无尽",
+    "route": "endless_main",
     "min_level": 15,
     "max_level": 46,
-    "loop_interval_time": 5,
     "refresh_timer": 20,
     "use_shard_floor": 20,
     "drink_floor": 20,
@@ -1409,7 +1480,11 @@
       "skill": "舰队信标"
      }
     ],
-    "route": "endless_main",
+    "description": "循环进行多局无尽模式，每局按配置难度和层数挂机。",
+    "loop": {
+     "interval": 5,
+     "count": 8
+    },
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
@@ -1741,7 +1816,7 @@
       "actions": [
        {
         "type": "item",
-        "item": "水晶"
+        "item_id": 8
        },
        {
         "type": "msg",
@@ -1807,7 +1882,6 @@
       "walk_mode": 0
      }
     ],
-    "games": 8,
     "difficulty": "普通",
     "wait_time": 180
    },
@@ -1826,7 +1900,7 @@
      },
      {
       "slot": 1,
-      "item": "水晶"
+      "item_id": 8
      },
      {
       "slot": 2,
@@ -2025,9 +2099,9 @@
    "hero_name": "异界之人",
    "view": {
     "name": "局内无尽",
+    "route": "endless_main",
     "min_level": 15,
     "max_level": 46,
-    "loop_interval_time": 5,
     "refresh_timer": 20,
     "use_shard_floor": 20,
     "drink_floor": 20,
@@ -2051,7 +2125,10 @@
       "skill": "舰队信标"
      }
     ],
-    "route": "endless_main",
+    "description": "在单局无尽模式内按楼层循环推进、补给并挑战 Boss。",
+    "loop": {
+     "interval": 5
+    },
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
@@ -2383,7 +2460,7 @@
       "actions": [
        {
         "type": "item",
-        "item": "水晶"
+        "item_id": 8
        },
        {
         "type": "msg",
@@ -2465,7 +2542,7 @@
      },
      {
       "slot": 1,
-      "item": "水晶"
+      "item_id": 8
      },
      {
       "slot": 2,
@@ -2695,13 +2772,16 @@
      }
     ],
     "route": "patrol_strange_land_right",
+    "respawn_type": "normal",
     "mouse_avoid_pos": [
      200,
      200
     ],
     "feed_only_interval": 10,
-    "patrol": {
-     "rounds": 0
+    "description": "沿巡逻路线循环刷装备，拾取目标物品并按需喂养宠物。",
+    "skills": [],
+    "loop": {
+     "count": 0
     },
     "points": [
      {
@@ -2715,7 +2795,8 @@
        396
       ],
       "time": 3,
-      "walk_mode": 1
+      "walk_mode": 1,
+      "first_kill": true
      },
      {
       "desc": "鱼人沙滩右侧房子",
@@ -2824,7 +2905,7 @@
     ]
    },
    "bind_mode": {
-    "war3": "foreground",
+    "war3": "background",
     "kk": "foreground"
    },
    "hero": {
@@ -2858,14 +2939,13 @@
    "hero_name": "",
    "view": {
     "name": "钓鱼",
-    "max_times": 50,
-    "fishing_interval_time": 0.1,
     "clear_nearby_probability": 0,
     "hook_coords": [
      943,
      520
     ],
     "is_test_check": false,
+    "description": "在鱼点循环抛竿，检测中钩后收竿并统计次数。",
     "check": {
      "red_period": 3.0,
      "hook_count_jump": 20,
@@ -2879,11 +2959,15 @@
      "hook_color": "ff0000",
      "hook_check_interval": 0.005,
      "hook_timeout": 8
+    },
+    "loop": {
+     "count": 50,
+     "interval": 0.1
     }
    },
    "bind_mode": {
     "war3": "background",
-    "kk": "background"
+    "kk": "foreground"
    },
    "hero": {
     "name": "",
@@ -2908,12 +2992,14 @@
    "hero_name": "",
    "view": {
     "name": "升级圣痕",
-    "npc_walk_mode": 2,
-    "npc_walk_time": 1,
-    "accept_timeout": 8,
-    "route_complete_timeout": 120,
-    "combat_mode": "auto_attack",
     "route": "upgrade_stigmata",
+    "respawn_type": "normal",
+    "npc_anchor": "crystal_mining_leader",
+    "description": "循环前往圣痕升级点执行升级，并根据结果文本判定成败。",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
     "points": [
      {
       "desc": "走到圣痕NPC",
@@ -2929,7 +3015,7 @@
       "time": 5
      },
      {
-      "desc": "返回守卫队长",
+      "desc": "返回守卫队长（本路线的任务NPC）",
       "mini_coords": [
        254,
        867
@@ -2946,8 +3032,144 @@
     "fail_text": "失败",
     "result_timeout": 8,
     "result_check_interval": 0.5,
-    "loop_interval_time": 1.0,
     "clear_nearby_probability": 0.3,
+    "opportunity": {
+     "atomic_task": "blackstone_gate_harassment",
+     "route": "blackstone_gate_harassment",
+     "points": [
+      {
+       "desc": "小道入口附近",
+       "mini_coords": [
+        173,
+        828
+       ],
+       "coords": [
+        1158,
+        314
+       ],
+       "walk_mode": 1,
+       "time": 12,
+       "first_kill": true
+      },
+      {
+       "desc": "石拱门",
+       "mini_coords": [
+        173,
+        828
+       ],
+       "coords": [
+        767,
+        140
+       ],
+       "walk_mode": 1,
+       "time": 4
+      },
+      {
+       "desc": "石拱门（避免怪物睡着无法自动攻击）",
+       "mini_coords": [
+        173,
+        828
+       ],
+       "coords": [
+        600,
+        249
+       ],
+       "walk_mode": 1,
+       "time": 2
+      },
+      {
+       "desc": "小道出口内",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        1010,
+        341
+       ],
+       "walk_mode": 1,
+       "time": 9
+      },
+      {
+       "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        1081,
+        503
+       ],
+       "walk_mode": 1,
+       "time": 3
+      },
+      {
+       "desc": "小道出口外",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        690,
+        383
+       ],
+       "walk_mode": 1,
+       "time": 5
+      },
+      {
+       "desc": "裂隙传送口左方",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        191,
+        234
+       ],
+       "walk_mode": 1,
+       "time": 6
+      },
+      {
+       "desc": "裂隙传送口下方",
+       "mini_coords": [
+        105,
+        813
+       ],
+       "coords": [
+        476,
+        519
+       ],
+       "walk_mode": 1,
+       "time": 5
+      },
+      {
+       "desc": "裂隙上方叉口",
+       "mini_coords": [
+        137,
+        807
+       ],
+       "coords": [
+        910,
+        336
+       ],
+       "walk_mode": 1,
+       "time": 6
+      },
+      {
+       "desc": "黑石城守卫队长附近（交/接任务）",
+       "mini_coords": [
+        252,
+        866
+       ],
+       "coords": [
+        969,
+        406
+       ],
+       "walk_mode": 0,
+       "time": 24
+      }
+     ]
+    },
     "term_short": {
      "物理攻击": "物攻",
      "生命值": "生命",
@@ -2966,6 +3188,9 @@
      "core": "核心",
      "middle": "中位",
      "lower": "下位"
+    },
+    "loop": {
+     "interval": 1.0
     }
    },
    "bind_mode": {
@@ -2991,13 +3216,10 @@
    "view": {
     "name": "圣骑士风龙",
     "description": "圣骑士风龙挂机：检测技能图标就绪即施放，冷却自动跳过。",
-    "npc_walk_mode": 2,
-    "npc_walk_time": 1,
     "pet_feed_interval": 100,
     "boss_open_timeout": 10,
     "boss_reopen_timeout": 10,
     "open_boss": true,
-    "max_times": 10,
     "boss_alive_text": "风神的幻影",
     "boss_alive_timeout": 5,
     "boss_alive_interval": 1,
@@ -3005,9 +3227,13 @@
      200,
      200
     ],
+    "mouse_avoid_wait": 0.15,
+    "rift_click_wait": 1.0,
     "ready_delay": 1,
     "cast_settle": 0.5,
     "poll_interval": 0.2,
+    "gray_confirm_delay": 0.06,
+    "cast_watch_interval": 0.05,
     "cast_confirm_time": 3,
     "f1_min_interval": 1,
     "reselect_idle_time": 10,
@@ -3031,7 +3257,14 @@
      {
       "skill": "神圣复仇"
      }
-    ]
+    ],
+    "loop": {
+     "count": 10
+    },
+    "approach": {
+     "walk_mode": 2,
+     "walk_time": 1
+    }
    },
    "bind_mode": {
     "war3": "background",
@@ -3116,6 +3349,82 @@
     "shard": {}
    }
   },
+  "wind_dragon": {
+   "task": "war3.jiubing2.tasks.wind_dragon.wind_dragon",
+   "name": "风龙挂机",
+   "hero_key": "mk",
+   "hero_name": "山丘之王",
+   "view": {
+    "name": "风龙挂机",
+    "description": "风龙挂机：检测技能图标就绪即施放，冷却自动跳过。",
+    "pet_feed_interval": 100,
+    "ready_delay": 1,
+    "cast_settle": 0.5,
+    "poll_interval": 0.2,
+    "gray_confirm_delay": 0.06,
+    "cast_watch_interval": 0.05,
+    "cast_confirm_time": 3,
+    "reselect_idle_time": 10,
+    "icon_sim": 0.95,
+    "icon_delta_color": "101010",
+    "icon_search_half": [
+     40,
+     30
+    ],
+    "cast_target_coords": [
+     595,
+     921
+    ],
+    "skills": [
+     {
+      "skill": "雷霆之怒"
+     },
+     {
+      "skill": "毁灭狂暴"
+     }
+    ]
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "山丘之王",
+    "floor_key": "P",
+    "load_save": "-load1",
+    "inventory": [
+     {
+      "slot": 4,
+      "item_id": 9
+     }
+    ],
+    "skills": [
+     {
+      "id": 0,
+      "desc": "岩石形态",
+      "key": "Q",
+      "target_type": "self"
+     },
+     {
+      "id": 1,
+      "desc": "雷霆之怒",
+      "key": "Q",
+      "target_type": "self",
+      "image": "mk_skill_q_thunder.bmp"
+     },
+     {
+      "id": 2,
+      "desc": "毁灭狂暴",
+      "key": "T",
+      "target_type": "self",
+      "image": "mk_skill_t_rampage.bmp"
+     }
+    ],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
   "game_count": {
    "task": "war3.jiubing2.tasks.others.game_count",
    "name": "刷局数",
@@ -3123,10 +3432,13 @@
    "hero_name": "",
    "view": {
     "name": "刷局数",
-    "games": 100,
     "idle_time": 630,
-    "loop_interval_time": 5,
-    "difficulty": "普通"
+    "difficulty": "普通",
+    "description": "循环创建并开始九种兵器2对局，挂满时长后退出以刷账号局数。",
+    "loop": {
+     "count": 100,
+     "interval": 5
+    }
    },
    "bind_mode": {
     "war3": "background",
@@ -3150,12 +3462,13 @@
    "hero_name": "",
    "view": {
     "name": "定时退出",
-    "quit_time": "2026-04-21 05:01:00",
-    "in_game_wait": 120
+    "quit_time": "",
+    "in_game_wait": 120,
+    "description": "进入对局后等待指定时长，然后退出游戏。"
    },
    "bind_mode": {
     "war3": "background",
-    "kk": "background"
+    "kk": "foreground"
    },
    "hero": {
     "name": "",
@@ -3175,15 +3488,17 @@
    "hero_name": "",
    "view": {
     "name": "每日声望",
-    "npc_walk_mode": 2,
-    "npc_walk_time": 5,
-    "accept_timeout": 8,
-    "route_complete_timeout": 120,
-    "combat_mode": "auto_attack",
-    "route": "swift_beast",
+    "route": "black_magic",
+    "respawn_type": "normal",
+    "npc_anchor": "druid_high_priest",
+    "description": "依次完成黑石城与森之城每日声望，直到达到各城目标声望。",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
     "points": [
      {
-      "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+      "desc": "黑魔所在位置（TODO 未实测）",
       "mini_coords": [
        252,
        818
@@ -3193,7 +3508,8 @@
        387
       ],
       "walk_mode": 1,
-      "time": 60
+      "time": 45,
+      "first_kill": true
      },
      {
       "desc": "月之女祭司狄安娜附近（交/接任务）",
@@ -3206,29 +3522,417 @@
        532
       ],
       "walk_mode": 0,
-      "time": 30
+      "time": 20
      }
     ],
-    "enable_blackstone": true,
-    "enable_forest": true,
     "clear_nearby_probability": 0.3,
-    "blackstone": {
-     "name": "每日黑石城声望",
-     "progress_label": "黑石城",
-     "target_reputation": 150,
-     "reputation_per_run": 5,
-     "loop_interval_time": 1.5
-    },
-    "forest": {
-     "name": "每日森之城声望",
-     "progress_label": "森之城",
-     "target_reputation": 150,
-     "reputation_per_run": 10,
-     "loop_interval_time": 50
+    "skills": [],
+    "orchestration": {
+     "transfer_to_forest": {
+      "enabled": true,
+      "destination": "forest_city.*"
+     },
+     "blackstone": {
+      "enabled": true,
+      "selected": "gate_harassment",
+      "name": "每日黑石城声望",
+      "progress_label": "黑石城",
+      "target_reputation": 150,
+      "reputation_per_run": 5,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "gate_harassment",
+        "label": "城门骚扰",
+        "atomic_tasks": [
+         {
+          "key": "blackstone_gate_harassment",
+          "walk_time": 1,
+          "name": "城门骚扰"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "blackstone_gate_harassment",
+          "tasks": [
+           "blackstone_gate_harassment"
+          ],
+          "points": [
+           {
+            "desc": "小道入口附近",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 12,
+            "first_kill": true
+           },
+           {
+            "desc": "石拱门",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             767,
+             140
+            ],
+            "walk_mode": 1,
+            "time": 4
+           },
+           {
+            "desc": "石拱门（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             600,
+             249
+            ],
+            "walk_mode": 1,
+            "time": 2
+           },
+           {
+            "desc": "小道出口内",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1010,
+             341
+            ],
+            "walk_mode": 1,
+            "time": 9
+           },
+           {
+            "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1081,
+             503
+            ],
+            "walk_mode": 1,
+            "time": 3
+           },
+           {
+            "desc": "小道出口外",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             690,
+             383
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙传送口左方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             191,
+             234
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "裂隙传送口下方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             476,
+             519
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙上方叉口",
+            "mini_coords": [
+             137,
+             807
+            ],
+            "coords": [
+             910,
+             336
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "黑石城守卫队长附近（交/接任务）",
+            "mini_coords": [
+             252,
+             866
+            ],
+            "coords": [
+             969,
+             406
+            ],
+            "walk_mode": 0,
+            "time": 24
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "key": "mining_demolition",
+        "label": "水晶矿区+快速爆破",
+        "atomic_tasks": [
+         {
+          "key": "crystal_mining",
+          "walk_time": 1,
+          "name": "水晶矿区"
+         },
+         {
+          "key": "quick_demolition",
+          "walk_time": 1,
+          "name": "快速爆破"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "crystal_mining",
+          "tasks": [
+           "crystal_mining",
+           "quick_demolition"
+          ],
+          "points": [
+           {
+            "desc": "水晶矿区杀怪区域（TODO 未实测）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 20,
+            "first_kill": true
+           },
+           {
+            "desc": "水晶矿区负责人附近（交/接任务）",
+            "mini_coords": [
+             123,
+             920
+            ],
+            "coords": [
+             972,
+             404
+            ],
+            "walk_mode": 0,
+            "time": 10
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "forest": {
+      "enabled": true,
+      "selected": "swift_beast",
+      "name": "每日森之城声望",
+      "progress_label": "森之城",
+      "target_reputation": 150,
+      "reputation_per_run": 10,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "swift_beast",
+        "label": "迅猛野兽",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast",
+          "tasks": [
+           "swift_beast"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 60,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 30
+           }
+          ]
+         }
+        ],
+        "name": "迅猛野兽"
+       },
+       {
+        "key": "black_magic",
+        "label": "黑魔",
+        "atomic_tasks": [
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "black_magic",
+          "tasks": [
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "黑魔所在位置（TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 45,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 20
+           }
+          ]
+         }
+        ],
+        "name": "黑魔"
+       },
+       {
+        "key": "swift_beast_black_magic",
+        "label": "迅猛野兽+黑魔",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         },
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast_black_magic",
+          "tasks": [
+           "swift_beast",
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 40,
+            "first_kill": true
+           },
+           {
+            "desc": "黑魔区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             900,
+             420
+            ],
+            "walk_mode": 1,
+            "time": 30
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 25
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     }
    },
    "bind_mode": {
-    "war3": "foreground",
+    "war3": "background",
     "kk": "foreground"
    },
    "hero": {
@@ -3249,20 +3953,22 @@
   },
   "ingame_special": {
    "task": "war3.jiubing2.tasks.festival.ingame_special",
-   "name": "局内特殊任务",
+   "name": "声望钓鱼",
    "hero_key": null,
    "hero_name": "",
    "view": {
-    "name": "局内特殊任务",
-    "npc_walk_mode": 2,
-    "npc_walk_time": 5,
-    "accept_timeout": 8,
-    "route_complete_timeout": 120,
-    "combat_mode": "auto_attack",
-    "route": "swift_beast",
+    "name": "声望钓鱼",
+    "route": "black_magic",
+    "respawn_type": "normal",
+    "npc_anchor": "druid_high_priest",
+    "description": "每日声望（黑石城、森之城）→ 所选钓鱼点钓鱼",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
+    },
     "points": [
      {
-      "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+      "desc": "黑魔所在位置（TODO 未实测）",
       "mini_coords": [
        252,
        818
@@ -3272,7 +3978,8 @@
        387
       ],
       "walk_mode": 1,
-      "time": 60
+      "time": 45,
+      "first_kill": true
      },
      {
       "desc": "月之女祭司狄安娜附近（交/接任务）",
@@ -3285,28 +3992,438 @@
        532
       ],
       "walk_mode": 0,
-      "time": 30
+      "time": 20
      }
     ],
-    "enable_blackstone": true,
-    "enable_forest": true,
     "clear_nearby_probability": 0,
-    "blackstone": {
-     "name": "每日黑石城声望",
-     "progress_label": "黑石城",
-     "target_reputation": 150,
-     "reputation_per_run": 5,
-     "loop_interval_time": 1.5
+    "skills": [],
+    "orchestration": {
+     "transfer_to_forest": {
+      "enabled": true,
+      "destination": "forest_city.*"
+     },
+     "blackstone": {
+      "enabled": true,
+      "selected": "gate_harassment",
+      "name": "每日黑石城声望",
+      "progress_label": "黑石城",
+      "target_reputation": 150,
+      "reputation_per_run": 5,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "gate_harassment",
+        "label": "城门骚扰",
+        "atomic_tasks": [
+         {
+          "key": "blackstone_gate_harassment",
+          "walk_time": 1,
+          "name": "城门骚扰"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "blackstone_gate_harassment",
+          "tasks": [
+           "blackstone_gate_harassment"
+          ],
+          "points": [
+           {
+            "desc": "小道入口附近",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 12,
+            "first_kill": true
+           },
+           {
+            "desc": "石拱门",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             767,
+             140
+            ],
+            "walk_mode": 1,
+            "time": 4
+           },
+           {
+            "desc": "石拱门（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             600,
+             249
+            ],
+            "walk_mode": 1,
+            "time": 2
+           },
+           {
+            "desc": "小道出口内",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1010,
+             341
+            ],
+            "walk_mode": 1,
+            "time": 9
+           },
+           {
+            "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             1081,
+             503
+            ],
+            "walk_mode": 1,
+            "time": 3
+           },
+           {
+            "desc": "小道出口外",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             690,
+             383
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙传送口左方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             191,
+             234
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "裂隙传送口下方",
+            "mini_coords": [
+             105,
+             813
+            ],
+            "coords": [
+             476,
+             519
+            ],
+            "walk_mode": 1,
+            "time": 5
+           },
+           {
+            "desc": "裂隙上方叉口",
+            "mini_coords": [
+             137,
+             807
+            ],
+            "coords": [
+             910,
+             336
+            ],
+            "walk_mode": 1,
+            "time": 6
+           },
+           {
+            "desc": "黑石城守卫队长附近（交/接任务）",
+            "mini_coords": [
+             252,
+             866
+            ],
+            "coords": [
+             969,
+             406
+            ],
+            "walk_mode": 0,
+            "time": 24
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "key": "mining_demolition",
+        "label": "水晶矿区+快速爆破",
+        "atomic_tasks": [
+         {
+          "key": "crystal_mining",
+          "walk_time": 1,
+          "name": "水晶矿区"
+         },
+         {
+          "key": "quick_demolition",
+          "walk_time": 1,
+          "name": "快速爆破"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "crystal_mining",
+          "tasks": [
+           "crystal_mining",
+           "quick_demolition"
+          ],
+          "points": [
+           {
+            "desc": "水晶矿区杀怪区域（TODO 未实测）",
+            "mini_coords": [
+             173,
+             828
+            ],
+            "coords": [
+             1158,
+             314
+            ],
+            "walk_mode": 1,
+            "time": 20,
+            "first_kill": true
+           },
+           {
+            "desc": "水晶矿区负责人附近（交/接任务）",
+            "mini_coords": [
+             123,
+             920
+            ],
+            "coords": [
+             972,
+             404
+            ],
+            "walk_mode": 0,
+            "time": 10
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "forest": {
+      "enabled": true,
+      "selected": "swift_beast",
+      "name": "每日森之城声望",
+      "progress_label": "森之城",
+      "target_reputation": 150,
+      "reputation_per_run": 10,
+      "loop": {
+       "interval": 1.5
+      },
+      "variants": [
+       {
+        "key": "swift_beast",
+        "label": "迅猛野兽",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast",
+          "tasks": [
+           "swift_beast"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 60,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 30
+           }
+          ]
+         }
+        ],
+        "name": "迅猛野兽"
+       },
+       {
+        "key": "black_magic",
+        "label": "黑魔",
+        "atomic_tasks": [
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "black_magic",
+          "tasks": [
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "黑魔所在位置（TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 45,
+            "first_kill": true
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 20
+           }
+          ]
+         }
+        ],
+        "name": "黑魔"
+       },
+       {
+        "key": "swift_beast_black_magic",
+        "label": "迅猛野兽+黑魔",
+        "atomic_tasks": [
+         {
+          "key": "swift_beast",
+          "walk_time": 1,
+          "name": "迅猛野兽"
+         },
+         {
+          "key": "black_magic",
+          "walk_time": 1,
+          "name": "黑魔"
+         }
+        ],
+        "route_segments": [
+         {
+          "route": "swift_beast_black_magic",
+          "tasks": [
+           "swift_beast",
+           "black_magic"
+          ],
+          "points": [
+           {
+            "desc": "迅猛野兽区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             948,
+             387
+            ],
+            "walk_mode": 1,
+            "time": 40,
+            "first_kill": true
+           },
+           {
+            "desc": "黑魔区域（组合路线，TODO 未实测）",
+            "mini_coords": [
+             252,
+             818
+            ],
+            "coords": [
+             900,
+             420
+            ],
+            "walk_mode": 1,
+            "time": 30
+           },
+           {
+            "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "mini_coords": [
+             230,
+             986
+            ],
+            "coords": [
+             936,
+             532
+            ],
+            "walk_mode": 0,
+            "time": 25
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "reputation": {
+      "enabled": true
+     },
+     "fishing": {
+      "enabled": true,
+      "selected": "forest_city",
+      "spots": [
+       {
+        "key": "menethil",
+        "label": "米奈希尔钓鱼点",
+        "destination": "menethil.fishing_spot"
+       },
+       {
+        "key": "forest_city",
+        "label": "森之城钓鱼点",
+        "destination": "forest_city.fishing_spot"
+       },
+       {
+        "key": "kami_village",
+        "label": "卡米村钓鱼点",
+        "destination": "kami_village.fishing_spot"
+       }
+      ]
+     }
     },
-    "forest": {
-     "name": "每日森之城声望",
-     "progress_label": "森之城",
-     "target_reputation": 150,
-     "reputation_per_run": 10,
-     "loop_interval_time": 50
-    },
-    "max_times": 50,
-    "fishing_interval_time": 0.1,
     "hook_coords": [
      943,
      520
@@ -3326,19 +4443,28 @@
      "hook_check_interval": 0.005,
      "hook_timeout": 8
     },
-    "description": "每日声望（黑石+森之城）→ 森之城鱼点钓鱼",
-    "enable_reputation": true,
-    "enable_fishing": true
+    "loop": {
+     "count": 50,
+     "interval": 0.1
+    }
    },
    "bind_mode": {
     "war3": "background",
-    "kk": "background"
+    "kk": "foreground"
    },
    "hero": {
     "name": "",
     "floor_key": "",
     "load_save": "",
     "inventory": [
+     {
+      "slot": 0,
+      "item_id": 4
+     },
+     {
+      "slot": 1,
+      "item_id": 10
+     },
      {
       "slot": 3,
       "item_id": 7
@@ -3361,223 +4487,227 @@
    "hero_name": "异界之人",
    "view": {
     "name": "个人任务成就",
-    "npc_walk_mode": 0,
-    "npc_walk_time": 1,
-    "respawn_time": 300,
-    "cooldown_start": "kill",
-    "accept_timeout": 8,
-    "route_complete_timeout": 50,
-    "route": "personal",
-    "hero_skills": {
-     "hxd": {}
+    "respawn_type": "boss",
+    "description": "编排卡米村毒蛇、蛇蛋、小炎蛇任务，按组合路线循环完成个人任务成就。",
+    "approach": {
+     "walk_mode": 0,
+     "walk_time": 1
     },
-    "points": [
-     {
-      "desc": "农场上部",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1302,
-       244
-      ],
-      "walk_mode": 0,
-      "time": 3,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "毒蛇1",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1400,
-       210
-      ],
-      "walk_mode": 1,
-      "time": 1,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ],
-      "kill_start": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "毒蛇2",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1261,
-       337
-      ],
-      "walk_mode": 1,
-      "time": 1,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "毒蛇3",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1443,
-       373
-      ],
-      "walk_mode": 1,
-      "time": 1,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "农场下部",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1299,
-       502
-      ],
-      "walk_mode": 1,
-      "time": 2,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "毒蛇4",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1156,
-       483
-      ],
-      "walk_mode": 1,
-      "time": 1,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "毒蛇5",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1400,
-       560
-      ],
-      "walk_mode": 1,
-      "time": 1,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "毒蛇6",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1394,
-       704
-      ],
-      "walk_mode": 1,
-      "time": 1,
-      "task": [
-       "venomous_snake",
-       "snake_egg"
-      ]
-     },
-     {
-      "desc": "农场下部入口小道",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       875,
-       658
-      ],
-      "walk_mode": 1,
-      "time": 2,
-      "task": [
-       "venomous_snake",
-       "snake_egg",
-       "little_flame_snake"
-      ]
-     },
-     {
-      "desc": "小炎蛇",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       537,
-       630
-      ],
-      "walk_mode": 1,
-      "time": 10,
-      "task": "little_flame_snake",
-      "kill_start": [
-       "little_flame_snake"
-      ]
-     },
-     {
-      "desc": "村民杰菲特附近",
-      "mini_coords": [
-       332,
-       845
-      ],
-      "coords": [
-       1046,
-       245
-      ],
-      "walk_mode": 2,
-      "time": 4
-     }
-    ],
-    "task_times": 4150,
-    "loop_interval_time": 1.5,
     "clear_nearby_probability": 0.15,
-    "atomic_tasks": [
-     {
-      "key": "venomous_snake",
-      "walk_time": 2
-     },
-     {
-      "key": "snake_egg",
-      "walk_time": 2
-     },
-     {
-      "key": "little_flame_snake",
-      "walk_time": 2
-     }
-    ]
+    "skills": [],
+    "loop": {
+     "count": 4150,
+     "interval": 1.5
+    },
+    "orchestration": {
+     "atomic_tasks": [
+      {
+       "key": "venomous_snake",
+       "walk_time": 2,
+       "name": "毒蛇"
+      },
+      {
+       "key": "snake_egg",
+       "walk_time": 2,
+       "name": "蛇蛋"
+      },
+      {
+       "key": "little_flame_snake",
+       "walk_time": 2,
+       "name": "小炎蛇（LV4）"
+      }
+     ],
+     "route_segments": [
+      {
+       "route": "venomous_snake",
+       "tasks": [
+        "venomous_snake",
+        "snake_egg"
+       ],
+       "points": [
+        {
+         "desc": "农场上部",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1302,
+          244
+         ],
+         "walk_mode": 0,
+         "time": 3
+        },
+        {
+         "desc": "毒蛇1",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1400,
+          210
+         ],
+         "walk_mode": 1,
+         "time": 1,
+         "first_kill": true
+        },
+        {
+         "desc": "毒蛇2",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1261,
+          337
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "毒蛇3",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1443,
+          373
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "农场下部",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1299,
+          502
+         ],
+         "walk_mode": 1,
+         "time": 3
+        },
+        {
+         "desc": "毒蛇4",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1156,
+          483
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "毒蛇5",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1400,
+          560
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "毒蛇6",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1394,
+          704
+         ],
+         "walk_mode": 1,
+         "time": 1
+        },
+        {
+         "desc": "农场下部入口小道",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          875,
+          658
+         ],
+         "walk_mode": 1,
+         "time": 2
+        },
+        {
+         "desc": "村民杰菲特附近",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1046,
+          245
+         ],
+         "walk_mode": 2,
+         "time": 2
+        }
+       ]
+      },
+      {
+       "route": "little_flame_snake",
+       "tasks": [
+        "little_flame_snake"
+       ],
+       "points": [
+        {
+         "desc": "农场下部入口小道",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          875,
+          658
+         ],
+         "walk_mode": 1,
+         "time": 3
+        },
+        {
+         "desc": "小炎蛇",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          537,
+          630
+         ],
+         "walk_mode": 1,
+         "time": 10,
+         "first_kill": true
+        },
+        {
+         "desc": "村民杰菲特附近",
+         "mini_coords": [
+          332,
+          845
+         ],
+         "coords": [
+          1046,
+          245
+         ],
+         "walk_mode": 1,
+         "time": 10
+        }
+       ]
+      }
+     ]
+    }
    },
    "bind_mode": {
     "war3": "background",
@@ -3594,7 +4724,7 @@
      },
      {
       "slot": 1,
-      "item": "水晶"
+      "item_id": 8
      },
      {
       "slot": 2,

@@ -1,9 +1,20 @@
 <template>
-  <div class="page-plan">
+  <div class="page-plan" :class="{ 'readonly-mode': activeProtected }">
     <div class="main-inner">
       <div class="main-head">
-        <div>
-          <div class="main-title">{{ activePlanName }}<span class="title-owner" v-if="activePlanAccount" :style="ownerColor">{{ activePlanAccount }}</span></div>
+        <div class="head-title">
+          <div class="main-title">
+            <span class="title-text" :title="activePlanName">{{ activePlanName }}</span>
+            <span class="title-owner" v-if="activePlanAccount" :title="activePlanAccount" :style="ownerColor">{{ activePlanAccount }}</span>
+            <n-tooltip trigger="hover">
+              <template #trigger>
+                <n-button quaternary circle size="tiny" class="rename-btn" aria-label="重命名任务" :disabled="activeProtected" @click="openRename">
+                  <template #icon><n-icon :size="13"><EditIcon /></n-icon></template>
+                </n-button>
+              </template>
+              {{ activeProtected ? '真实用户任务已冻结为只读' : '重命名任务' }}
+            </n-tooltip>
+          </div>
           <div class="main-crumb">任务类型「{{ typeLabel }}」 · 上次修改于 {{ store.activeLastModified || '—' }}</div>
         </div>
         <div class="head-actions">
@@ -13,48 +24,56 @@
             </template>
             <span class="usage-text">{{ usageText }}</span>
           </n-tooltip>
+          <n-tooltip trigger="hover">
+            <template #trigger>
+              <span class="btn-tooltip-wrap"><n-button class="hd-btn" :disabled="!canUndo" @click="onUndo">撤销</n-button></span>
+            </template>
+            逐步撤销未保存修改；回到上次保存状态后自动置灰
+          </n-tooltip>
           <div class="save-wrap">
             <n-button
               :type="store.dirty ? 'primary' : 'default'"
-              :disabled="!store.dirty"
+              :disabled="!store.dirty || activeProtected"
               class="save-btn"
               @click="onSave()"
             >
               保存
               <span v-if="store.dirty" class="dirty-dot" title="有未保存修改"></span>
             </n-button>
-            <span v-if="store.dirty" class="dirty-hint">未保存！</span>
           </div>
           <n-tooltip trigger="hover">
             <template #trigger>
-              <n-button class="hd-btn" @click="store.copyActivePlan()">复制任务</n-button>
+              <n-button class="hd-btn" :loading="copying" :disabled="activeProtected" @click="onCopy">复制任务</n-button>
             </template>
-            以当前任务的配置创建一个新任务
+            {{ activeProtected ? '真实用户任务已冻结为只读' : '以当前任务的配置创建一个新任务' }}
           </n-tooltip>
-          <n-popconfirm @positive-click="store.removePlan(store.activePlanId)" positive-text="删除" negative-text="取消">
+          <n-popconfirm @positive-click="onDeleteActive" positive-text="删除" negative-text="取消" :positive-button-props="{ type: 'error' }">
             <template #trigger>
-              <n-tooltip trigger="hover">
+              <n-tooltip trigger="hover" :disabled="!activeRunning && !activeProtected">
                 <template #trigger>
-                  <n-button class="hd-btn hd-danger">删除任务</n-button>
+                  <span class="btn-tooltip-wrap"><n-button type="error" secondary :disabled="activeRunning || activeProtected">删除任务</n-button></span>
                 </template>
-                删除当前任务，删除后不可恢复
+                {{ activeProtected ? '真实用户任务已冻结为只读' : '任务运行中，请先停止再删除' }}
               </n-tooltip>
             </template>
             删除任务「{{ activePlanName }}」？此操作不可撤销
           </n-popconfirm>
           <n-tooltip trigger="hover">
             <template #trigger>
-              <n-button type="primary" @click="onStart">
-                <template #icon><n-icon :size="11"><PlayIcon /></n-icon></template>
-                启动
+              <n-button :type="activeRunning ? 'warning' : 'primary'" :loading="runActionBusy" :disabled="activeProtected && !activeRunning" @click="activeRunning ? onStop() : onStart()">
+                <template v-if="!activeRunning" #icon><n-icon :size="11"><PlayIcon /></n-icon></template>
+                {{ activeRunning ? '停止' : '启动' }}
               </n-button>
             </template>
-            使用当前配置启动脚本
+            {{ activeRunning ? '停止当前运行中的脚本（只读任务仍允许停止，保证安全）' : activeProtected ? '真实用户任务已冻结为只读，禁止测试启动' : '使用当前配置启动脚本' }}
           </n-tooltip>
         </div>
       </div>
 
       <div class="cards-scroll">
+          <div v-if="activeProtected" class="readonly-banner">
+            真实用户「{{ activePlanAccount }}」已冻结为只读：只能查看配置；如任务正在运行，仍允许停止以保证安全。UI 测试请使用专用测试账号。
+          </div>
         <div class="cards">
         <div class="col-left">
           <!-- 任务配置 -->
@@ -68,7 +87,7 @@
           <code class="orphan-path">{{ o.path }}</code>
           <span class="orphan-val" :title="o.value">{{ shortVal(o.value) }}</span>
           <span class="orphan-scope">原属 {{ o.scope }}</span>
-          <n-popconfirm positive-text="删除" negative-text="取消" @positive-click="store.deleteOrphan(o.id)">
+          <n-popconfirm positive-text="删除" negative-text="取消" :positive-button-props="{ type: 'error' }" @positive-click="store.deleteOrphan(o.id)">
             <template #trigger><n-button size="tiny" type="error" quaternary>删除</n-button></template>
             删除该失效补丁？删除后不可恢复
           </n-popconfirm>
@@ -101,7 +120,7 @@
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="局数" />
                   <div class="g-ctrl">
-                    <n-input-number :value="store.form.games" @update:value="v => store.form.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:110px" />
+                    <n-input-number :value="store.form.loop.count" @update:value="v => store.form.loop.count = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:110px" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -201,7 +220,7 @@
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="抛竿次数" hint="钓鱼次数（成功率90%以上，需留容错，日常任务建议设为50）" />
                   <div class="g-ctrl">
-                    <n-input-number :value="store.fishingForm.max_times" @update:value="v => store.fishingForm.max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number :value="store.fishingForm.loop.count" @update:value="v => store.fishingForm.loop.count = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
               </div>
@@ -222,14 +241,14 @@
                     <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
                   </div>
                 </div>
-                <div class="grid-cell">
-                  <FormLabel class="g-label" text="打BOSS轮数" hint="一轮 = 走位开BOSS + 打到BOSS死，0 不限" />
+                <div class="grid-cell" v-if="isPaladinWindDragon">
+                  <FormLabel class="g-label" text="轮数" hint="一轮 = 走位开BOSS + 打到BOSS死，0 不限" />
                   <div class="g-ctrl">
-                    <n-input-number :value="store.windDragonForm.max_times" @update:value="v => store.windDragonForm.max_times = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number :value="store.windDragonForm.loop.count" @update:value="v => store.windDragonForm.loop.count = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="喂食检测间隔" hint="检测宠物饱腹度并自动喂食的间隔（秒）" />
+                  <FormLabel class="g-label" text="喂食间隔" hint="检测宠物饱腹度并自动喂食的间隔（秒）" />
                   <div class="g-ctrl">
                     <n-input-number :value="store.windDragonForm.pet_feed_interval" @update:value="v => store.windDragonForm.pet_feed_interval = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                       <template #suffix><span class="unit-suffix">秒</span></template>
@@ -251,7 +270,7 @@
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="局数" />
                   <div class="g-ctrl">
-                    <n-input-number :value="store.gameCountForm.games" @update:value="v => store.gameCountForm.games = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
+                    <n-input-number :value="store.gameCountForm.loop.count" @update:value="v => store.gameCountForm.loop.count = v ?? 0" :min="1" :max="999" size="medium" button-placement="both" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
@@ -275,9 +294,9 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="退出时间" hint="到该时间退出 war3 回 KK 房间（一次性触发）；启动时已过点则立即执行" />
-                  <div class="g-ctrl" style="display:flex;align-items:center">
-                    <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:100%" :class="{ 'input-invalid': quitTimeInvalid }" />
+                  <FormLabel class="g-label" text="退出时间" hint="到这个时间自动退出游戏；如果启动时已经过了，就会马上退出" />
+                  <div class="g-ctrl" style="display:flex;align-items:center;width:232px;flex:none">
+                    <n-date-picker v-model:value="store.timedQuitForm.quit_time" type="datetime" size="medium" placeholder="选择退出时间" style="width:232px" :class="{ 'input-invalid': quitTimeInvalid }" />
                     <span v-if="quitTimeInvalid" class="field-error">必填！</span>
                   </div>
                 </div>
@@ -296,25 +315,25 @@
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey" :options="store.heroOptions" size="medium" @update:value="store.setHero" />
+                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="每日声望" />
+                  <FormLabel class="g-label" text="黑石声望" hint="做黑石城任务刷声望" />
                   <div class="g-ctrl">
-                    <n-switch v-model:value="store.specialForm.enable_reputation" />
+                    <n-switch v-model:value="store.specialForm.orchestration.blackstone.enabled" />
+                  </div>
+                </div>
+                <div class="grid-cell">
+                  <FormLabel class="g-label" text="森城声望" hint="做森之城任务刷声望" />
+                  <div class="g-ctrl">
+                    <n-switch v-model:value="store.specialForm.orchestration.forest.enabled" />
                   </div>
                 </div>
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="钓鱼" />
                   <div class="g-ctrl">
-                    <n-switch v-model:value="store.specialForm.enable_fishing" />
-                  </div>
-                </div>
-                <div class="grid-cell">
-                  <FormLabel class="g-label" text="抛竿次数" />
-                  <div class="g-ctrl">
-                    <n-input-number :value="store.specialForm.fish_max_times" @update:value="v => store.specialForm.fish_max_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" :disabled="!store.specialForm.enable_fishing" />
+                    <n-switch v-model:value="store.specialForm.orchestration.fishing.enabled" />
                   </div>
                 </div>
               </div>
@@ -336,15 +355,15 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="黑石城声望" />
+                  <FormLabel class="g-label" text="黑石声望" hint="做黑石城任务刷声望" />
                   <div class="g-ctrl">
-                    <n-switch v-model:value="store.reputationForm.enable_blackstone" />
+                    <n-switch v-model:value="store.reputationForm.orchestration.blackstone.enabled" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="森之城声望" />
+                  <FormLabel class="g-label" text="森城声望" hint="做森之城任务刷声望" />
                   <div class="g-ctrl">
-                    <n-switch v-model:value="store.reputationForm.enable_forest" />
+                    <n-switch v-model:value="store.reputationForm.orchestration.forest.enabled" />
                   </div>
                 </div>
               </div>
@@ -368,19 +387,19 @@
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="完成次数" hint="需完成的个人任务总次数；每轮完成 N 个原子任务计 N 次" />
                   <div class="g-ctrl">
-                    <n-input-number :value="store.personalForm.task_times" @update:value="v => store.personalForm.task_times = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
+                    <n-input-number :value="store.personalForm.loop.count" @update:value="v => store.personalForm.loop.count = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" />
                   </div>
                 </div>
                 <div class="grid-cell">
                   <FormLabel class="g-label" text="原子任务" hint="一次性接取的原子任务（地图固有内容）；接取顺序固定——小炎蛇需本局先完成过毒蛇" />
                   <div class="g-ctrl atomic-list">
-                    <span v-for="a in store.atomicTasks" :key="a.key" class="atomic-tag">{{ a.key }}</span>
+                    <span v-for="a in store.atomicTasks" :key="a.key" class="atomic-tag" :title="a.key">{{ a.name ?? a.key }}</span>
                   </div>
                 </div>
               </div>
             </template>
 
-            <!-- stigmata（圣痕强化）：真实字段 combat_mode -->
+            <!-- stigmata（圣痕强化） -->
             <template v-else>
               <div class="form-grid">
                 <div class="grid-cell">
@@ -390,36 +409,28 @@
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="英雄" hint="无需特定英雄时可留空，选择英雄并配置技能池后可在路线中使用相应技能" />
+                  <FormLabel class="g-label" text="机会任务" hint="用哪个黑石城任务获得圣痕升级机会" />
                   <div class="g-ctrl">
-                    <n-select :value="store.heroKey || null" :options="store.heroOptions" size="medium" clearable placeholder="无需特定英雄" @update:value="store.setHero" />
+                    <n-select :value="store.stigmataForm.opportunity.atomic_task" :options="blackstoneAtomicOptions" size="medium" @update:value="v => onAtomicTaskChange(store.stigmataForm.opportunity, v)" />
                   </div>
                 </div>
                 <div class="grid-cell">
-                  <FormLabel class="g-label" text="战斗模式" hint="遇怪战斗方式：全程平A，或按技能池循环施放技能" />
+                  <FormLabel class="g-label" text="机会路线" hint="完成机会任务时走的路线；只能选择黑石城任务路线" />
                   <div class="g-ctrl">
-                    <n-select v-model:value="store.stigmataForm.combat_mode" :options="[
-                      { label: '全程平A', value: 'auto_attack' },
-                      { label: '自动施法', value: 'cast_skills' }
-                    ]" size="medium" />
+                    <n-select v-model:value="store.stigmataForm.opportunity.route" :options="blackstoneRouteOptions" size="medium" placeholder="选择黑石城路线" />
                   </div>
                 </div>
               </div>
             </template>
           </n-card>
 
-          <!-- 英雄配置 -->
-          <n-card class="gb-card card-hero" :bordered="true">
+          <!-- 英雄配置：英雄无关任务（刷局数/定时退出/升级圣痕）无任何可配置项，整卡不渲染 -->
+          <n-card v-if="!HERO_FREE_TYPES.has(ptype)" class="gb-card card-hero" :bordered="true">
             <template #header>
               <div class="gb-card-title">英雄配置</div>
             </template>
 
-            <!-- 英雄无关任务：钓鱼/刷局数/定时退出不依赖英雄与技能配置 -->
-            <div v-if="HERO_FREE_TYPES.has(ptype)" class="fishing-hero-note">
-              {{ heroFreeNote }}
-            </div>
-
-            <template v-else>
+            <div class="hero-config-body">
             <!-- 五个小节各自一张内嵌小卡片：上排物品栏+技能池，下排圣痕+神碎+卡牌，两行弹性铺满 -->
             <div class="hero-row">
               <!-- 物品栏（2列×3行，对齐游戏内结构） -->
@@ -474,7 +485,7 @@
               </div>
 
               <!-- 技能池：固定五格 Q/W/E/R/T；组合英雄的候选随已有链自动收敛 -->
-              <div v-if="ptype !== 'fishing' && store.heroKey" class="sub-card skill-card-block">
+              <div v-if="!SKILL_FREE_TYPES.has(ptype) && store.heroKey" class="sub-card skill-card-block">
                 <div class="sub-title">技能池<n-tooltip trigger="hover"><template #trigger><n-icon class="hint-icon" :size="16"><HintIcon /></n-icon></template>配置任务所需的技能</n-tooltip></div>
                 <div class="skill-chain-list">
                   <div v-for="key in SKILL_SLOT_KEYS" :key="key" class="chain-row">
@@ -540,7 +551,7 @@
               </div>
 
             </div>
-            </template>
+            </div>
           </n-card>
 
 
@@ -555,31 +566,32 @@
                 <span>{{ routeCardTitle }}</span><span v-if="routeMissingDeps.length" class="route-deps-warn">{{ routeMissingDeps.join('；') }}，无法使用！</span>
               </div>
             </template>
-            <template v-if="ptype === 'endless' || ptype === 'endless_single' || ptype === 'personal'" #header-extra>
-              <n-popconfirm @positive-click="store.clearRoutePoints()">
-                <template #trigger>
-                  <n-tooltip trigger="hover">
-                    <template #trigger>
-                      <n-button size="small" class="hd-btn hd-danger">全部删除</n-button>
-                    </template>
-                    删除当前动作配置的所有节点
-                  </n-tooltip>
-                </template>
-                清空全部路线点？清空后从零设计自己的路线。
-              </n-popconfirm>
+            <template #header-extra>
+              <div class="route-tools" @click.stop>
+                <n-select
+                  v-if="ROUTE_SELECT_TYPES.has(ptype)"
+                  class="route-select"
+                  size="small"
+                  :value="store.routeId || null"
+                  :options="mainRouteSelectOptions"
+                  :disabled="activeProtected"
+                  placeholder="选择路线"
+                  @update:value="v => v && store.selectRoute(v)"
+                />
+                <n-popconfirm v-if="(ptype === 'endless' || ptype === 'endless_single' || ptype === 'personal') && !routeReadonly" @positive-click="store.clearRoutePoints()">
+                  <template #trigger>
+                    <n-tooltip trigger="hover">
+                      <template #trigger>
+                        <n-button size="small" type="error" secondary>全部删除</n-button>
+                      </template>
+                      删除当前动作配置的所有节点
+                    </n-tooltip>
+                  </template>
+                  清空全部路线点？清空后从零设计自己的路线。
+                </n-popconfirm>
+              </div>
             </template>
             <div v-show="routeOpen">
-            <!-- patrol：预设下拉行（节点卡片流为只读预览） -->
-            <div v-if="ptype === 'patrol'" class="form-row route-scheme-row">
-              <FormLabel class="f-label" text="巡逻路线" hint="切换预设将整体替换当前路线为副本，之后随方案独立演化" />
-              <div class="f-ctrl route-scheme-ctrl">
-                <n-select
-                  :value="store.patrolForm.route_scheme" :options="store.routeSchemeOptions" size="medium"
-                  @update:value="v => store.applyPatrolScheme(v)"
-                />
-              </div>
-            </div>
-
             <!-- 节点卡片流：一个节点一张卡，按容器宽度自动列数；patrol 只读；可拖拽排序 -->
             <div class="pt-grid">
               <div
@@ -849,7 +861,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <FormLabel class="f-label" text="就绪延迟" hint="图标检测就绪后等待该时长二次确认再施放，防抖减少提前施放吞键" />
+                <FormLabel class="f-label" text="就绪延迟" hint="技能延迟施放时间，用于防抖" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.ready_delay" @update:value="v => store.windDragonForm.ready_delay = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -857,7 +869,15 @@
                 </div>
               </div>
               <div class="form-row">
-                <FormLabel class="f-label" text="施放确认" hint="按键后需观察到图标变灰才算生效；超时判吞键重按。必须大于技能最大变灰延迟（实测约2s）" />
+                <FormLabel class="f-label" text="施放间隔" hint="两次施法之间至少隔多久" />
+                <div class="f-ctrl">
+                  <n-input-number :value="store.windDragonForm.cast_settle" @update:value="v => store.windDragonForm.cast_settle = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row">
+                <FormLabel class="f-label" text="施放确认" hint="按技能后等待生效的时间；太短会把技能重复按掉" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.cast_confirm_time" @update:value="v => store.windDragonForm.cast_confirm_time = v ?? 0" :min="0" :step="0.5" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -865,7 +885,7 @@
                 </div>
               </div>
               <div class="form-row">
-                <FormLabel class="f-label" text="重选英雄间隔" hint="连续无技能就绪超过该秒数按一次F1，防选中丢失卡死" />
+                <FormLabel class="f-label" text="重选超时" hint="连续无技能就绪超过该秒数按一次F1，防选中丢失卡死" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.reselect_idle_time" @update:value="v => store.windDragonForm.reselect_idle_time = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -873,17 +893,41 @@
                 </div>
               </div>
               <div class="form-row">
-                <FormLabel class="f-label" text="BOSS开启超时" hint="开启BOSS后等待BOSS战开始的最长时间，超时按失败处理重试" />
+                <FormLabel class="f-label" text="图标阈值" hint="图标识别严格程度，一般不用改；越高越严格" />
+                <div class="f-ctrl">
+                  <n-input-number :value="store.windDragonForm.icon_sim" @update:value="v => store.windDragonForm.icon_sim = v ?? 0" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
+                </div>
+              </div>
+              <div class="form-row" v-if="isPaladinWindDragon">
+                <FormLabel class="f-label" text="开启超时" hint="等裂隙出现的时间；别人已经开了BOSS时会直接进入自动施法" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.windDragonForm.boss_open_timeout" @update:value="v => store.windDragonForm.boss_open_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
                   </n-input-number>
                 </div>
               </div>
-              <div class="form-row">
-                <FormLabel class="f-label" text="图标相似度" hint="技能图标找图相似度（0~1），冷却时图标变灰与就绪态不匹配" />
+              <div class="form-row" v-if="isPaladinWindDragon">
+                <FormLabel class="f-label" text="开BOSS超时" hint="开BOSS超过这个时间就放弃，立即进入自动施法流程" />
                 <div class="f-ctrl">
-                  <n-input-number :value="store.windDragonForm.icon_sim" @update:value="v => store.windDragonForm.icon_sim = v ?? 0" :min="0" :max="1" :step="0.01" size="medium" :show-button="false" style="width:100%" />
+                  <n-input-number :value="store.windDragonForm.boss_reopen_timeout" @update:value="v => store.windDragonForm.boss_reopen_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row" v-if="isPaladinWindDragon">
+                <FormLabel class="f-label" text="存续超时" hint="多久没有检测到BOSS后，重新开始下一轮" />
+                <div class="f-ctrl">
+                  <n-input-number :value="store.windDragonForm.boss_alive_timeout" @update:value="v => store.windDragonForm.boss_alive_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
+                </div>
+              </div>
+              <div class="form-row" v-if="isPaladinWindDragon">
+                <FormLabel class="f-label" text="存续间隔" hint="每隔多久检查一次BOSS是否还在" />
+                <div class="f-ctrl">
+                  <n-input-number :value="store.windDragonForm.boss_alive_interval" @update:value="v => store.windDragonForm.boss_alive_interval = v ?? 0" :min="0" :step="0.1" size="medium" :show-button="false" style="width:100%">
+                    <template #suffix><span class="unit-suffix">秒</span></template>
+                  </n-input-number>
                 </div>
               </div>
             </template>
@@ -910,7 +954,7 @@
             <!-- timed_quit：帧流停滞等待上限 -->
             <template v-else-if="ptype === 'timed_quit'">
               <div class="form-row">
-                <FormLabel class="f-label" text="读图等待上限" hint="帧流停滞（读图）时等待进游戏/结算页标志的上限秒数，超时存诊断截图跳过" />
+                <FormLabel class="f-label" text="读图超时" hint="卡在读取画面时最多等多久；超时保存截图后跳过" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.timedQuitForm.in_game_wait" @update:value="v => store.timedQuitForm.in_game_wait = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -919,46 +963,97 @@
               </div>
             </template>
 
-            <!-- ingame_special：前后台 -->
+            <!-- ingame_special：按黑石城/森之城/钓鱼分组 -->
             <template v-else-if="ptype === 'ingame_special'">
-              <div class="form-row">
-                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
-                <div class="f-ctrl">
-                  <n-select :value="store.specialForm.bind_mode" @update:value="v => confirmDangerous(store.specialForm, v)" :options="[
-                    { label: '前台', value: 'foreground' },
-                    { label: '后台', value: 'background' }
-                  ]" size="medium" />
+              <div class="adv-group">
+                <div class="adv-group-title">黑石城</div>
+                <CityReputationFields
+                  :city="store.specialForm.orchestration.blackstone"
+                  :route-options="blackstoneRouteOptions"
+                  :disabled="!store.specialForm.orchestration.blackstone.enabled"
+                  task-hint="选择黑石城声望任务：城门骚扰，或水晶矿区+快速爆破组合"
+                />
+              </div>
+              <div class="adv-group">
+                <div class="adv-group-title">森之城</div>
+                <CityReputationFields
+                  :city="store.specialForm.orchestration.forest"
+                  :route-options="forestRouteOptions"
+                  :disabled="!store.specialForm.orchestration.forest.enabled"
+                  task-hint="选择森之城声望任务：迅猛野兽、黑魔，或二者组合"
+                />
+              </div>
+              <div class="adv-group">
+                <div class="adv-group-title">钓鱼</div>
+                <div class="adv-group-grid">
+                  <div class="form-row">
+                    <FormLabel class="f-label" text="钓鱼点" hint="组合任务会先用对应传送卷轴到目标区域，再走导航路线到鱼点" />
+                    <div class="f-ctrl">
+                      <n-select v-model:value="store.specialForm.orchestration.fishing.selected" :options="fishingSpotOptions" size="medium" :disabled="!store.specialForm.orchestration.fishing.enabled" />
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <FormLabel class="f-label" text="抛竿次数" hint="钓鱼阶段自动抛竿多少次" />
+                    <div class="f-ctrl">
+                      <n-input-number :value="store.specialForm.loop.count" @update:value="v => store.specialForm.loop.count = v ?? 0" :min="1" size="medium" :show-button="false" style="width:100%" :disabled="!store.specialForm.orchestration.fishing.enabled" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="adv-group">
+                <div class="adv-group-title">通用</div>
+                <div class="adv-group-grid">
+                  <div class="form-row">
+                    <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
+                    <div class="f-ctrl">
+                      <n-select :value="store.specialForm.bind_mode" @update:value="v => confirmDangerous(store.specialForm, v)" :options="[
+                        { label: '前台', value: 'foreground' },
+                        { label: '后台', value: 'background' }
+                      ]" size="medium" />
+                    </div>
+                  </div>
                 </div>
               </div>
             </template>
 
-            <!-- reputation：目标声望 + 清理概率 + 前后台 -->
+            <!-- reputation：按黑石城/森之城分组 -->
             <template v-else-if="ptype === 'reputation'">
-              <div class="form-row">
-                <FormLabel class="f-label" text="黑石城目标声望" hint="每日声望上限150，达到即停" />
-                <div class="f-ctrl">
-                  <n-input-number :value="store.reputationForm.blackstone_target" @update:value="v => store.reputationForm.blackstone_target = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_blackstone" />
-                </div>
+              <div class="adv-group">
+                <div class="adv-group-title">黑石城</div>
+                <CityReputationFields
+                  :city="store.reputationForm.orchestration.blackstone"
+                  :route-options="blackstoneRouteOptions"
+                  :disabled="!store.reputationForm.orchestration.blackstone.enabled"
+                  task-hint="选择黑石城声望任务：城门骚扰，或水晶矿区+快速爆破组合"
+                />
               </div>
-              <div class="form-row">
-                <FormLabel class="f-label" text="森之城目标声望" hint="每日声望上限150，达到即停" />
-                <div class="f-ctrl">
-                  <n-input-number :value="store.reputationForm.forest_target" @update:value="v => store.reputationForm.forest_target = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%" :disabled="!store.reputationForm.enable_forest" />
-                </div>
+              <div class="adv-group">
+                <div class="adv-group-title">森之城</div>
+                <CityReputationFields
+                  :city="store.reputationForm.orchestration.forest"
+                  :route-options="forestRouteOptions"
+                  :disabled="!store.reputationForm.orchestration.forest.enabled"
+                  task-hint="选择森之城声望任务：迅猛野兽、黑魔，或二者组合"
+                />
               </div>
-              <div class="form-row">
-                <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
-                <div class="f-ctrl">
-                  <n-input-number :value="store.reputationForm.clear_nearby_probability" @update:value="v => store.reputationForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
-                </div>
-              </div>
-              <div class="form-row">
-                <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
-                <div class="f-ctrl">
-                  <n-select :value="store.reputationForm.bind_mode" @update:value="v => confirmDangerous(store.reputationForm, v)" :options="[
-                    { label: '前台', value: 'foreground' },
-                    { label: '后台', value: 'background' }
-                  ]" size="medium" />
+              <div class="adv-group">
+                <div class="adv-group-title">通用</div>
+                <div class="adv-group-grid">
+                  <div class="form-row">
+                    <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
+                    <div class="f-ctrl">
+                      <n-input-number :value="store.reputationForm.clear_nearby_probability" @update:value="v => store.reputationForm.clear_nearby_probability = v ?? 0" :min="0" :max="1" :step="0.05" size="medium" :show-button="false" style="width:100%" />
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <FormLabel class="f-label" text="运行模式" :hint="['前台：脚本控制的窗口必须被聚焦、不能被遮挡、玩家不能操作电脑、同一时间只能有一个前台脚本在运行', '后台：脚本控制的窗口可以被遮挡、不能移出屏幕、最小化，可以正常使用电脑，但不要锁定鼠标（可以在平台设置里将“窗口化时锁定鼠标”取消选中）']" :width="340" />
+                    <div class="f-ctrl">
+                      <n-select :value="store.reputationForm.bind_mode" @update:value="v => confirmDangerous(store.reputationForm, v)" :options="[
+                        { label: '前台', value: 'foreground' },
+                        { label: '后台', value: 'background' }
+                      ]" size="medium" />
+                    </div>
+                  </div>
                 </div>
               </div>
             </template>
@@ -966,7 +1061,7 @@
             <!-- personal：兜底超时 + 清理概率 + 前后台 -->
             <template v-else-if="ptype === 'personal'">
               <div class="form-row">
-                <FormLabel class="f-label" text="路线兜底超时" hint="路线走完仍未全部完成的兜底超时" />
+                <FormLabel class="f-label" text="兜底超时" hint="路线走完仍未全部完成的兜底超时" />
                 <div class="f-ctrl">
                   <n-input-number :value="store.personalForm.route_complete_timeout" @update:value="v => store.personalForm.route_complete_timeout = v ?? 0" :min="0" size="medium" :show-button="false" style="width:100%">
                     <template #suffix><span class="unit-suffix">秒</span></template>
@@ -1006,21 +1101,95 @@
       </div>
     </div>
 
+    <n-modal v-model:show="showRename" preset="card" title="重命名任务" style="width: 420px" :bordered="false">
+      <n-input
+        v-model:value="renameValue"
+        size="large"
+        maxlength="40"
+        show-count
+        placeholder="输入容易区分的任务名"
+        @keyup.enter="submitRename"
+      />
+      <template #footer>
+        <div class="rename-footer">
+          <n-button @click="showRename = false">取消</n-button>
+          <n-button type="primary" :disabled="!renameValue.trim() || renameValue.trim() === activePlanName" :loading="renaming" @click="submitRename">确定</n-button>
+        </div>
+      </template>
+    </n-modal>
+
   </div>
 </template>
 
 <script setup lang="ts">
-import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, useDialog, useMessage } from 'naive-ui'
+import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, NModal, useDialog, useMessage } from 'naive-ui'
 import ChevronToggle from '../components/ChevronToggle.vue'
-import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon } from '@vicons/ionicons5'
-import { computed, ref, watch } from 'vue'
-import { useMockStore, parseSkillElements, type RoutePoint, type RouteAction, type Skill } from '../store/mock'
+import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon, CreateOutline as EditIcon } from '@vicons/ionicons5'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { useMockStore, parseSkillElements, isProtectedAccount, type RoutePoint, type RouteAction, type Skill } from '../store/mock'
 import FormLabel from '../components/FormLabel.vue'
+import CityReputationFields from '../components/CityReputationFields.vue'
 
 const store = useMockStore()
 
+// 未保存编辑撤销：以“编辑前草稿签名”为一步。draftProgrammaticSeq 变化表示
+// select/boot/save-reload/undo 的程序化草稿替换，不记录为用户编辑。
+const pendingUndoBase = ref('')
+let undoTimer: number | undefined
+const draftWatchState = computed(() => [store.draftSignature(), store.draftProgrammaticSeq] as const)
+
+function cancelPendingUndo() {
+  pendingUndoBase.value = ''
+  if (undoTimer != null) window.clearTimeout(undoTimer)
+  undoTimer = undefined
+}
+
+function commitPendingUndo(id = store.activePlanId) {
+  const sig = pendingUndoBase.value
+  cancelPendingUndo()
+  if (id && sig) store.pushUndoState(id, sig)
+}
+
+watch(() => store.activePlanId, (_newId, oldId) => {
+  // 切换前把尚未结拍的编辑归入原方案；切换产生的草稿恢复由 programmaticSeq 跳过
+  if (oldId && pendingUndoBase.value) commitPendingUndo(oldId)
+  else cancelPendingUndo()
+}, { flush: 'sync' })
+
+watch(draftWatchState, ([sig, seq], oldVal) => {
+  const [oldSig, oldSeq] = oldVal ?? ['', -1]
+  const id = store.activePlanId
+  if (!id || !oldSig || sig === oldSig) return
+  if (seq !== oldSeq) {
+    cancelPendingUndo()
+    return
+  }
+  if (sig === store.planSnapshots[id]) {
+    // 用户手动改回保存点：保存/撤销都应置灰，遗留撤销步骤一并失效
+    cancelPendingUndo()
+    store.clearUndoState(id)
+    return
+  }
+  if (!pendingUndoBase.value) pendingUndoBase.value = oldSig
+  if (undoTimer != null) window.clearTimeout(undoTimer)
+  // 连续输入/拖动合并为一个撤销步骤；短暂停顿后结拍
+  undoTimer = window.setTimeout(() => commitPendingUndo(), 300)
+})
+
+onBeforeUnmount(() => cancelPendingUndo())
+
+const undoDepth = computed(() => store.undoStacks[store.activePlanId]?.length ?? 0)
+const canUndo = computed(() => store.dirty && !activeProtected.value && (undoDepth.value > 0 || !!pendingUndoBase.value))
+
+function onUndo() {
+  commitPendingUndo()
+  const sig = store.popUndoState(store.activePlanId)
+  if (sig) store.applyDraftSignature(sig)
+}
+
+
 // 中文拼音排序器（物品/技能列表统一按拼音排序）
-const zhCollator = new Intl.Collator('zh-Hans-CN')
+const zhCollator = new Intl.Collator('zh-Hans-CN-u-co-pinyin')
 
 // v-toggle-close：filterable 下拉的收回修复——naive-ui 可搜索下拉展开后，
 // 再次点击输入框只保持焦点不收起菜单。处理：mousedown 捕获阶段记录焦点是否在
@@ -1049,10 +1218,14 @@ store.initSnapshot()
 const ptype = computed(() => store.activePlanType)
 // 右列卡标题：有路线的任务叫路线配置（endless/patrol/stigmata），无路线叫动作配置
 const ROUTE_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata', 'personal'])
+// 单路线任务才提供路线引用下拉；个人成就是多段路线编排，不能用单个 route 引用表达
+const ROUTE_SELECT_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stigmata'])
 // 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
-const HERO_FREE_TYPES = new Set(['game_count', 'timed_quit'])
+const HERO_FREE_TYPES = new Set(['game_count', 'timed_quit', 'stigmata'])
+// 物品栏可能仍需配置、但技能池无意义的任务
+const SKILL_FREE_TYPES = new Set(['fishing'])
 // 其他配置可见类型：无任何开放字段的类型整卡不显示（刷装备当前无其他配置项）
-const ADV_VISIBLE = new Set(['endless', 'endless_single', 'fishing', 'stigmata', 'wind_dragon', 'game_count', 'timed_quit', 'reputation', 'personal'])
+const ADV_VISIBLE = new Set(['endless', 'endless_single', 'fishing', 'stigmata', 'wind_dragon', 'game_count', 'timed_quit', 'ingame_special', 'reputation', 'personal'])
 const heroFreeNote = computed(() => ({
   fishing: '钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。',
   game_count: '刷局数不依赖英雄与技能配置，开局挂机到时长即可。',
@@ -1072,7 +1245,7 @@ const usageText = computed(() => ({
   endless_single: '手动开局、读档、学好技能，把英雄走到3点石笋位置后启动。脚本只管局内刷怪循环：按路线走位放技能，逐层刷到结束层。圣痕/神碎/卡牌开局前手动装好。',
   patrol: '英雄在巡逻路线起点附近启动（局内）。按预设路线巡走打怪拾取目标装备，集齐数量后进入仅喂宠物模式挂机。不配英雄技能则全程平A。',
   fishing: '英雄站在鱼点旁、物品栏带好鱼竿启动（局内）。自动抛竿收杆：填充到三角形立刻收竿即成功。',
-  stigmata: '英雄在守卫队长附近启动（局内）。自动走路线到圣痕NPC强化圣痕后返回。',
+  stigmata: '英雄在机会任务NPC附近启动（局内）。自动完成机会任务，走路线到圣痕NPC强化圣痕后返回该任务NPC。',
   wind_dragon: '局内开启BOSS后启动。按技能优先级轮询：就绪即放，无技能就绪时按间隔空转，BOSS死亡自动重开。',
   game_count: '创建好自己的密码房后启动。自动开局→选难度→挂机到时长→退局循环，挂满时长才算有效局。',
   timed_quit: '任意时刻可启动。到设定时间自动认领 war3 窗口退出回 KK 房间，执行一次后结束。',
@@ -1163,7 +1336,7 @@ function slotOptions(key: SkillSlotKey) {
       })
     }
   }
-  const opts = filtered.map(skillOption)
+  const opts = [...filtered].sort((a, b) => zhCollator.compare(a.desc, b.desc)).map(skillOption)
   // 防御性并入：当前已选值必须始终出现在选项里（正常不会发生，级联清空已保证链合法）
   const cur = store.skillKeys[key]
   if (cur && !opts.some(o => o.value === cur)) {
@@ -1172,7 +1345,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const TYPE_LABELS: Record<string, string> = { endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '局内特殊', reputation: '每日声望', personal: '个人成就' }
+const TYPE_LABELS: Record<string, string> = { endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '声望+钓鱼', reputation: '每日声望', personal: '个人成就' }
 const typeLabel = computed(() => store.activeTaskName || TYPE_LABELS[ptype.value] || ptype.value)
 
 const activePlan = computed(() => {
@@ -1184,11 +1357,66 @@ const activePlan = computed(() => {
 })
 const activePlanName = computed(() => activePlan.value?.name ?? '未选择任务')
 const activePlanAccount = computed(() => activePlan.value?.account ?? '')
+const activeTaskKey = computed(() => store.planContexts[store.activePlanId]?.task_key || activePlan.value?.task || '')
+const isPaladinWindDragon = computed(() => activeTaskKey.value === 'wind_dragon.paladin_wind_dragon')
+const activeProtected = computed(() => isProtectedAccount(activePlanAccount.value))
+const activeRunning = computed(() => !!activePlan.value?.running)
 // 标题中的玩家名与侧栏统一：账号专属色
 const ownerColor = computed(() => {
   const color = store.accounts.find(a => a.nickname === activePlanAccount.value)?.color
   return color ? { color } : {}
 })
+
+// 任务重命名：标题旁显式入口；名称属于方案行属性，不混进配置补丁
+const showRename = ref(false)
+const renameValue = ref('')
+const renaming = ref(false)
+function openRename() {
+  if (activeProtected.value) return
+  renameValue.value = activePlanName.value === '未选择任务' ? '' : activePlanName.value
+  showRename.value = true
+}
+async function submitRename() {
+  const name = renameValue.value.trim()
+  if (!name || renaming.value) return
+  renaming.value = true
+  try {
+    await store.renamePlan(store.activePlanId, name)
+    showRename.value = false
+    message.success('任务已重命名')
+  } catch (e: any) {
+    message.error('重命名失败：' + (e?.message ?? e), { duration: 6000 })
+  } finally {
+    renaming.value = false
+  }
+}
+
+// 复制/删除是破坏性以外的显式操作，也必须给用户明确成功/失败反馈；
+// store 不再吞错，否则按钮看似点了没反应。
+const copying = ref(false)
+const runActionBusy = ref(false)
+async function onCopy() {
+  if (copying.value || activeProtected.value) return
+  copying.value = true
+  try {
+    await store.copyActivePlan()
+    message.success('已复制任务')
+  } catch (e: any) {
+    message.error('复制任务失败：' + (e?.message ?? e), { duration: 6000 })
+  } finally {
+    copying.value = false
+  }
+}
+async function onDeleteActive() {
+  if (activeRunning.value || activeProtected.value) return
+  const name = activePlanName.value
+  try {
+    await store.removePlan(store.activePlanId)
+    message.success(`已删除任务「${name}」`)
+  } catch (e: any) {
+    message.error('删除任务失败：' + (e?.message ?? e), { duration: 6000 })
+  }
+}
 
 // 物品选择器：当前打开的格位（-1 表示未打开）
 const advOpen = ref(false)
@@ -1240,6 +1468,7 @@ function shortVal(v: any): string {
 }
 // 手动保存：成功后顶部弹出提示
 async function onSave() {
+  if (activeProtected.value) return
   // 保存底线：硬校验不过不允许保存（实时提示是即时反馈，保存拦截是最后防线）
   if (equipInvalid.value) {
     message.error('目标装备存在未填写装备名的行，请补全或删除后再保存！')
@@ -1279,6 +1508,7 @@ async function onSave() {
 }
 // 启动脚本：有未保存修改时先自动保存再启动（mock：置运行标记）
 async function onStart() {
+  if (runActionBusy.value || activeProtected.value) return
   // 启动前同样守校验底线：无效配置不启动也不自动保存
   if (equipInvalid.value) {
     message.error('目标装备存在未填写装备名的行，请补全或删除后再启动！')
@@ -1304,20 +1534,37 @@ async function onStart() {
     message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能启动！`, { duration: 6000 })
     return
   }
-  if (store.dirty) {
-    try {
-      await store.saveAll()
-      message.success('配置已自动保存')
-    } catch (e: any) {
-      message.error('自动保存失败，未启动：' + (e?.message ?? e), { duration: 6000 })
-      return
-    }
-  }
+  runActionBusy.value = true
   try {
-    await store.launchActive()
-    message.success('已启动')
+    if (store.dirty) {
+      try {
+        await store.saveAll()
+        message.success('配置已自动保存')
+      } catch (e: any) {
+        message.error('自动保存失败，未启动：' + (e?.message ?? e), { duration: 6000 })
+        return
+      }
+    }
+    try {
+      await store.launchActive()
+      message.success('已启动')
+    } catch (e: any) {
+      message.error('启动失败：' + (e?.message ?? e), { duration: 6000 })
+    }
+  } finally {
+    runActionBusy.value = false
+  }
+}
+async function onStop() {
+  if (runActionBusy.value) return
+  runActionBusy.value = true
+  try {
+    await store.stopActive()
+    message.success('已停止')
   } catch (e: any) {
-    message.error('启动失败：' + (e?.message ?? e), { duration: 6000 })
+    message.error('停止失败：' + (e?.message ?? e), { duration: 6000 })
+  } finally {
+    runActionBusy.value = false
   }
 }
 
@@ -1361,15 +1608,75 @@ function cardHas(row: number, col: number) {
 }
 
 // ============ 路线节点卡片流 ============
-// patrol 只读预览预设节点；stigmata 暂只读预览真实节点（专用编辑器设计待与用户迭代）；endless 可编辑
-const routeReadonly = computed(() => ptype.value === 'stigmata')
+// 系统路线实体只读（需先在路线管理 fork 成用户路线）；用户路线按实体权限编辑
+const routeReadonly = computed(() => !!store.routeEntity?.readonly)
+const routeSelectOptions = computed(() =>
+  [...store.routeOptions]
+    .sort((a, b) => zhCollator.compare(a.name || a.id, b.name || b.id))
+    .map(r => ({
+      label: `${r.name || r.id}${r.readonly ? '（系统）' : ''}`,
+      value: r.id,
+    }))
+)
+
+// 原子任务目录按城市场景过滤；切换任务时同步回该任务的默认路线，避免“任务换了路线没换”。
+function atomicOptionsForScene(sceneKey: string) {
+  return [...(store.atomicCatalog ?? [])]
+    .filter((a: any) => a.scene_key === sceneKey)
+    .sort((a: any, b: any) => zhCollator.compare(a.name || a.key, b.name || b.key))
+    .map((a: any) => ({ label: a.name || a.key, value: a.key }))
+}
+const blackstoneAtomicOptions = computed(() => atomicOptionsForScene('blackstone_city'))
+
+function onAtomicTaskChange(node: any, key: string) {
+  if (!node || !key) return
+  node.atomic_task = key
+  const atomic = (store.atomicCatalog ?? []).find((a: any) => a.key === key)
+  if (atomic?.route) node.route = atomic.route
+  // 升级圣痕的“圣痕NPC ↔ 任务NPC”往返路线跟随机会任务的NPC变化；
+  // 换水晶矿区负责人等非守卫队长任务时，第二段返回点必须同步换到对应路线。
+  if (node === store.stigmataForm.opportunity) syncStigmataTransferRoute()
+}
+
+// 城市路线过滤：路线实体用 content.scene/purpose 声明归属与用途；fork 会复制这些元数据。
+// 升级圣痕/声望机会路线必须限定本城市，未声明场景的旧自定义路线不进入候选，避免误选非本城路线。
+function routeOptionsForScene(sceneKey: string, purpose = 'atomic', extra: Record<string, string> = {}) {
+  return [...store.routeOptions]
+    .filter((r: any) => r.content?.scene === sceneKey && r.content?.purpose === purpose)
+    .filter((r: any) => Object.entries(extra).every(([key, value]) => r.content?.[key] === value))
+    .sort((a: any, b: any) => zhCollator.compare(a.name || a.id, b.name || b.id))
+    .map((r: any) => ({ label: `${r.name || r.id}${r.readonly ? '（系统）' : ''}`, value: r.id }))
+}
+const blackstoneRouteOptions = computed(() => routeOptionsForScene('blackstone_city', 'atomic'))
+const forestRouteOptions = computed(() => routeOptionsForScene('forest_city', 'atomic'))
+// 钓鱼点选项来自任务配置中的目的地方案；移动路径由导航图自动推导
+const fishingSpotOptions = computed(() =>
+  (((store.specialForm.orchestration.fishing as any)?.spots ?? []) as any[])
+    .map(s => ({ label: s.label || s.key, value: s.key }))
+)
+const opportunityNpcAnchor = computed(() =>
+  (store.atomicCatalog ?? []).find((a: any) => a.key === store.stigmataForm.opportunity?.atomic_task)?.npc_anchor || ''
+)
+const stigmataTransferRouteOptions = computed(() =>
+  routeOptionsForScene(
+    'blackstone_city',
+    'stigmata_transfer',
+    opportunityNpcAnchor.value ? { return_anchor: opportunityNpcAnchor.value } : {}
+  )
+)
+function syncStigmataTransferRoute() {
+  const options = stigmataTransferRouteOptions.value
+  if (options.some(o => o.value === store.routeId)) return
+  const fallback = options.find(o => o.value === 'upgrade_stigmata') ?? options[0]
+  if (fallback) store.selectRoute(fallback.value)
+}
+const mainRouteSelectOptions = computed(() => ptype.value === 'stigmata' ? stigmataTransferRouteOptions.value : routeSelectOptions.value)
 // 实时依赖检测：当前路线的物品/技能缺失明细（空=满足），驱动路线卡内联警示
 const routeMissingDeps = computed(() => {
-  if (!ROUTE_TYPES.has(ptype.value) || routeReadonly.value) return []
+  if (!ROUTE_TYPES.has(ptype.value)) return []
   return findMissingDeps(store.routePoints)
 })
 const routeCardPoints = computed<RoutePoint[]>(() => {
-  if (ptype.value === 'stigmata') return store.stigmataRoutePoints
   return store.routePoints
 })
 
@@ -1633,7 +1940,7 @@ const skillNameOptions = computed(() => {
       type: 'group' as const,
       label: key,
       key: `g-${key}`,
-      children: skills.map(s => ({ label: s.desc, value: s.desc }))
+      children: [...skills].sort((a, b) => zhCollator.compare(a.desc, b.desc)).map(s => ({ label: s.desc, value: s.desc }))
     }))
 })
 // 物品选项：value = item key（UI 内部标识，真实配置为 item_id/物品名），label = 名称（拼音排序）
@@ -1712,9 +2019,48 @@ function confirmAddAction(index: number) {
   width: 100%;
   padding: 16px 10px 20px;
 }
-.main-head { margin-bottom: 0; }
+.main-head { margin-bottom: 0; gap: 14px; align-items: flex-start; }
+.head-title { flex: 1 1 auto; min-width: 220px; }
+.main-title { display: flex; align-items: center; min-width: 0; }
+.title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rename-btn { flex: none; margin-left: 6px; color: #8a8478; }
+.rename-btn:hover { color: #e8a33d; background: rgba(232,163,61,.1); }
+.head-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; min-width: 0; }
+.rename-footer { display: flex; justify-content: flex-end; gap: 10px; }
+.title-owner { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-info { flex: none; margin-right: 2px; }
+.btn-tooltip-wrap { display: inline-flex; }
+
+/* 页头防裁切：中窄宽度先收起“使用说明”文字，再让操作区整体换到标题下一行 */
+@media (max-width: 1100px) {
+  .usage-info-text { display: none; }
+}
+@media (max-width: 920px) {
+  .main-head { flex-direction: column; }
+  .head-title { width: 100%; min-width: 0; }
+  .head-actions { width: 100%; justify-content: flex-start; }
+}
 
 .cards-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-top: 14px; }
+/* 真实用户只读：表单内部全部禁点，但保留滚动与路线/其他配置展开查看。
+   保存/复制/删除/启动入口另有按钮级禁用与后端 403 双保险。 */
+.readonly-mode .cards-scroll :deep(*) { pointer-events: none !important; }
+.readonly-mode .cards-scroll :deep(.adv-title),
+.readonly-mode .cards-scroll :deep(.adv-title *) {
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+.readonly-banner {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(232,163,61,.35);
+  border-left: 3px solid #e8a33d;
+  border-radius: 7px;
+  background: rgba(232,163,61,.1);
+  color: #f0c77f;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
 /* 卡片网格：基础/高级各半宽铺满第一行，英雄/路线各自整行；卡片高度由内容决定 */
 /* 左右两列独立布局：左列=基础/高级/英雄纵向堆叠（自然高度），右列=路线通长。
    不用 grid 跨行——跨行会把路线高度分摊拉高左列卡片 */
@@ -1725,12 +2071,18 @@ function confirmAddAction(index: number) {
 .card-hero { flex: 0 1 auto; min-width: 0; }  /* 宽度自适应内容——五张小卡横向排开需要多宽就多宽 */
 .card-adv { flex: 1 1 100%; min-width: 0; }  /* 位于页面最末独占整行，展开后参数网格吃全宽 */
 .card-route { flex: 1 1 100%; min-width: 0; }  /* 独占整行，不与常用/英雄/其他同行 */
+.route-tools { display: flex; align-items: center; gap: 8px; }
+.route-select { width: 220px; }
 /* 高级配置：可折叠标题 + 展开后双列网格利用横向空间 */
 .adv-title { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; width: 100%; }
 .adv-arrow { font-size: 12px; color: #8a8478; transition: transform .18s; margin-left: 8px; }
 .adv-arrow.open { transform: rotate(90deg); }
 .adv-title:hover .adv-arrow { color: #c8a45c; }
-.adv-body { display: grid; grid-template-columns: repeat(auto-fill, 310px); column-gap: 28px; justify-content: start; }
+.adv-body { display: grid; grid-template-columns: repeat(auto-fill, 310px); column-gap: 28px; row-gap: 8px; justify-content: start; }
+.adv-group { grid-column: 1 / -1; padding: 4px 0 8px; }
+.adv-group + .adv-group { border-top: 1px solid rgba(255,255,255,.07); }
+.adv-group-title { margin: 2px 0 4px; color: #c8a45c; font-size: 13px; font-weight: 600; }
+.adv-group-grid { display: grid; grid-template-columns: repeat(auto-fill, 310px); column-gap: 28px; justify-content: start; }
 
 /* 窄屏由 flex-wrap 自然折行为单列，无需媒体查询 */
 
@@ -1777,11 +2129,6 @@ function confirmAddAction(index: number) {
   --n-border-hover: 1px solid rgba(255,255,255,.32) !important;
   --n-text-color: rgba(234,230,220,.92) !important;
   --n-text-color-hover: #fff !important;
-}
-.hd-danger {
-  --n-text-color: #e08585 !important;
-  --n-text-color-hover: #ff9d9d !important;
-  --n-border-hover: 1px solid rgba(224,106,106,.5) !important;
 }
 .sub-hint { font-size: 11px; font-weight: 400; color: #7a7468; margin-left: 8px; }
 

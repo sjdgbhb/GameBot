@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import {
   GridOutline,
   PeopleOutline,
+  NavigateOutline,
   HelpCircleOutline,
   SettingsOutline
 } from '@vicons/ionicons5'
@@ -18,6 +19,7 @@ export interface MenuModule {
 export const menuModules: MenuModule[] = [
   { key: 'plan', title: '玩家任务', icon: GridOutline, panel: 'plans' },
   { key: 'account', title: '账号管理', icon: PeopleOutline, panel: null },
+  { key: 'route', title: '路线', icon: NavigateOutline, panel: null },
   { key: 'guide', title: '使用说明', icon: HelpCircleOutline, panel: null },
   { key: 'setting', title: '系统设置', icon: SettingsOutline, panel: null }
 ]

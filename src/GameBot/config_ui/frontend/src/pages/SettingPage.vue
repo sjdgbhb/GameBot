@@ -24,6 +24,20 @@
       </div>
     </n-card>
 
+    <n-card style="margin-bottom:16px">
+      <template #header>
+        <div class="gb-card-title">运行缓存</div>
+        <div class="gb-card-sub">多开窗口认领信息可安全重建；清理不影响账号、方案与路线数据库</div>
+      </template>
+      <div class="form-row">
+        <div class="f-label">窗口认领缓存</div>
+        <div class="f-ctrl">
+          <n-button size="small" type="warning" :loading="clearingCache" @click="confirmClearClaimCache">清理缓存…</n-button>
+        </div>
+        <div class="f-hint">认领异常或切换账号后使用；请先停止所有脚本</div>
+      </div>
+    </n-card>
+
     <n-card>
       <template #header>
         <div class="gb-card-title">界面</div>
@@ -54,10 +68,34 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { NCard, NButton, NSwitch } from 'naive-ui'
+import { NCard, NButton, NSwitch, useDialog, useMessage } from 'naive-ui'
+import { api } from '../api'
 
 const checkUpdate = ref(true)
 const soundOn = ref(false)
+const clearingCache = ref(false)
+const dialog = useDialog()
+const message = useMessage()
+
+function confirmClearClaimCache() {
+  dialog.warning({
+    title: '清理窗口认领缓存',
+    content: '将删除本机窗口认领注册表缓存，正在运行的脚本可能重新识别窗口归属。请确认所有脚本已停止；账号、方案与路线数据库不会受影响。',
+    positiveText: '确认清理',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      clearingCache.value = true
+      try {
+        const r = await api.clearClaimCache()
+        message.success(r.count > 0 ? `窗口认领缓存已清理（删除 ${r.count} 个文件）` : '窗口认领缓存已是空的')
+      } catch (e: any) {
+        message.error(e?.message || '清理窗口认领缓存失败')
+      } finally {
+        clearingCache.value = false
+      }
+    },
+  })
+}
 </script>
 
 <style scoped>

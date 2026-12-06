@@ -10,7 +10,7 @@
 - heroes：heroes/ 下全部英雄定义（物品栏/技能池/圣痕/卡牌/神碎），含空池 stub；
 - scenes：场景 key→中文名；
 - game：难度关键词与默认难度；
-- tasks：各原型任务的合并任务视图（get_task_view 深合并结果，含 points/route_presets）。
+- tasks：各原型任务的合并任务视图（get_task_view 深合并结果，points 为 route 引用注入产物）。
 """
 
 import json
@@ -33,6 +33,7 @@ _SNAPSHOT_TASKS = {
     "fishing": "war3.jiubing2.tasks.others.fishing",
     "upgrade_stigmata": "war3.jiubing2.tasks.others.upgrade_stigmata",
     "paladin_wind_dragon": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon",
+    "wind_dragon": "war3.jiubing2.tasks.wind_dragon.wind_dragon",
     "game_count": "war3.jiubing2.tasks.others.game_count",
     "timed_quit": "war3.jiubing2.tasks.others.timed_quit",
     "daily_reputation": "war3.jiubing2.tasks.reputation.daily_reputation",
@@ -74,8 +75,8 @@ def _find_hero_key(cfg: dict, task_name: str) -> Optional[str]:
 
 
 def _export_hero(cfg: dict) -> Dict[str, Any]:
-    """从已加载英雄配置的 cfg 提取配置器需要的英雄段。"""
-    h = cfg["hero"]
+    """从已加载英雄配置的 cfg 提取配置器需要的英雄段；英雄无关任务返回空段。"""
+    h = cfg.get("hero", {})
     return {
         "name": h.get("name", ""),
         "floor_key": h.get("floor_key", ""),
@@ -112,16 +113,67 @@ def build_snapshot() -> Dict[str, Any]:
         node = cfg.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(p.stem, {})
         scenes.append({"key": p.stem, "name": node.get("name", p.stem)})
 
+    # 原子任务目录：UI 用 scene_key 按城市过滤可替换任务，用 route 作为默认路线。
+    # 新原子任务仍需在 runner atomic registry 注册；这里只暴露配置事实，不做前端硬编码映射。
+    atomic_tasks: List[dict] = []
+    atomic_dir = _heroes_dir().parent / "tasks" / "atomic"
+    scene_ns = "war3.jiubing2.scenes."
+    for p in sorted(atomic_dir.glob("*.toml")):
+        key = p.stem
+        task_name = f"war3.jiubing2.tasks.atomic.{key}"
+        cfg = Config().load_task(task_name)
+        view = get_task_view(cfg, task_name)
+        extends_map = cfg.get("_extends", {})
+        closure: List[str] = []
+        seen = set()
+
+        def walk(node: str) -> None:
+            if node in seen:
+                return
+            seen.add(node)
+            for dep in extends_map.get(node, []):
+                walk(dep)
+            closure.append(node)
+
+        walk(task_name)
+        scene_nodes = [n for n in closure if n.startswith(scene_ns)]
+        atomic_tasks.append(
+            {
+                "key": key,
+                "name": view.get("name", key),
+                "scene_key": scene_nodes[-1][len(scene_ns) :] if scene_nodes else "",
+                "route": view.get("route", ""),
+                "npc_anchor": view.get("npc_anchor", ""),
+            }
+        )
+
     tasks: Dict[str, Any] = {}
     for type_key, task_name in _SNAPSHOT_TASKS.items():
         cfg = Config().load_task(task_name)
         view = get_task_view(cfg, task_name)
+        # 原子任务在编排配置里只存 key；UI 面向用户必须显示 TOML 中文名。
+        # 名称从继承闭包中的 atomic 任务视图补齐，不新增前端硬编码映射。
+        atomic_defs = cfg.get("war3", {}).get("jiubing2", {}).get("tasks", {}).get("atomic", {})
+
+        def enrich_atomic_names(node):
+            """递归补齐编排中的原子任务中文名（支持个人成就与声望 variants 嵌套）。"""
+            if isinstance(node, dict):
+                key = node.get("key")
+                if key in atomic_defs:
+                    node["name"] = atomic_defs[key].get("name", key)
+                for value in node.values():
+                    enrich_atomic_names(value)
+            elif isinstance(node, list):
+                for item in node:
+                    enrich_atomic_names(item)
+
+        enrich_atomic_names(view.get("orchestration", {}))
         hero_key = _find_hero_key(cfg, task_name)
         tasks[type_key] = {
             "task": task_name,
             "name": view.get("name", type_key),
             "hero_key": hero_key,
-            "hero_name": cfg["hero"].get("name", ""),
+            "hero_name": cfg.get("hero", {}).get("name", ""),
             "view": view,
             # 绑定模式（前后台）：war3/kk 两段链上合并终值
             "bind_mode": {
@@ -137,6 +189,7 @@ def build_snapshot() -> Dict[str, Any]:
         "items": items,
         "heroes": heroes,
         "scenes": scenes,
+        "atomic_tasks": atomic_tasks,
         "game": game,
         "tasks": tasks,
     }

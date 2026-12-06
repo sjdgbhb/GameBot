@@ -3,7 +3,7 @@
   <div class="plan-pane">
     <!-- 新建入口常驻面板顶部，不随树内容/滚动变化 -->
     <div class="newtask-bar">
-      <button class="btn-new" @click="showNewTask = true">
+      <button class="btn-new" @click="newTaskAny">
         <n-icon :size="14" style="vertical-align:-2px;margin-right:4px"><AddOutline /></n-icon>新建任务
       </button>
     </div>
@@ -24,13 +24,15 @@
       >
         <div class="group-head" :class="{ 'has-active': group.plans.some(p => p.id === store.activePlanId) }" @click="store.toggleGroup(group.id)">
           <ChevronToggle :open="!group.collapsed" />
-          <span class="group-name">{{ group.name }}</span>
+          <span class="group-name" :title="group.name">{{ group.name }}</span>
           <span class="group-count">{{ group.plans.length }}</span>
-          <span
+          <button
+            type="button"
             class="group-add"
-            :title="`以「${group.name}」为模板新建任务`"
-            @click.stop="newTaskFrom(group.id)"
-          ><n-icon :size="14"><AddOutline /></n-icon></span>
+            :title="groupAddTitle(group)"
+            :aria-label="groupAddTitle(group)"
+            @click.stop="newTaskFrom(group)"
+          ><n-icon :size="14"><AddOutline /></n-icon></button>
         </div>
         <div class="group-items" v-show="!group.collapsed">
           <div
@@ -40,13 +42,13 @@
             :class="{ active: store.activePlanId === plan.id }"
             @click="store.selectPlan(plan.id)"
           >
-            <div class="plan-line1">
+            <div class="plan-line1" :title="`${plan.name} / ${plan.account}`">
               <span class="plan-name" :title="plan.name">{{ plan.name }}</span>
               <span class="plan-owner" :title="plan.account" :style="ownerStyle(plan.account)">{{ plan.account }}</span>
               <span v-if="plan.running" class="run-status"><span class="dot"></span>运行中</span>
-              <n-popconfirm @positive-click="store.removePlan(plan.id)" positive-text="删除" negative-text="取消">
+              <n-popconfirm v-if="!isProtectedAccount(plan.account)" @positive-click="confirmRemove(plan)" positive-text="删除" negative-text="取消" :positive-button-props="{ type: 'error' }">
                 <template #trigger>
-                  <span class="plan-del" title="删除任务" @click.stop><n-icon :size="13"><CloseOutline /></n-icon></span>
+                  <button type="button" class="plan-del" title="删除任务" :aria-label="`删除任务「${plan.name}」`" @click.stop><n-icon :size="13"><CloseOutline /></n-icon></button>
                 </template>
                 删除任务「{{ plan.name }}」？
               </n-popconfirm>
@@ -62,26 +64,51 @@
       </div>
     </div>
 
-    <NewTaskDialog v-model:show="showNewTask" :initial-template="initialTemplate" />
+    <NewTaskDialog v-model:show="showNewTask" :initial-template="initialTemplate" :allowed-templates="allowedTemplates" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon, NInput, NPopconfirm } from 'naive-ui'
+import { NIcon, NInput, NPopconfirm, useMessage } from 'naive-ui'
 import { SearchOutline, AddOutline, CloseOutline } from '@vicons/ionicons5'
-import { useMockStore } from '../../store/mock'
+import { useMockStore, isProtectedAccount } from '../../store/mock'
 import ChevronToggle from '../ChevronToggle.vue'
 import NewTaskDialog from '../NewTaskDialog.vue'
 
 const store = useMockStore()
+const message = useMessage()
 const keyword = ref('')
 const showNewTask = ref(false)
 const initialTemplate = ref<string | null>(null)
+const allowedTemplates = ref<string[] | null>(null)
 
-// 组头 + 号：以该组模板为起点新建（跳过模板选择一步）
-function newTaskFrom(groupId: string) {
-  initialTemplate.value = groupId
+async function confirmRemove(plan: { id: string; name: string; account?: string }) {
+  if (isProtectedAccount(plan.account)) return
+  try {
+    await store.removePlan(plan.id)
+    message.success(`已删除任务「${plan.name}」`)
+  } catch (e: any) {
+    message.error('删除任务失败：' + (e?.message ?? e), { duration: 6000 })
+  }
+}
+
+// 组头 + 号：单模板分组直接预选；多模板分组（风龙）不预选，交给弹窗手动选择
+function groupAddTitle(group: any) {
+  if (group.taskKeys?.length === 1) {
+    const label = store.taskTemplates.find((t: any) => t.value === group.taskKeys[0])?.label ?? group.name
+    return `以「${label}」为模板新建任务`
+  }
+  return `在「${group.name}」分组新建任务（弹窗中选择模板）`
+}
+function newTaskAny() {
+  initialTemplate.value = null
+  allowedTemplates.value = null
+  showNewTask.value = true
+}
+function newTaskFrom(group: any) {
+  initialTemplate.value = group.taskKeys?.length === 1 ? group.taskKeys[0] : null
+  allowedTemplates.value = [...(group.taskKeys ?? [])]
   showNewTask.value = true
 }
 
@@ -137,6 +164,7 @@ function ownerStyle(account: string) {
 .group-add {
   display: flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; border-radius: 4px;
+  border: 0; padding: 0; background: transparent; font: inherit;
   color: #8a8478; opacity: 0; cursor: pointer;
   transition: opacity .12s, background .12s;
 }
@@ -159,7 +187,7 @@ function ownerStyle(account: string) {
 /* 方案项：干净文字行，无卡片底色 */
 .plan-row {
   position: relative;
-  padding: 6px 8px 6px 13px;
+  padding: 5px 8px 5px 13px;
   margin-bottom: 1px;
   border-radius: 0 6px 6px 0;
   cursor: pointer;
@@ -173,32 +201,38 @@ function ownerStyle(account: string) {
   background: #e8a33d; border-radius: 2px;
 }
 
-.plan-line1 { display: flex; align-items: center; gap: 8px; }
+.plan-line1 {
+  display: flex; align-items: center; gap: 6px;
+  /* 删除图标位永远预留：文本长度变化/悬停出现都不挤压、不遮罩 */
+  padding-right: 24px; min-height: 20px;
+}
 .plan-name {
-  font-size: 13.5px; font-weight: 600; line-height: 1.4; flex: none; max-width: 60%;
+  font-size: 13.5px; font-weight: 600; line-height: 1.4;
+  flex: 1 1 auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* 账号后缀：纯彩色文字（颜色由内联 style 按账号色注入），次级但可辨 */
+/* 玩家名是任务行内标记：紧跟任务名，胶囊底色弱化，彩色文字辨号 */
 .plan-owner {
-  font-size: 11.5px; font-weight: 600; line-height: 1.4;
-  flex: none; max-width: 45%;
+  flex: none; max-width: 72px;
+  padding: 1px 5px; border-radius: 4px;
+  background: rgba(255,255,255,.055);
+  font-size: 11px; font-weight: 600; line-height: 1.35;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* 运行状态永远靠右 */
 .run-status { margin-left: auto; }
 
-/* 删除入口：悬停行才显现，钉在行右缘 */
+/* 删除入口：悬停行才显现，固定在第一行右缘；布局始终为其预留 24px */
 .plan-del {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  position: absolute; right: 6px; top: 6px;
   display: flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; border-radius: 4px;
+  border: 0; padding: 0; background: transparent; font: inherit;
   color: #8a8478; opacity: 0; cursor: pointer;
   transition: opacity .12s, background .12s;
 }
 .plan-row:hover .plan-del { opacity: 1; }
 .plan-del:hover { background: rgba(224,106,138,.18); color: #e06a8a; }
-/* 悬停时给右侧腾出删除图标的位置 */
-.plan-row:hover .run-status { margin-right: 18px; }
 
 /* 运行中：绿点 + 小号绿字 */
 .run-status {
