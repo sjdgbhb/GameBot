@@ -22,6 +22,7 @@ dependencies = [
     # ── Windows COM（IDE 静态分析需要；运行时走 bridge 驱动，不直接导入 win32com）──
     "pywin32>=311; sys_platform == 'win32'",
     "windows-capture==2.0.1",
+    "tomlkit>=0.15.3",
 ]
 
 [build-system]
