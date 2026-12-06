@@ -39,7 +39,7 @@ wgc_min_interval_ms = 100 # WGC 最小出帧间隔（毫秒），略小于 monit
 
 # 大漠窗口绑定模式：foreground（前台，用 bind_foreground 参数）/ background（后台，用 bind_background 参数）
 #   - 任务/变体文件可写 [war3] bind_mode = "..." 覆盖此默认值（绝对寻址补丁）
-bind_mode = "foreground"
+bind_mode = "background"
 
 hero_head_show_coords = [538,874,666,964] # 下方英雄头像（非左上角）显示区域（客户区坐标）
 

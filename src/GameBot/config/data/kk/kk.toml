@@ -1,19 +1,7 @@
 # KK 平台配置
 extends = ["base"]
 
-# ------------------------------ War3 物品栏格子快捷键（默认配置） ------------------------------
-# slot: 格子编号 0~5 对应第 1~6 格
-# hotkey: 该格子对应的快捷键（在 KK 平台上设置的物品栏快捷键）
-# 英雄配置可用 [hero] inventory_slots 覆盖此默认值
 [this]
-inventory_slots = [
-  {slot = 0, hotkey = "1"},
-  {slot = 1, hotkey = "2"},
-  {slot = 2, hotkey = "3"},
-  {slot = 3, hotkey = "4"},
-  {slot = 4, hotkey = "5"},
-  {slot = 5, hotkey = "6"},
-]
 window_title = "KK官方对战平台"  # KK类窗口的标题名（包括主界面、房间、创建房间、退出、断线重连弹窗等窗口）
 window_class = "Qt5152QWindowIcon" # KK 主界面、房间等窗口的类名
 create_room_window_class = "Qt5152QWindow" # 创建房间、退出、断线重连等各类弹窗的类名
@@ -22,7 +10,7 @@ min_business_window_size = [200, 200]  # 业务候选窗口最小可见尺寸
 
 # 大漠窗口绑定模式：foreground（前台，用 bind_foreground 参数）/ background（后台，用 bind_background 参数）
 #   - 任务/变体文件可写 [kk] bind_mode = "..." 覆盖此默认值（绝对寻址补丁）
-bind_mode = "foreground"
+bind_mode = "background"
 
 # kk主界面
 [this.main]

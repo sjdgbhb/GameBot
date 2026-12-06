@@ -8,12 +8,15 @@ extends = ["war3.jiubing2", "kk"]
 
 [this]
 name = "刷局数"
-games = 100               # 总局数
 idle_time = 630          # 选完难度后挂机时长（秒），挂满才算有效局
-loop_interval_time = 5   # 局间等待（秒）
 difficulty = "普通"      # 目标难度（多局任务必配，开局大厅选择）
 
 # 前台或后台模式
+description = "循环创建并开始九种兵器2对局，挂满时长后退出以刷账号局数。"
+
+[this.loop]
+count = 100               # 总局数
+interval = 5   # 局间等待（秒）
 [war3]
 bind_mode = "background"  # 后台模式，默认使用前台，即foreground
 [kk]

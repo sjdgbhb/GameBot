@@ -6,14 +6,14 @@
 # 前置要求：本局游戏内必须完成至少一次「毒蛇」任务才能接取
 # 接取前会检查 _prerequisite_done 标志，由 MultiAtomicLoopTask 在编排时设置
 # =============================================================================
-extends = ["war3.jiubing2.scenes.kami_village", "war3.jiubing2.heroes.hxd", "kk"]
+extends = ["war3.jiubing2.scenes.kami_village", "war3.jiubing2.heroes.hxd"]
 
 [this]
 name = "小炎蛇（LV4）"
 route = "little_flame_snake"  # 路线实体引用，点位内容见 routes/little_flame_snake.toml
-npc_walk_mode = 0                  # 走到任务 NPC（杰菲特）的走法：右键点地面（英雄通常已在 NPC 旁）
-npc_walk_time = 1                  # 走到 NPC 附近的等待时间（秒）
-respawn_time = 300                 # Boss 刷新间隔（秒），小炎蛇5分钟刷新
-cooldown_start = "kill"            # 冷却计时起点：kill=走完路线点击杀时，submit=提交任务时
-accept_timeout = 8                 # 接取后等提示的超时（秒）
-route_complete_timeout = 120       # 路线走完仍未完成的兜底超时（秒）
+respawn_type = "boss"                # Boss；刷新秒数取九兵公共规则 respawn_time.boss
+description = "在卡米村接取小炎蛇任务，沿路线击杀目标怪物并回村提交。"
+
+[this.approach]
+walk_mode = 0                  # 走到任务 NPC（杰菲特）的走法：右键点地面（英雄通常已在 NPC 旁）
+walk_time = 1                  # 走到 NPC 附近的等待时间（秒）

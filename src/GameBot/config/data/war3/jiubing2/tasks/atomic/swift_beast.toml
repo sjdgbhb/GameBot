@@ -3,13 +3,15 @@
 # 任务流程：走到狄安娜 → 点技能格接 → 沿路线清怪 → OCR 检测完成 → 回 NPC 交
 # NPC 坐标、技能格等场景信息见 scenes/forest_city.toml
 # =============================================================================
-extends = ["war3.jiubing2.scenes.forest_city", "kk"]
+extends = ["war3.jiubing2.scenes.forest_city"]
 
 [this]
 name = "迅猛野兽"
 route = "swift_beast"  # 路线实体引用，点位内容见 routes/swift_beast.toml
-npc_walk_mode = 2                  # 走到任务 NPC（狄安娜）的走法：M+左键
-npc_walk_time = 5                  # 走到 NPC 附近的等待时间（秒）
-accept_timeout = 8                 # 接取后等提示的超时（秒）
-route_complete_timeout = 120       # 路线走完仍未完成的兜底超时（秒）
-combat_mode = "auto_attack"        # 战斗模式：auto_attack（全程平A）/ cast_skills（自动施法）
+respawn_type = "elite"               # 精英怪；刷新秒数取九兵公共规则 respawn_time.elite
+npc_anchor = "diana"                 # 任务NPC锚点（森之城场景 anchors.diana）
+description = "在森之城接取迅猛野兽任务，沿路线击杀目标怪物并回城提交。"
+
+[this.approach]
+walk_mode = 0                  # 走到任务 NPC（狄安娜）的走法：右键点地面
+walk_time = 1                  # 走到 NPC 附近的等待时间（秒）

@@ -3,14 +3,13 @@
 # endless.py  创建好密码房即可运行
 # endless_single.py  英雄在3点石笋位置即可运行
 # =============================================================================
-extends = ["war3.jiubing2.heroes.hxd", "kk"]   # heroes.hxd 传递依赖 jiubing2；kk 提供物品栏快捷键
+extends = ["war3.jiubing2.heroes.hxd"]   # heroes.hxd 传递依赖 jiubing2；物品栏快捷键由 kk.hotkeys 引用实体提供
 
 [this]
 name = "局内无尽"
 route = "endless_main"  # 路线实体引用，点位内容见 routes/endless_main.toml
 min_level = 15  # 从该层数开始
 max_level = 46  # 到该层结束
-loop_interval_time = 5
 refresh_timer = 20  # 当层无尽打完后至下一层开始的刷新时间
 use_shard_floor = 20  # 从该层开始使用魔法水晶
 drink_floor = 20  # 从该层开始喝药（英雄减伤低，容易掉血）
@@ -29,5 +28,9 @@ skills = [
   {skill = "相位作战服"},  # R，第3轮（20级）
   {skill = "舰队信标"},  # T，第4轮（30级）
 ]
+description = "在单局无尽模式内按楼层循环推进、补给并挑战 Boss。"
+
+[this.loop]
+interval = 5
 [war3]
 bind_mode = "background"

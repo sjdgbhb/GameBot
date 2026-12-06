@@ -14,7 +14,9 @@
 """
 
 import argparse
+import hashlib
 import json
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -22,8 +24,8 @@ from typing import Any, List, Optional, Tuple
 
 import tomllib
 
-from .store import connect, create_account, create_profile, upsert_override
-from .store.repo import get_account, list_profiles, update_account
+from .store import connect, create_account, create_profile, create_route, upsert_override
+from .store.repo import get_account, get_route, list_profiles, update_account, update_route
 
 # 变体 TOML 顶级段 → 补丁路径前缀的映射（[this] 单独处理）
 _SECTION_PREFIX = {
@@ -186,6 +188,132 @@ def leaf_to_patch_path(leaf: str, task_ns: str) -> str:
     return leaf
 
 
+def _task_file_for(data_dir: Path, task_path: str) -> Path:
+    parts = task_path.split(".")
+    if len(parts) < 2:
+        return data_dir / "__missing__"
+    group, stem = parts[-2:]
+    return data_dir / "war3" / "jiubing2" / "tasks" / group / f"{stem}.toml"
+
+
+def _task_chain_nodes(data_dir: Path, task_path: str) -> list[str]:
+    """任务 extends 闭包链（依赖在前自身在后），只含 tasks 节点。
+
+    迁移工具不能复用 config_ui.server 的服务端函数；这里用同规则做轻量实现，
+    只需要判断 route 键原生由哪个链节点持有。
+    """
+    chain: list[str] = []
+    seen: set[str] = set()
+
+    def walk(node: str) -> None:
+        if node in seen:
+            return
+        seen.add(node)
+        path = _task_file_for(data_dir, node)
+        data = _load_toml(path) if path.exists() else {}
+        for dep in data.get("extends", []) or []:
+            if dep.startswith("war3.jiubing2.tasks."):
+                walk(dep)
+        chain.append(node)
+
+    walk(task_path)
+    return chain
+
+
+def route_reference_patch_path(task_path: str, data_dir: Optional[Path] = None) -> str:
+    """`<任务>.points/route_scheme` 旧覆盖对应的 `.route` 补丁路径。
+
+    补丁校验要求路径在配置树中真实存在；endless.endless 等叶任务的 route
+    可能由父任务持有，直接写叶节点会 orphaned。这里沿 extends 链自叶向根
+    找第一个原生声明 route 的节点，找不到才回退叶节点。
+    """
+    root = Path(data_dir) if data_dir is not None else Path(__file__).parent / "data"
+    for node in reversed(_task_chain_nodes(root, task_path)):
+        path = _task_file_for(root, node)
+        if path.exists() and "route" in (_load_toml(path).get("this") or {}):
+            return node + ".route"
+    return task_path + ".route"
+
+
+def _route_id_for_points(task_path: str, points: Any) -> str:
+    """旧 points 内容 → 稳定用户路线 id（内容哈希去重，迁移可幂等重跑）。"""
+    payload = json.dumps(points, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha1(payload.encode("utf-8")).hexdigest()[:10]
+    stem = task_path.split(".")[-1]
+    stem = re.sub(r"[^a-zA-Z0-9_]+", "_", stem).strip("_") or "route"
+    return f"legacy_{stem}_{digest}"
+
+
+# 旧 patrol_loot route_scheme 值 → 阶段一路线迁移后的系统执行路线 id。
+# 旧机制的"预设选择"在新模型中就是 route 引用本身；不能再把 route_scheme
+# 作为补丁落库（该键已删除，写入只会成为 orphaned 死补丁）。
+_PATROL_SCHEME_ROUTE_IDS = {
+    "strange_land_right": "patrol_strange_land_right",
+    "strange_land_left": "patrol_strange_land_left",
+    "shattered_desert": "patrol_shattered_desert",
+}
+
+
+def emit_route_scheme_as_reference(
+    conn: sqlite3.Connection,
+    scope: str,
+    path: str,
+    value: Any,
+    src_key: str,
+    report: list,
+    dry_run: bool,
+    data_dir: Optional[Path] = None,
+) -> bool:
+    """把旧 `<任务>.route_scheme` 迁移为对应系统路线的 `.route` 引用补丁。"""
+    if not path.endswith(".route_scheme"):
+        return False
+    task_path = path[: -len(".route_scheme")]
+    route_id = _PATROL_SCHEME_ROUTE_IDS.get(value)
+    if route_id is None:
+        report.append(f"  警告：{src_key} 的未知路线方案 {value!r} 未迁移（无对应系统路线）")
+        return True
+    ref_path = route_reference_patch_path(task_path, data_dir)
+    report.append(f"user_configs/变体:{src_key} → {scope} {ref_path} = {route_id}")
+    if not dry_run:
+        upsert_override(conn, scope, ref_path, route_id)
+    return True
+
+
+def emit_points_as_route(
+    conn: sqlite3.Connection,
+    scope: str,
+    path: str,
+    value: Any,
+    src_key: str,
+    report: list,
+    dry_run: bool,
+    data_dir: Optional[Path] = None,
+) -> bool:
+    """把旧 `<任务>.points` 覆盖迁移为 用户路线实体 + `<任务>.route` 引用补丁。
+
+    返回 True 表示已按路线模型处理。内容哈希入 id：相同旧覆盖自然共享同一
+    迁移路线，重复执行 migration 也不会制造重复实体。
+    """
+    if not path.endswith(".points"):
+        return False
+    task_path = path[: -len(".points")]
+    if not isinstance(value, list):
+        report.append(f"  警告：{src_key} 的 points 不是数组，未迁移（{task_path}）")
+        return True
+    route_id = _route_id_for_points(task_path, value)
+    route_name = f"旧配置迁移 {task_path.split('.')[-1]} {route_id[-4:]}"
+    ref_path = route_reference_patch_path(task_path, data_dir)
+    report.append(f"user_configs/变体:{src_key} → 用户路线 {route_id}（{len(value)} 点）+ {scope} {ref_path}")
+    if not dry_run:
+        content = {"points": value}
+        if get_route(conn, route_id) is None:
+            create_route(conn, route_id, route_name, "execution", content)
+        else:
+            update_route(conn, route_id, content=content)
+        upsert_override(conn, scope, ref_path, route_id)
+    return True
+
+
 def migrate_variants(
     conn: sqlite3.Connection,
     tasks_dir: Path,
@@ -219,8 +347,9 @@ def migrate_variants(
                     hero = h  # 基命中的是适配文件 <任务>_<英雄>，英雄入方案列
                 break
 
-        # 浮窗 y 属账号级字段（accounts.float_y），不落方案补丁——
+        # 浮窗 XY 属账号级字段（accounts.float_x/float_y），不落方案补丁——
         # 旧变体因无账号概念才写在任务变体里；同账号多变体一致，取先见值
+        float_x = next((val for leaf, val in leaf_rows if leaf == "base.float_window.x"), None)
         float_y = next((val for leaf, val in leaf_rows if leaf == "base.float_window.y"), None)
 
         report.append(
@@ -228,13 +357,21 @@ def migrate_variants(
         )
         if not dry_run:
             if get_account(conn, player) is None:
-                create_account(conn, player, float_y=int(float_y) if float_y is not None else 100)
+                create_account(
+                    conn,
+                    player,
+                    float_y=int(float_y) if float_y is not None else 100,
+                    float_x=int(float_x) if float_x is not None else None,
+                )
                 stats["accounts"] += 1
-            elif float_y is not None:
+            else:
                 acc = get_account(conn, player)
-                if acc["float_y"] != int(float_y):
+                if float_y is not None and acc["float_y"] != int(float_y):
                     update_account(conn, player, float_y=int(float_y))
                     report.append(f"  账号 {player} float_y 校正为 {int(float_y)}")
+                if float_x is not None and acc.get("float_x") != int(float_x):
+                    update_account(conn, player, float_x=int(float_x))
+                    report.append(f"  账号 {player} float_x 校正为 {int(float_x)}")
             # 同名方案已存在则跳过（幂等重跑）
             existing = [p for p in list_profiles(conn) if p["name"] == profile_name]
             if existing:
@@ -247,15 +384,29 @@ def migrate_variants(
             pid = "<dry>"
 
         seen = set()
-        for leaf, value in leaf_rows:
+        # 同一 `.route` 目标可能同时来自旧 route_scheme 与 points 覆盖；
+        # 旧语义是用户 points 优先，因此 points 必须最后写入以赢得 upsert。
+        ordered_rows = sorted(
+            leaf_rows,
+            key=lambda item: 0 if item[0].endswith("route_scheme") else 2 if item[0].endswith("points") else 1,
+        )
+        for leaf, value in ordered_rows:
             path = leaf_to_patch_path(leaf, task_ns)
-            if leaf == "base.float_window.y":
+            if leaf in ("base.float_window.x", "base.float_window.y"):
                 continue  # 已提为账号字段
             scope = f"profile:{pid}"
             key = (scope, path)
             if key in seen:
                 continue
             seen.add(key)
+            src = f"{v['path'].name}:{leaf}"
+            data_dir = tasks_dir.parent.parent.parent
+            if emit_route_scheme_as_reference(conn, scope, path, value, src, report, dry_run, data_dir):
+                stats["patches"] += 1
+                continue
+            if emit_points_as_route(conn, scope, path, value, src, report, dry_run, data_dir):
+                stats["patches"] += 1
+                continue
             report.append(f"  {v['path'].name}:{leaf} → {scope} {path} = {json.dumps(value, ensure_ascii=False)}")
             if not dry_run:
                 upsert_override(conn, scope, path, value)
@@ -268,6 +419,7 @@ def migrate_user_configs(
     user_configs_path: Path,
     report: list,
     dry_run: bool = False,
+    data_dir: Optional[Path] = None,
 ) -> dict:
     """迁移 user_configs.json → global 级补丁（旧机制全局生效，global 为最近语义）。"""
     stats = {"patches": 0, "warnings": []}
@@ -279,6 +431,13 @@ def migrate_user_configs(
         data = data.get("configs", {}).get(data.get("active", "default"), {})
 
     def emit(scope: str, path: str, value: Any, src_key: str) -> None:
+        src = f"user_configs.json:{src_key}"
+        if emit_route_scheme_as_reference(conn, scope, path, value, src, report, dry_run, data_dir):
+            stats["patches"] += 1
+            return
+        if emit_points_as_route(conn, scope, path, value, src, report, dry_run, data_dir):
+            stats["patches"] += 1
+            return
         report.append(f"user_configs.json:{src_key} → {scope} {path} = {json.dumps(value, ensure_ascii=False)}")
         if not dry_run:
             upsert_override(conn, scope, path, value)
@@ -300,7 +459,11 @@ def migrate_user_configs(
             # 任务条目：<任务名>: {…}
             task_ns = f"war3.jiubing2.tasks.{key}"
             scope = f"task:{key}"
-            for k, v in value.items():
+            ordered_items = sorted(
+                value.items(),
+                key=lambda item: 0 if item[0] == "route_scheme" else 2 if item[0] == "points" else 1,
+            )
+            for k, v in ordered_items:
                 route = _USER_KEY_PATHS.get(k)
                 if route:
                     for leaf, lv in _flatten(route.replace("{task}", task_ns), v):
@@ -342,7 +505,7 @@ def run_migration(
     else:
         report.append(f"任务目录不存在: {tasks_dir}")
     if user_configs_path:
-        stats["user_configs"] = migrate_user_configs(conn, user_configs_path, report, dry_run)
+        stats["user_configs"] = migrate_user_configs(conn, user_configs_path, report, dry_run, data_dir)
     for w in stats["variants"].get("warnings", []) + stats["user_configs"].get("warnings", []):
         report.append(f"警告: {w}")
     report.append("-" * 60)
@@ -359,7 +522,7 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="只生成报告不写库")
     parser.add_argument("--report", type=Path, default=None, help="对照报告输出路径（默认打印到 stdout）")
     parser.add_argument(
-        "--conn", type=Path, default=None, help="用户库路径（默认 %LOCALAPPDATA%\\GameBot\\user_config.db）"
+        "--conn", type=Path, default=None, help="用户库路径（默认 %LOCALAPPDATA%\\GameBot\\db\\user_config.db）"
     )
     parser.add_argument("--data-dir", type=Path, default=Path(__file__).parent / "data", help="config/data 目录")
     parser.add_argument("--user-configs", type=Path, default=None, help="user_configs.json 路径（默认项目根）")

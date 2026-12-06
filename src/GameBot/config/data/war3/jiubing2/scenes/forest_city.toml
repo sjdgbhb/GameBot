@@ -26,6 +26,15 @@ walk_offset = [0, 100]  # 首轮行走目标偏移（y 加 100，避免直接走
 # 技能
 beast_grid = [1, 1]      # 技能面板中「迅猛野兽」任务的格子 [行, 列]（1-based）
 
+# 德鲁伊大祭司：发布"黑魔"日常任务的 NPC
+[this.anchors.druid_high_priest]
+name = "德鲁伊大祭司"
+desc = "森之城德鲁伊大祭司"
+mini_coords = [230,986]     # 小地图坐标
+coords = [1211,498]         # npc坐标
+walk_offset = [0, 100]      # 首轮行走目标偏移（与狄安娜一致，避免直接走到 NPC 身上）
+black_magic_grid = [1, 1]   # 技能面板中「黑魔」任务的格子 [行, 列]（1-based）
+
 # -------------------------------- 边：传送 --------------------------------
 # 森之城传送圈：从米奈希尔来的落点，也是回米奈希尔的出发圈（与 menethil.forest_waygate 互指）
 # 边写触发方式/接近走法/传送耗时/目的地；圈的位置在同键锚点上
@@ -46,10 +55,10 @@ to = "forest_city.diana"
 time = 5               # 从传送圈走到可以接取任务的距离
 walk_mode = 2          # 0右键移动 / 1A+左键 / 2M+左键
 
-# 狄安娜 → 鱼点（小地图切视角 → 点击目标点移动；声望循环停在狄安娜交任务后衔接，
-# 传送圈 → 鱼点 = routes.diana + 本路线组合）
+# 森之城传送圈 → 鱼点（组合任务统一先用远古森林外围入口传送卷重置位置，
+# 因此钓鱼移动路线从入城传送圈开始，而不是依赖声望结束时的 NPC 位置）
 [this.edges.routes.fishing_spot]
-from = "forest_city.diana"
+from = "forest_city.menethil_waygate"
 to = "forest_city.fishing_spot"
 time = 15              # 步行等待时间（秒），未实测估计
 todo = ["time"]

@@ -1,3 +1,59 @@
 {
-  "migrations": []
+  "migrations": [
+    {
+      "version": "0.1.3",
+      "paths": {
+        "kk.inventory_slots": "kk.hotkeys.inventory_slots"
+      }
+    },
+    {
+      "version": "0.2.0",
+      "paths": {
+        "war3.jiubing2.tasks.achievements.personal*.task_times": "war3.jiubing2.tasks.achievements.personal*.loop.count",
+        "war3.jiubing2.tasks.achievements.personal*.loop_interval_time": "war3.jiubing2.tasks.achievements.personal*.loop.interval",
+        "war3.jiubing2.tasks.achievements.personal*.atomic_tasks": "war3.jiubing2.tasks.achievements.personal*.orchestration.atomic_tasks",
+        "war3.jiubing2.tasks.achievements.personal*.route_segments": "war3.jiubing2.tasks.achievements.personal*.orchestration.route_segments",
+
+        "war3.jiubing2.tasks.atomic.blackstone_gate_harassment*.npc_walk_mode": "war3.jiubing2.tasks.atomic.blackstone_gate_harassment*.approach.walk_mode",
+        "war3.jiubing2.tasks.atomic.blackstone_gate_harassment*.npc_walk_time": "war3.jiubing2.tasks.atomic.blackstone_gate_harassment*.approach.walk_time",
+        "war3.jiubing2.tasks.atomic.blackstone_gate_harassment*.combat_mode": null,
+        "war3.jiubing2.tasks.atomic.little_flame_snake*.npc_walk_mode": "war3.jiubing2.tasks.atomic.little_flame_snake*.approach.walk_mode",
+        "war3.jiubing2.tasks.atomic.little_flame_snake*.npc_walk_time": "war3.jiubing2.tasks.atomic.little_flame_snake*.approach.walk_time",
+        "war3.jiubing2.tasks.atomic.snake_egg*.npc_walk_mode": "war3.jiubing2.tasks.atomic.snake_egg*.approach.walk_mode",
+        "war3.jiubing2.tasks.atomic.snake_egg*.npc_walk_time": "war3.jiubing2.tasks.atomic.snake_egg*.approach.walk_time",
+        "war3.jiubing2.tasks.atomic.snake_egg*.hero_skills": null,
+        "war3.jiubing2.tasks.atomic.swift_beast*.npc_walk_mode": "war3.jiubing2.tasks.atomic.swift_beast*.approach.walk_mode",
+        "war3.jiubing2.tasks.atomic.swift_beast*.npc_walk_time": "war3.jiubing2.tasks.atomic.swift_beast*.approach.walk_time",
+        "war3.jiubing2.tasks.atomic.swift_beast*.combat_mode": null,
+        "war3.jiubing2.tasks.atomic.venomous_snake*.npc_walk_mode": "war3.jiubing2.tasks.atomic.venomous_snake*.approach.walk_mode",
+        "war3.jiubing2.tasks.atomic.venomous_snake*.npc_walk_time": "war3.jiubing2.tasks.atomic.venomous_snake*.approach.walk_time",
+        "war3.jiubing2.tasks.atomic.venomous_snake*.hero_skills": null,
+
+        "war3.jiubing2.tasks.endless.endless*.games": "war3.jiubing2.tasks.endless.endless*.loop.count",
+        "war3.jiubing2.tasks.endless.endless_single*.loop_interval_time": "war3.jiubing2.tasks.endless.endless_single*.loop.interval",
+
+        "war3.jiubing2.tasks.festival.ingame_special*.enable_reputation": "war3.jiubing2.tasks.festival.ingame_special*.orchestration.reputation.enabled",
+        "war3.jiubing2.tasks.festival.ingame_special*.enable_fishing": "war3.jiubing2.tasks.festival.ingame_special*.orchestration.fishing.enabled",
+
+        "war3.jiubing2.tasks.others.fishing*.max_times": "war3.jiubing2.tasks.others.fishing*.loop.count",
+        "war3.jiubing2.tasks.others.fishing*.fishing_interval_time": "war3.jiubing2.tasks.others.fishing*.loop.interval",
+        "war3.jiubing2.tasks.others.game_count*.games": "war3.jiubing2.tasks.others.game_count*.loop.count",
+        "war3.jiubing2.tasks.others.game_count*.loop_interval_time": "war3.jiubing2.tasks.others.game_count*.loop.interval",
+        "war3.jiubing2.tasks.others.patrol_loot*.patrol.rounds": "war3.jiubing2.tasks.others.patrol_loot*.loop.count",
+        "war3.jiubing2.tasks.others.upgrade_stigmata*.loop_interval_time": "war3.jiubing2.tasks.others.upgrade_stigmata*.loop.interval",
+        "war3.jiubing2.tasks.others.upgrade_stigmata*.combat_mode": null,
+
+        "war3.jiubing2.tasks.reputation.daily_reputation*.enable_blackstone": "war3.jiubing2.tasks.reputation.daily_reputation*.orchestration.blackstone.enabled",
+        "war3.jiubing2.tasks.reputation.daily_reputation*.enable_forest": "war3.jiubing2.tasks.reputation.daily_reputation*.orchestration.forest.enabled",
+        "war3.jiubing2.tasks.reputation.daily_reputation*.blackstone.loop_interval_time": "war3.jiubing2.tasks.reputation.daily_reputation*.orchestration.blackstone.loop.interval",
+        "war3.jiubing2.tasks.reputation.daily_reputation*.forest.loop_interval_time": "war3.jiubing2.tasks.reputation.daily_reputation*.orchestration.forest.loop.interval",
+        "war3.jiubing2.tasks.reputation.daily_reputation*.blackstone": "war3.jiubing2.tasks.reputation.daily_reputation*.orchestration.blackstone",
+        "war3.jiubing2.tasks.reputation.daily_reputation*.forest": "war3.jiubing2.tasks.reputation.daily_reputation*.orchestration.forest",
+
+        "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon*.max_times": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon*.loop.count",
+        "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon*.npc_walk_mode": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon*.approach.walk_mode",
+        "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon*.npc_walk_time": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon*.approach.walk_time"
+      }
+    }
+  ]
 }

@@ -35,6 +35,15 @@ underwater_altar = [3, 2]        # 海底祭坛
 ghost_outpost = [3, 3]           # 幽魂前哨
 gairok_volcano = [3, 4]          # 盖洛克火山
 
+# 米奈希尔钓鱼点
+# TODO：坐标尚未实测，当前沿用复活石附近坐标作为占位
+[this.anchors.fishing_spot]
+name = "米奈希尔钓鱼点"
+desc = "米奈希尔钓鱼点"
+mini_coords = [291,931]
+coords = [687,506]
+todo = ["mini_coords", "coords"]
+
 # ── 边：传送（trigger/walk_mode/time/to；圈的位置在同键锚点上） ──
 # 复活石技能传送板：click 技能格传送，10 处目的地覆盖全图各区域
 # （目的地场景未建模，先以 reach = "ingame.*" 画成可达局内任意位置的枢纽边）
@@ -62,7 +71,7 @@ to = "forest_city.menethil_waygate"
 reach = "ingame.*"          # 过圈进入森林区域枢纽：区域内各场景可达
 reach_desc = "森林区域枢纽"
 
-# ── 路线（引用 menethil.<路线id>；路线只走场景内，跨场景拆 路线→传送边→路线；
+# ── 路线（引用 menethil.<路线id>；路线只走场景内，跨场景由导航图自动拼接；
 #   from 可为 "menethil.*" 表示从场景内任意位置出发的接近走段） ──
 # 复活石：传送卷落地后走到复活石附近点击
 [this.edges.routes.resurrection_stone]
@@ -84,3 +93,11 @@ from = "menethil.forest_entrance"
 to = "menethil.forest_waygate"
 walk_mode = 2
 time = 2
+
+# 米奈希尔复活石落点 → 米奈希尔钓鱼点
+[this.edges.routes.menethil_fishing_spot]
+from = "menethil.resurrection_stone"
+to = "menethil.fishing_spot"
+walk_mode = 2
+time = 8
+todo = ["time"]

@@ -1,7 +1,6 @@
 extends = [
   "war3.jiubing2",
   # "war3.jiubing2.heroes.paladin",
-  "kk"
 ]
 
 [this]
@@ -16,16 +15,15 @@ desired_items = [
     { name = "神殿监察者皮靴", count = 1 },
 ]
 route = "patrol_strange_land_right"  # 路线实体引用；原 route_scheme=strange_land_right
+respawn_type = "normal"  # 首杀点怪物类型；刷新秒数取九兵公共规则 respawn_time.normal
 mouse_avoid_pos = [200, 200]  # 鼠标避让位置（相对坐标），用于避免鼠标悬停在怪物身上
 feed_only_interval = 10
+description = "沿巡逻路线循环刷装备，拾取目标物品并按需喂养宠物。"
+skills = []  # 英雄五格技能选择；空=按英雄池默认链（配置器用于路线技能依赖校验）
 
-[this.patrol]
-rounds = 0
 
-# 物品栏装备配置
-# slot: 格子编号 0~5 对应第 1~6 格
-# item: 物品名（映射表在 jiubing2.toml 的 items 中）
-# 快捷键从 kk.toml 的 inventory_slots 查找
+[this.loop]
+count = 0
 [hero]
 inventory = [
   {slot = 3, item = "跳刀"},

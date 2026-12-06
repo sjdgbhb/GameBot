@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
+from ..route_names import load_system_route_index
 from .repo import (
     ROUTE_TYPES,
     create_account,
@@ -110,12 +111,14 @@ def import_data(
             choice = decide("account", nick, {"nickname": nick}, acc)
             report["accounts"]["conflicts"].append({"key": nick, "choice": choice})
             if choice == "import":
-                update_account(conn, nick, float_y=acc.get("float_y"), note=acc.get("note"))
+                update_account(conn, nick, float_x=acc.get("float_x"), float_y=acc.get("float_y"), note=acc.get("note"))
                 report["accounts"]["imported"] += 1
             else:
                 report["accounts"]["kept"] += 1
         else:
-            create_account(conn, nick, acc.get("float_y", 100), acc.get("note", ""))
+            create_account(
+                conn, nick, float_y=acc.get("float_y", 100), note=acc.get("note", ""), float_x=acc.get("float_x")
+            )
             existing_accounts.add(nick)
             report["accounts"]["imported"] += 1
 
@@ -149,6 +152,7 @@ def import_data(
         report["profiles"]["imported"] += 1
 
     # ── 用户路线（id 或显示名冲突时逐条抉择）──
+    system_routes = load_system_route_index()  # 同一次导入使用同一出厂路线快照
     for rt in data.get("routes", []):
         rid = rt.get("id", "")
         name = rt.get("name", "")
@@ -170,9 +174,9 @@ def import_data(
                 report["routes"]["kept"] += 1
                 continue
             # id 与显示名都是唯一约束；单条 INSERT OR REPLACE 原子替换全部冲突行
-            replace_route(conn, rid, name, rtype, rt["content"])
+            replace_route(conn, rid, name, rtype, rt["content"], system_routes=system_routes)
         else:
-            create_route(conn, rid, name, rtype, rt["content"])
+            create_route(conn, rid, name, rtype, rt["content"], system_routes=system_routes)
         report["routes"]["imported"] += 1
 
     # ── 补丁（profile 作用域重映射后按 scope+path 判冲突）──

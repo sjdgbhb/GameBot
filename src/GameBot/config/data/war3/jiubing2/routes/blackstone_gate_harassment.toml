@@ -7,80 +7,24 @@ extends = []  # 路线是纯数据实体，无依赖
 [this]
 name = "城门骚扰"
 type = "execution"
+scene = "blackstone_city"
+purpose = "atomic"
 
 # =============================================================================
 # 路线点（按顺序执行，walk_mode=1 = A+左键边走边打，末点是 NPC 附近即交任务）， 约74秒
 # =============================================================================
-[[this.points]]
-desc = "小道入口附近"
-mini_coords = [173, 828]
-coords = [1158, 314]
-walk_mode = 1
-time = 12
-
-[[this.points]]
-desc = "石拱门"
-mini_coords = [173, 828]
-coords = [767, 140]
-walk_mode = 1
-time = 4
-
-[[this.points]]
-desc = "石拱门（避免怪物睡着无法自动攻击）"
-mini_coords = [173, 828]
-coords = [600,249]
-walk_mode = 1
-time = 2
-
-[[this.points]]
-desc = "小道出口内"
-mini_coords = [105, 813]
-coords = [1010, 341]
-walk_mode = 1
-time = 9
-# [[this.points.actions]]
-# type = "skill"
-# skill = "技能名"
-
-[[this.points]]
-desc = "小道出口内（避免怪物睡着无法自动攻击）"
-mini_coords = [105, 813]
-coords = [1081,503]
-walk_mode = 1
-time = 3
-
-[[this.points]]
-desc = "小道出口外"
-mini_coords = [105, 813]
-coords = [690,383]
-walk_mode = 1
-time = 5
-
-[[this.points]]
-desc = "裂隙传送口左方"
-mini_coords = [105, 813]
-coords = [191, 234]
-walk_mode = 1
-time = 6
-
-[[this.points]]
-desc = "裂隙传送口下方"
-mini_coords = [105, 813]
-coords = [476,519]
-walk_mode = 1
-time = 5
-
-[[this.points]]
-desc = "裂隙上方叉口"
-mini_coords = [137,807]
-coords = [910,336]
-walk_mode = 1
-time = 6
-
-[[this.points]]
-desc = "黑石城守卫队长附近（交/接任务）"
-mini_coords = [252,866]
-coords = [969,406]
-walk_mode = 0
-time = 24
-
+points = [
+  {desc = "小道入口附近", mini_coords = [173, 828], coords = [1158, 314], walk_mode = 1, time = 12, first_kill = true},  # 第一个杀怪点：任务间隔从这里开始计时
+  {desc = "石拱门", mini_coords = [173, 828], coords = [767, 140], walk_mode = 1, time = 4},
+  {desc = "石拱门（避免怪物睡着无法自动攻击）", mini_coords = [173, 828], coords = [600,249], walk_mode = 1, time = 2},
+  {desc = "小道出口内", mini_coords = [105, 813], coords = [1010, 341], walk_mode = 1, time = 9},
+  # [[this.points.actions]]
+  # type = "skill"
+  # skill = "技能名"
+  {desc = "小道出口内（避免怪物睡着无法自动攻击）", mini_coords = [105, 813], coords = [1081,503], walk_mode = 1, time = 3},
+  {desc = "小道出口外", mini_coords = [105, 813], coords = [690,383], walk_mode = 1, time = 5},
+  {desc = "裂隙传送口左方", mini_coords = [105, 813], coords = [191, 234], walk_mode = 1, time = 6},
+  {desc = "裂隙传送口下方", mini_coords = [105, 813], coords = [476,519], walk_mode = 1, time = 5},
+  {desc = "裂隙上方叉口", mini_coords = [137,807], coords = [910,336], walk_mode = 1, time = 6},
+  {desc = "黑石城守卫队长附近（交/接任务）", mini_coords = [252,866], coords = [969,406], walk_mode = 0, time = 24},
+]

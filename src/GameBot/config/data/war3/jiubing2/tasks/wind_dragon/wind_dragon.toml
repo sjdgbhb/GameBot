@@ -9,7 +9,6 @@
 extends = [
     "war3.jiubing2.heroes.mk", 
     "war3.jiubing2.scenes.wind_dragon",
-    "kk"
 ]
 
 [hero]
@@ -28,6 +27,8 @@ cast_settle = 0.5           # 施放后等图标变灰的上限（秒），即�
                             # 变灰即提前返回。图标变灰存在施法动画/UI 延迟（实测 ~2s），
                             # 调太小会让下一键落在上一技能动画内
 poll_interval = 0.2         # 无技能就绪时的轮询间隔（秒），控制"冷却完毕→施放"的感知延迟
+gray_confirm_delay = 0.06   # 变灰二次确认间隔（秒）：找图偶发漏检，连续两次变灰才确认进入 CD
+cast_watch_interval = 0.05  # 施放后等待图标变灰的轮询间隔（秒）
 cast_confirm_time = 3     # 施放确认窗口（秒）：按键后需观察到图标变灰才算生效。
                             # 注意：窗口必须大于技能最大"变灰延迟"（施法动画/UI 延迟，实测 ~2s），
                             # 窗口内图标仍就绪不会重按（防误按冷却中技能）；

@@ -1,0 +1,17 @@
+# =============================================================================
+# 执行路线：升级圣痕（返回水晶矿区负责人）
+# 机会任务完成后走到圣痕NPC（points[0]），升级后返回水晶矿区负责人（points[1]）
+# =============================================================================
+extends = []
+
+[this]
+name = "升级圣痕（水晶矿区负责人）"
+type = "execution"
+scene = "blackstone_city"
+purpose = "stigmata_transfer"
+return_anchor = "crystal_mining_leader"  # 第二段返回水晶矿区负责人；与水晶矿区/快速爆破机会任务匹配
+
+points = [
+  {desc = "走到圣痕NPC", mini_coords = [209, 887], coords = [1196, 339], walk_mode = 2, time = 10},
+  {desc = "返回水晶矿区负责人", mini_coords = [123,920], coords = [972,404], walk_mode = 2, time = 10},
+]

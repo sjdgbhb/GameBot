@@ -1,19 +1,21 @@
 # =============================================================================
 # 每日声望任务配置 — 获取黑石城、森之城声望各 150 点
-# 流程：黑石城声望（城门骚扰 x N）→ 使用物品栏 tp 传送至远古森林外围入口 →
-#       走进远古森林（到达森之城）→ 森之城声望（迅猛野兽 x N）
+# 黑石城可选：城门骚扰，或水晶矿区+快速爆破（同矿区路线组合完成）
+# 森之城可选：迅猛野兽、黑魔，或迅猛野兽+黑魔（组合完成时使用独立组合路线）
 # =============================================================================
 extends = [
     "war3.jiubing2.tasks.atomic.blackstone_gate_harassment",
+    "war3.jiubing2.tasks.atomic.crystal_mining",
+    "war3.jiubing2.tasks.atomic.quick_demolition",
     "war3.jiubing2.tasks.atomic.swift_beast",
+    "war3.jiubing2.tasks.atomic.black_magic",
     "war3.jiubing2.scenes.menethil",
-    "kk"
 ]
 
 # 物品栏装备
 # slot: 格子编号 0~5 对应第 1~6 格
 # item: 物品名（映射表在 jiubing2.toml 的 items 中）
-# 快捷键从 kk.toml 的 inventory_slots 查找
+# 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 [hero]
 inventory = [
   {slot = 4, item = "远古森林外围入口传送卷轴"},  # 传送至远古森林外围入口的卷轴
@@ -21,30 +23,72 @@ inventory = [
 
 [this]
 name = "每日声望"
-enable_blackstone = true       # 是否执行黑石城声望 true 或 false
-enable_forest = true           # 是否执行森之城声望 true 或 false
 clear_nearby_probability = 0.3 # 每个路线点清理英雄附近物品的概率（0~1），0 = 禁用（子任务共用）
-# 大漠窗口绑定模式：foreground / background（后台，用 bind_background 参数）
-#   - 本任务链上 blackstone_gate_harassment 把 war3/kk 补成了 background，这里改回前台
+description = "依次完成黑石城与森之城每日声望，直到达到各城目标声望。"
+skills = []  # 英雄五格技能选择；空=按英雄池默认链（配置器用于路线技能依赖校验）
 
-# 黑石城声望子配置
-[this.blackstone]
+# ── 黑石城 → 森之城转场段 ────────────────────────────────────────────
+# 只声明目的地；物品边、场景内路线与传送边由导航图自动搜索路径。
+# enabled=false 表示玩家已自行处理好位置，本编排不再自动转场。
+[this.orchestration.transfer_to_forest]
+enabled = true
+destination = "forest_city.*"
+
+# ── 黑石城声望：selected 选择一个方案 ─────────────────────────────────
+[this.orchestration.blackstone]
+enabled = true
+selected = "gate_harassment"   # gate_harassment / mining_demolition
 name = "每日黑石城声望"
 progress_label = "黑石城"       # 浮窗显示标签
-target_reputation = 150       # 获取声望（每日声望上限150）
-reputation_per_run = 5         # 每次城门骚扰任务获得的声望
-loop_interval_time = 1.5       # 两次城门骚扰任务之间的间隔（秒）
+target_reputation = 150        # 获取声望（每日声望上限150）
+reputation_per_run = 5         # 每次黑石城任务获得的声望
 
-# 森之城声望子配置
-[this.forest]
+variants = [
+  {key = "gate_harassment", label = "城门骚扰", atomic_tasks = [
+    {key = "blackstone_gate_harassment", walk_time = 1},
+  ], route_segments = [
+    {route = "blackstone_gate_harassment", tasks = ["blackstone_gate_harassment"]},
+  ] },
+  # 水晶矿区/快速爆破的任务怪在同一矿区，类似毒蛇/蛇蛋共享一条杀怪路线
+  {key = "mining_demolition", label = "水晶矿区+快速爆破", atomic_tasks = [
+    {key = "crystal_mining", walk_time = 1},
+    {key = "quick_demolition", walk_time = 1},
+  ], route_segments = [
+    {route = "crystal_mining", tasks = ["crystal_mining", "quick_demolition"]},
+  ] },
+]
+
+[this.orchestration.blackstone.loop]
+interval = 1.5       # 两轮任务之间的间隔（秒）；刷新等待由原子任务按首杀点控制
+
+# ── 森之城声望：selected 选择一个方案 ─────────────────────────────────
+[this.orchestration.forest]
+enabled = true
+selected = "swift_beast"       # swift_beast / black_magic / swift_beast_black_magic
 name = "每日森之城声望"
 progress_label = "森之城"       # 浮窗显示标签
 target_reputation = 150        # 获取声望（每日声望上限150）
-reputation_per_run = 10        # 每次迅猛野兽任务获得的声望
-loop_interval_time = 50        # 两次迅猛野兽任务之间的间隔（秒），迅猛野兽刷新时间大约150秒，一次任务大概90秒
+reputation_per_run = 10        # 每次森之城任务获得的声望（黑魔收益 TODO 未实测，先按相同收益）
 
-# 前台绑定：闭包内 blackstone_gate_harassment 把 war3/kk 补成了 background，本任务改回前台
-[war3]
-bind_mode = "foreground"
-[kk]
-bind_mode = "foreground"
+variants = [
+  {key = "swift_beast", label = "迅猛野兽", atomic_tasks = [
+    {key = "swift_beast", walk_time = 1},
+  ], route_segments = [
+    {route = "swift_beast", tasks = ["swift_beast"]},
+  ] },
+  {key = "black_magic", label = "黑魔", atomic_tasks = [
+    {key = "black_magic", walk_time = 1},
+  ], route_segments = [
+    {route = "black_magic", tasks = ["black_magic"]},
+  ] },
+  # 迅猛野兽/黑魔位置分散，组合完成时使用独立组合路线，而不是拼接两条单独路线
+  {key = "swift_beast_black_magic", label = "迅猛野兽+黑魔", atomic_tasks = [
+    {key = "swift_beast", walk_time = 1},
+    {key = "black_magic", walk_time = 1},
+  ], route_segments = [
+    {route = "swift_beast_black_magic", tasks = ["swift_beast", "black_magic"]},
+  ] },
+]
+
+[this.orchestration.forest.loop]
+interval = 1.5       # 两轮任务之间的间隔（秒）；刷新等待由原子任务按首杀点控制

@@ -12,6 +12,7 @@
 """
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Optional, Tuple
@@ -65,6 +66,21 @@ def load_path_migrations(path: Optional[Path] = None) -> list:
     return sorted(entries, key=lambda e: parse_version(e.get("version", "0")))
 
 
+def has_pending_path_migrations(
+    conn: sqlite3.Connection,
+    app_version: str,
+    migrations_file: Optional[Path] = None,
+) -> bool:
+    """判断 (stored, app_version] 区间是否存在待应用的路径迁移条目。"""
+    stored = get_meta(conn, "app_version") or "0.0.0"
+    if not _version_gt(app_version, stored):
+        return False
+    return any(
+        _version_gt(entry.get("version", "0"), stored) and not _version_gt(entry.get("version", "0"), app_version)
+        for entry in load_path_migrations(migrations_file)
+    )
+
+
 def apply_path_migrations(
     conn: sqlite3.Connection,
     app_version: str,
@@ -83,7 +99,10 @@ def apply_path_migrations(
         ver = entry.get("version", "0")
         if not (_version_gt(ver, stored) and not _version_gt(ver, app_version)):
             continue  # 只应用 (stored, app_version] 区间的条目
-        for old_path, new_path in (entry.get("paths") or {}).items():
+        # 最长旧路径优先：整表迁移不能抢先把已单独声明的特殊子路径改写掉
+        # （如 blackstone.loop_interval_time 必须先于 blackstone 整表迁移）。
+        paths = sorted((entry.get("paths") or {}).items(), key=lambda item: len(item[0]), reverse=True)
+        for old_path, new_path in paths:
             _apply_one(conn, old_path, new_path, report)
         report["applied_versions"].append(ver)
 
@@ -91,20 +110,59 @@ def apply_path_migrations(
     return report
 
 
+def _wildcard_match(pattern: str, path: str):
+    """匹配带 * 的旧路径，返回 (通配捕获, 后缀)；不匹配返回 None。
+
+    `*` 只匹配单个路径段内部字符（不跨越 `.`），既可为空——因此
+    `personal*.task_times` 同时覆盖基任务 `personal` 与变体 `personal_玩家`。
+    与无通配规则一致，命中路径本身或其点分后缀都视为匹配。
+    """
+    star_count = pattern.count("*")
+    regex = re.escape(pattern).replace(r"\*", "([^.]*)")
+    match = re.match(rf"^{regex}(?:\..+)?$", path)
+    if match is None:
+        return None
+    groups = match.groups()
+    # 末尾一个捕获是可选后缀；但正则是非捕获写法时 groups 只有通配捕获，
+    # 因此单独再算后缀，避免依赖正则分组数量。
+    prefix_match = re.match(rf"^{regex}", path)
+    suffix = path[prefix_match.end() :] if prefix_match is not None else ""
+    if suffix and not suffix.startswith("."):
+        return None
+    return groups[:star_count], suffix
+
+
+def _backfill_wildcards(pattern: str, captures) -> str:
+    """按捕获顺序回填新路径中的 *。"""
+    result = pattern
+    for capture in captures:
+        result = result.replace("*", capture, 1)
+    return result
+
+
 def _apply_one(conn: sqlite3.Connection, old_path: str, new_path, report: dict) -> None:
-    """应用单条路径迁移（前缀匹配改写 / null 标记失效）。"""
-    rows = conn.execute(
-        "SELECT id, scope, path FROM overrides WHERE path = ? OR path LIKE ?",
-        (old_path, old_path + ".%"),
-    ).fetchall()
-    for row in rows:
-        suffix = row["path"][len(old_path) :]  # '' 或 '.子路径'
+    """应用单条路径迁移（前缀匹配改写 / null 标记失效，支持段内 * 通配）。"""
+    if "*" in old_path:
+        all_rows = conn.execute("SELECT id, scope, path FROM overrides").fetchall()
+        rows = []
+        for row in all_rows:
+            matched = _wildcard_match(old_path, row["path"])
+            if matched is not None:
+                rows.append((row, matched))
+    else:
+        exact_rows = conn.execute(
+            "SELECT id, scope, path FROM overrides WHERE path = ? OR path LIKE ?",
+            (old_path, old_path + ".%"),
+        ).fetchall()
+        rows = [(row, ((), row["path"][len(old_path) :])) for row in exact_rows]
+
+    for row, (captures, suffix) in rows:
         if new_path is None:
             # 配置路径被新版本删除——标记失效，绝不删除记录
             mark_orphaned(conn, row["id"], True)
             report["orphaned"] += 1
             continue
-        target = new_path + suffix
+        target = _backfill_wildcards(new_path, captures) + suffix
         clash = conn.execute(
             "SELECT id FROM overrides WHERE scope = ? AND path = ? AND id != ?",
             (row["scope"], target, row["id"]),

@@ -4,13 +4,13 @@
 # 1、抛竿后，英雄附近出现一排未填充的圈圈和三角形（其中三角形只有2个且相邻，可以出现在任意位置）
 # 2、从左至右依次填充（圆圈填充为蓝色，三角形填充为红色），当填充到三角形时，需立刻收竿，钓鱼就会成功
 # =============================================================================
-extends = ["war3.jiubing2", "kk"]   # war3.jiubing2 传递依赖 war3，提供游戏指令和 OCR 区域配置；kk 提供物品栏快捷键
+extends = ["war3.jiubing2"]   # war3.jiubing2 传递依赖 war3，提供游戏指令和 OCR 区域配置；物品栏快捷键由 kk.hotkeys 引用实体提供
 
 # ------------------------------ 物品栏配置（背包1-6格） ------------------------------
 # 钓鱼不依赖特定英雄，但需要物品栏配置（鱼竿）
 # slot: 格子编号 0~5 对应第 1~6 格
 # item: 物品名（映射表在 jiubing2.toml 的 items 中）
-# 快捷键从 kk.toml 的 inventory_slots 查找
+# 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 [hero]
 inventory = [
   {slot = 3, item = "鱼竿"},  # 鱼竿
@@ -18,11 +18,11 @@ inventory = [
 
 [this]
 name = "钓鱼"
-max_times = 50  # 抛竿次数
-fishing_interval_time = 0.1  # 钓鱼间隔
 clear_nearby_probability = 0  # 每次收竿后清理英雄附近物品的概率（0~1），0 = 禁用
 hook_coords = [943, 520]  # 鱼钩位置
 is_test_check = false  # 是否测试中钩区域
+description = "在鱼点循环抛竿，检测中钩后收竿并统计次数。"
+
 [this.check]
 # 中钩检测：填充排两格三角形恒相邻（收竿窗口 ~210ms）。红像素突增（三角形
 # 翻格 0→113/139，离散一跳到底）标记红出现时刻——首次突增仅作锚点不按，
@@ -37,7 +37,9 @@ hook_check_interval = 0.005  # 轮询间隔（秒）
 hook_timeout = 8  # 一次钓鱼等待中钩的超时时间（秒）
 
 # 后台绑定：覆盖命名空间级默认值（war3.toml/kk.toml 默认 foreground）
+
+[this.loop]
+count = 50  # 抛竿次数
+interval = 0.1  # 钓鱼间隔
 [war3]
-bind_mode = "background"
-[kk]
 bind_mode = "background"

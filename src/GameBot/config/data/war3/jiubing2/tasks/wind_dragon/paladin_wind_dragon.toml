@@ -9,7 +9,6 @@
 extends = [
     "war3.jiubing2.heroes.paladin", 
     "war3.jiubing2.scenes.wind_dragon",
-    "kk"
 ]
 
 [hero]
@@ -20,15 +19,12 @@ inventory = [
 [this]
 name = "圣骑士风龙"
 description = "圣骑士风龙挂机：检测技能图标就绪即施放，冷却自动跳过。"
-npc_walk_mode = 2                 # 走到裂隙附近的走法：M+左键
-npc_walk_time = 1                 # 走到裂隙附近的等待时间（秒）
 pet_feed_interval = 100  # “喂宠物的时间是否到了”的检测间隔（秒），0 关闭；实际喂食间隔由 pet.feeding_interval（分钟）控制
 boss_open_timeout = 10   # 到位后在裂隙区域找图开 boss 的最长等待（秒），超时未找到则跳过直接挂机
 boss_reopen_timeout = 10  # 开 boss 流程总超时（秒）：循环右击确认裂隙消失的上限；
                            # 超时仍见裂隙则放弃本轮，施法阶段的存续检测会驱动下一轮重试
 open_boss = true          # 是否执行开 boss 流程：false 跳过开 boss 与 boss 存续检测
                            # （单机测试地图限制开 boss 时用——存续文本缺失会导致无限重开、永不施法）
-max_times = 10            # 最大打 boss 轮数：一轮 = 走位开 boss + 打到 boss 死，0 不限
 
 # boss 存续判定：施法阶段 OCR 屏幕提示文本，命中说明正在打 boss（不再复检裂隙）；
 # 连续 boss_alive_timeout 秒未命中判 boss 已死，结束本轮重新走位开 boss
@@ -37,6 +33,8 @@ boss_alive_timeout = 5          # 连续未命中超过该秒数判 boss 已死
 boss_alive_interval = 1         # OCR 检测间隔（秒）
 #boss_alive_area = [110,351,500,644]  # OCR 检测区域（客户区坐标），缺省沿用 jiubing2 prompt_text 提示区
 mouse_avoid_pos = [200, 200]  # 找图检测前的鼠标避让位置（防光标/tooltip 遮挡）
+mouse_avoid_wait = 0.15     # 鼠标避让后等待画面稳定的时间（秒）
+rift_click_wait = 1.0       # 右击裂隙后等待走位/触发开怪的时间（秒）
 
 ready_delay = 1           # 就绪延迟（秒）：图标检测就绪后等待该时长二次确认再施放；
                             # 图标在 CD 末尾会提前近似就绪态，防抖可减少提前施放吞键与重按
@@ -44,6 +42,8 @@ cast_settle = 0.5           # 施放后等图标变灰的上限（秒），即�
                             # 变灰即提前返回。图标变灰存在施法动画/UI 延迟（实测 ~2s），
                             # 调太小会让下一键落在上一技能动画内
 poll_interval = 0.2         # 无技能就绪时的轮询间隔（秒），控制"冷却完毕→施放"的感知延迟
+gray_confirm_delay = 0.06   # 变灰二次确认间隔（秒）：找图偶发漏检，连续两次变灰才确认进入 CD
+cast_watch_interval = 0.05  # 施放后等待图标变灰的轮询间隔（秒）
 cast_confirm_time = 3     # 施放确认窗口（秒）：按键后需观察到图标变灰才算生效。
                             # 注意：窗口必须大于技能最大"变灰延迟"（施法动画/UI 延迟，实测 ~2s），
                             # 窗口内图标仍就绪不会重按（防误按冷却中技能）；
@@ -73,5 +73,12 @@ skills = [
 ]
 
 # 后台绑定：覆盖命名空间级默认值（war3.toml/kk.toml 默认 foreground）
+
+[this.loop]
+count = 10            # 最大打 boss 轮数：一轮 = 走位开 boss + 打到 boss 死，0 不限
+
+[this.approach]
+walk_mode = 2                 # 走到裂隙附近的走法：M+左键
+walk_time = 1                 # 走到裂隙附近的等待时间（秒）
 [war3]
 bind_mode = "background"

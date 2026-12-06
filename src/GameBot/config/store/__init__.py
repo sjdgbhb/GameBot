@@ -1,11 +1,16 @@
 """用户层配置存储 — SQLite 单文件（账号/方案/补丁/路线）。
 
-存放位置 %LOCALAPPDATA%\\GameBot\\user_config.db，与安装目录物理隔离：
+存放位置 %LOCALAPPDATA%\\GameBot\\db\\user_config.db，与安装目录物理隔离：
 升级替换程序文件不会触碰用户数据。
 """
 
+from ..route_names import (
+    RouteNameConflictError,
+    load_system_route_index,
+    validate_user_route_name_conflicts,
+)
 from .backup import export_data, export_to_file, import_data, import_from_file, load_backup_file
-from .db import MigrationError, connect, db_path, init_schema, migrate_if_needed
+from .db import MigrationError, connect, db_path, init_schema, legacy_db_path, migrate_if_needed
 from .repo import (
     copy_profile,
     create_account,
@@ -35,9 +40,13 @@ from .repo import (
 __all__ = [
     "connect",
     "db_path",
+    "legacy_db_path",
     "init_schema",
     "migrate_if_needed",
     "MigrationError",
+    "RouteNameConflictError",
+    "load_system_route_index",
+    "validate_user_route_name_conflicts",
     "export_data",
     "export_to_file",
     "import_data",

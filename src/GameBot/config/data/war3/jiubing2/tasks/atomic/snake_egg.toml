@@ -3,24 +3,18 @@
 # 任务流程：走到村民杰菲特 → 点技能格接 → 沿路线清怪 → OCR 检测完成 → 回 NPC 交
 # NPC 坐标、技能格等场景信息见 scenes/kami_village.toml
 # =============================================================================
-extends = ["war3.jiubing2.scenes.kami_village", "war3.jiubing2.heroes.hxd", "kk"]
+extends = ["war3.jiubing2.scenes.kami_village", "war3.jiubing2.heroes.hxd"]
 
 [this]
 name = "蛇蛋"
-route = "snake_egg"  # 路线实体引用，点位内容见 routes/snake_egg.toml
-npc_walk_mode = 0                  # 走到任务 NPC（杰菲特）的走法：右键点地面（英雄通常已在 NPC 旁）
-npc_walk_time = 1                  # 走到 NPC 附近的等待时间（秒）
-respawn_time = 60                  # 杀怪后刷新间隔（秒），毒蛇1分钟刷新
-cooldown_start = "kill"             # 冷却计时起点：kill=开始杀毒蛇时（毒蛇1路线点），submit=提交任务时
-accept_timeout = 8                 # 接取后等提示的超时（秒）
-route_complete_timeout = 120       # 路线走完仍未完成的兜底超时（秒）
+route = "venomous_snake"  # 蛇蛋与毒蛇共用路线实体，点位内容见 routes/venomous_snake.toml
+respawn_type = "normal"              # 普通怪；与毒蛇共享同一批怪物刷新
 
 # =============================================================================
 # 技能分配（按英雄 + 点位 id，暂不用技能，保留扩展能力）
 # =============================================================================
-[this.hero_skills.hxd]
-# hxd：Q=轨道炮(ground), T=舰队信标(ground), R=相位作战服(self)
-# p1 = [
-#     {key = "R", timing = "after"},
-#     {key = "Q", timing = "after", direction = "left_down"},
-# ]
+description = "在卡米村接取蛇蛋任务，沿共用路线击杀目标怪物并回村提交。"
+
+[this.approach]
+walk_mode = 0                  # 走到任务 NPC（杰菲特）的走法：右键点地面（英雄通常已在 NPC 旁）
+walk_time = 1                  # 走到 NPC 附近的等待时间（秒）

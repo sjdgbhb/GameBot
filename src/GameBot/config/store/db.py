@@ -1,7 +1,7 @@
 """SQLite 用户配置库 — 位置、连接、schema 初始化与版本迁移。
 
 设计约束：
-- 库存放 %LOCALAPPDATA%\\GameBot\\user_config.db，绝不放安装目录——
+- 库存放 %LOCALAPPDATA%\\GameBot\\db\\user_config.db，绝不放安装目录——
   升级整体替换程序文件时用户数据物理隔离、天然无损；
 - schema 用 PRAGMA user_version 版本化，启动时按需差量迁移；
 - 迁移失败保护：迁移前自动备份原库文件，失败时恢复备份并提示备份位置，
@@ -9,14 +9,22 @@
 - WAL 模式：配置器（唯一写入口）与任务进程（只读快照）并发安全。
 """
 
+import json
 import os
 import shutil
 import sqlite3
+import sys
 from datetime import datetime
+from importlib import metadata
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
-SCHEMA_VERSION = 3
+from GameBot.utils.process_lock import NamedMutex
+
+from ..route_names import validate_user_route_name_conflicts
+from .path_migrations import apply_path_migrations, has_pending_path_migrations
+
+SCHEMA_VERSION = 4
 
 _SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS accounts (
@@ -48,6 +56,31 @@ CREATE TABLE IF NOT EXISTS overrides (
 CREATE INDEX IF NOT EXISTS idx_overrides_scope ON overrides(scope);
 """
 
+
+def _default_float_x() -> int:
+    """浮窗默认 X：沿用运行时“屏幕右侧留 20px”的规则换算为绝对坐标。"""
+    width = 1920
+    try:
+        import ctypes
+
+        width = int(ctypes.windll.user32.GetSystemMetrics(0)) or width
+    except Exception:
+        pass
+    return max(0, width - 300 - 20)
+
+
+def _migrate_v4_float_x(conn: sqlite3.Connection) -> None:
+    """v4：账号浮窗从仅 Y 坐标升级为屏幕绝对 XY 坐标。
+
+    旧行为是 X 自动靠右、Y 存库。迁移时按当前主屏宽度把“自动靠右”
+    固化为等效绝对 X，避免升级后浮窗位置漂移；用户随后可在配置器显式改 XY。
+    """
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(accounts)").fetchall()}
+    if "float_x" not in cols:
+        conn.execute("ALTER TABLE accounts ADD COLUMN float_x INTEGER")
+    conn.execute("UPDATE accounts SET float_x=? WHERE float_x IS NULL", (_default_float_x(),))
+
+
 # 迁移脚本表：目标版本号 → 迁移函数(conn) 或 SQL 脚本字符串。
 # 启动时按 user_version 差量顺序执行。迁移脚本须幂等（崩溃重入安全）。
 _MIGRATIONS: Dict[int, "str | Callable[[sqlite3.Connection], None]"] = {
@@ -72,6 +105,8 @@ CREATE TABLE IF NOT EXISTS routes (
 
 CREATE INDEX IF NOT EXISTS idx_routes_type ON routes(type);
 """,
+    # v4：账号浮窗 X 坐标（迁移时把旧的“自动靠右”固化为等效绝对坐标）
+    4: _migrate_v4_float_x,
 }
 
 
@@ -79,23 +114,142 @@ class MigrationError(RuntimeError):
     """迁移失败——原库已恢复备份，消息中携带备份文件位置。"""
 
 
-def db_path() -> Path:
-    """用户配置库路径（%LOCALAPPDATA%\\GameBot\\user_config.db）。"""
+def _user_data_root() -> Path:
+    """GameBot 本机用户数据根目录。"""
     base = os.environ.get("LOCALAPPDATA")
     if base:
         root = Path(base)
     else:  # 非典型环境兜底：用户主目录
         root = Path.home() / "AppData" / "Local"
-    return root / "GameBot" / "user_config.db"
+    return root / "GameBot"
 
 
-def connect(path: Path | None = None) -> sqlite3.Connection:
+def db_path() -> Path:
+    """用户配置库路径（%LOCALAPPDATA%\\GameBot\\db\\user_config.db）。"""
+    return _user_data_root() / "db" / "user_config.db"
+
+
+def legacy_db_path() -> Path:
+    """旧版用户配置库路径（%LOCALAPPDATA%\\GameBot\\user_config.db）。"""
+    return _user_data_root() / "user_config.db"
+
+
+def _relocate_legacy_db_if_needed(target: Path) -> None:
+    """把旧版根目录用户库迁移到 db 子目录；原库数据优先完整复制后再清理。
+
+    复制走 SQLite backup API，而不是裸拷贝文件：WAL 中已提交数据也会进入新库，
+    且副本是事务一致快照。只有新库落盘成功后才清理旧库及 WAL/SHM 侧车文件；
+    失败时抛错并保留旧库原位，避免升级把用户数据弄丢。旧迁移备份文件也一并
+    移入 db 目录，保持用户数据不直接散落在 GameBot 根目录。
+    """
+    legacy = legacy_db_path()
+    if target.exists() or not legacy.exists() or legacy == target:
+        return
+
+    # 多开任务进程可能升级后同时启动；机器级互斥锁保证只有一个进程执行搬迁，
+    # 其他进程等待后重检查目标文件，避免并发 backup/replace/删除相互踩踏。
+    mutex = NamedMutex(r"Local\GameBot_UserConfig_Relocate")
+    if not mutex.acquire(timeout_ms=10000):
+        raise MigrationError("用户配置库迁移到 db 目录时获取互斥锁超时；请关闭其他 GameBot 进程后重试。")
+    try:
+        if target.exists() or not legacy.exists():
+            return
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(f".{target.name}.relocating")
+        try:
+            if tmp.exists():
+                tmp.unlink()
+            source = sqlite3.connect(str(legacy))
+            try:
+                dest = sqlite3.connect(str(tmp))
+                try:
+                    source.backup(dest)
+                finally:
+                    dest.close()
+            finally:
+                source.close()
+            os.replace(tmp, target)
+        except Exception as e:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise MigrationError(f"用户配置库迁移到 db 目录失败：{e}。原库仍位于 {legacy}，未被修改。") from e
+
+        # 新库已经成功落盘后，旧库侧车文件只是冗余副本。清理失败（例如旧库仍被
+        # 运行中的任务进程占用）不阻塞启动——新目录中的库已经是权威副本。
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            try:
+                Path(str(legacy) + suffix).unlink()
+            except (FileNotFoundError, OSError):
+                pass
+        for backup in legacy.parent.glob(f"{legacy.name}.bak-*"):
+            try:
+                if backup.is_file():
+                    shutil.move(str(backup), str(target.parent / backup.name))
+            except OSError:
+                pass
+    finally:
+        mutex.release()
+
+
+def current_app_version() -> str:
+    """当前应用版本。
+
+    版本单一事实来源是 pyproject.toml 的 project.version：源码/ editable 安装经
+    importlib.metadata 读取；冻结包读取打包时由 pyproject 生成的 build_info.json。
+    找不到时返回 0.0.0（不触发路径迁移，避免因版本不明误写用户补丁）。
+    """
+    try:
+        return metadata.version("GameBot")
+    except metadata.PackageNotFoundError:
+        pass
+
+    candidates = []
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.extend([exe_dir / "build_info.json", exe_dir.parent / "build_info.json"])
+    for path in candidates:
+        try:
+            if path.exists():
+                version = json.loads(path.read_text(encoding="utf-8")).get("version")
+                if version:
+                    return str(version)
+        except Exception:
+            pass
+    return "0.0.0"
+
+
+def connect(
+    path: Path | None = None,
+    *,
+    config_dir: Path | None = None,
+    validate_routes: bool = True,
+    app_version: str | None = None,
+    migrations_file: Path | None = None,
+    migrate_paths: bool = True,
+) -> sqlite3.Connection:
     """打开（必要时创建）数据库连接并确保 schema 就绪。
 
     任务进程只读快照场景也用本函数——SQLite WAL 下读写并发安全，
     写入口唯一性靠架构约束（只有配置器写）而非连接属性保证。
+
+    打开时同步校验存量用户路线与当前出厂系统路线的命名唯一性；
+    程序升级新增系统路线撞上既有用户路线时，在此处显式报错而不是静默覆盖。
+    默认路径首次打开时会把旧版根目录 user_config.db 自动搬迁到 db 子目录
+    （机器级互斥锁防多开并发踩踏，旧库数据先完整复制再清理）。
+
+    :param config_dir: 出厂配置目录（测试可注入临时目录）；缺省为包内 config/data
+    :param validate_routes: 测试/迁移工具可关闭路线命名加载校验
+    :param app_version: 当前应用版本（测试注入）；缺省从包元数据/build_info 解析
+    :param migrations_file: 路径迁移表（测试注入）；缺省为出厂 path_migrations.json
+    :param migrate_paths: 是否应用补丁路径迁移；任务进程传 False 保持只读快照边界，
+        配置器/维护工具使用默认 True（配置器是用户库唯一写入口）
     """
     p = path or db_path()
+    if p == db_path():
+        _relocate_legacy_db_if_needed(p)
     p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(p))
     conn.row_factory = sqlite3.Row
@@ -104,6 +258,25 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     try:
         init_schema(conn)
         migrate_if_needed(conn, p)
+        version = app_version or current_app_version()
+        if migrate_paths:
+            if has_pending_path_migrations(conn, version, migrations_file):
+                schema_version = conn.execute("PRAGMA user_version").fetchone()[0]
+                backup = _backup_db(p, schema_version, label="-path")
+                try:
+                    apply_path_migrations(conn, version, migrations_file)
+                except Exception as e:
+                    conn.rollback()
+                    _restore_backup(conn, p, backup)
+                    raise MigrationError(
+                        f"用户补丁路径迁移失败（app v{version}）：{e}。"
+                        f"原库已恢复，备份文件位于 {backup}——如数据异常请用备份文件人工核对恢复。"
+                    ) from e
+            else:
+                # 无路径迁移条目时也推进 app_version，避免每次打开重复扫描迁移表。
+                apply_path_migrations(conn, version, migrations_file)
+        if validate_routes:
+            validate_user_route_name_conflicts(conn, config_dir=config_dir)
     except Exception:
         conn.close()
         raise
@@ -169,10 +342,10 @@ def migrate_if_needed(
     return True
 
 
-def _backup_db(db_file: Path, version: int) -> Path:
+def _backup_db(db_file: Path, version: int, label: str = "") -> Path:
     """迁移前备份原库文件（含 WAL 内容先落盘）。"""
     stamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    backup = db_file.with_name(f"{db_file.name}.bak-v{version}-{stamp}")
+    backup = db_file.with_name(f"{db_file.name}.bak-v{version}{label}-{stamp}")
     if db_file.exists():
         # WAL 模式下先 checkpoint 确保主库文件完整
         try:

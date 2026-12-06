@@ -156,11 +156,17 @@ _TASK_PREFIX = "war3.jiubing2.tasks."
 
 
 def _config_names(config_dir):
-    """枚举 data/ 下所有 TOML 对应的配置名（标准点路径；回退布局的短名也可加载，
-    lint 统一按完整路径名处理，如 war3/war3.toml → war3.war3）。"""
+    """枚举 data/ 下所有 TOML 对应的 canonical 配置名。
+
+    目录内同名文件（war3/war3.toml、kk/kk.toml）与目录内 base.toml
+    都是 loader 的命名空间回退布局，lint 必须按配置名 war3/kk 处理，
+    而不是按物理路径名 war3.war3/kk.kk 再构造一条不存在的依赖链。
+    """
     names = {}
     for f in sorted(config_dir.rglob("*.toml")):
         parts = list(f.relative_to(config_dir).with_suffix("").parts)
+        if len(parts) > 1 and (parts[-1] == parts[-2] or parts[-1] == "base"):
+            parts = parts[:-1]
         names[".".join(parts)] = f
     return names
 
@@ -194,11 +200,25 @@ def _namespaced_section_paths(raw):
     return result
 
 
-def _cmd_lint() -> int:
+def _section_owner(section_path: str, config_names) -> str | None:
+    """找能提供绝对寻址段的最深配置名。
+
+    配置名即配置树节点路径：例如 base.float_window 由 base 提供，
+    war3.jiubing2.game 由 war3.jiubing2 提供，kk 段由 kk 提供。
+    找不到任何配置名前缀时返回 None（按疑似笔误警告处理）。
+    """
+    candidates = [name for name in config_names if section_path == name or section_path.startswith(name + ".")]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda n: (n.count("."), len(n)))
+
+
+def _cmd_lint(cfg=None) -> int:
     from GameBot.config import ConfigurationError
     from GameBot.config.system.base import NAMESPACE_ROOTS
 
-    config_dir = config.config_dir
+    cfg = cfg or config
+    config_dir = cfg.config_dir
     names = _config_names(config_dir)
     findings = []  # (级别, 文件, 消息)
 
@@ -219,8 +239,8 @@ def _cmd_lint() -> int:
         # 2) 解析 + 依赖展开（含 extends 声明、循环依赖、旧格式自身路径拦截）
         try:
             order = []
-            config._resolve_order(name, order, [], set())
-            raw = config._load_file(name)
+            cfg._resolve_order(name, order, [], set())
+            raw = cfg._load_file(name)
         except ConfigurationError as e:
             findings.append(("错误", rel, str(e)))
             continue
@@ -229,6 +249,15 @@ def _cmd_lint() -> int:
             continue
 
         extends = raw.get("extends", [])
+        # 2.5) 任务共享字段 schema：lint 与 load_task 复用同一套校验规则
+        if name.startswith(_TASK_PREFIX):
+            try:
+                merged = cfg._build(order)
+                for err in cfg._validate_task_schema(merged, order):
+                    findings.append(("错误", rel, err))
+            except ConfigurationError as e:
+                findings.append(("错误", rel, str(e)))
+
         # 3) extends 分层：低层文件不得 extends tasks.*
         for dep in extends:
             if dep.startswith(_TASK_PREFIX) and not name.startswith(_TASK_PREFIX):
@@ -245,7 +274,7 @@ def _cmd_lint() -> int:
                 while "_" in stem:
                     stem = stem[: stem.rfind("_")]
                     cand = f"{group}.{stem}"
-                    if config._file_path_for(cand).exists():
+                    if cfg._file_path_for(cand).exists():
                         base = cand
                         break
                 if base is None:
@@ -260,10 +289,21 @@ def _cmd_lint() -> int:
             for other in order:
                 if other == name:
                     continue
-                others.update(_namespaced_section_paths(config._load_file(other)))
+                others.update(_namespaced_section_paths(cfg._load_file(other)))
             own_prefix = name + "."
             for sec in _namespaced_section_paths(raw):
                 if sec == name or sec.startswith(own_prefix):
+                    continue
+                owner = _section_owner(sec, names)
+                if owner is not None and owner not in order:
+                    findings.append(
+                        (
+                            "错误",
+                            rel,
+                            f"绝对寻址段 [{sec}] 的属主配置 {owner} 不在 extends 闭包；"
+                            "共享数据应改用实体引用/显式派生，只有确实使用该配置整体语义时才 extends",
+                        )
+                    )
                     continue
                 # 命中条件：其他文件写了同段或更深的段（证明节点存在），
                 # 或 sec 的直接父节点是其他文件的段（在已有节点下新增子表）；
@@ -293,11 +333,12 @@ def _cmd_lint() -> int:
     return 1 if n_err else 0
 
 
-def _cmd_new(config_name: str) -> int:
+def _cmd_new(config_name: str, cfg=None) -> int:
     if not config_name.startswith(_TASK_PREFIX):
         print(f"new 仅支持 {_TASK_PREFIX}* 任务配置，收到: {config_name}")
         return 1
-    filepath = config._file_path_for(config_name)
+    cfg = cfg or config
+    filepath = cfg._file_path_for(config_name)
     if filepath.exists():
         print(f"文件已存在: {filepath}")
         return 1
@@ -310,7 +351,7 @@ def _cmd_new(config_name: str) -> int:
     while "_" in stem:
         stem = stem[: stem.rfind("_")]
         cand = f"{group}.{stem}"
-        if config._file_path_for(cand).exists():
+        if cfg._file_path_for(cand).exists():
             base = cand
             break
 
@@ -324,20 +365,31 @@ target_player = ""      # 多开认领目标玩家名
 # 多开认领必须后台绑定（取消注释即覆盖命名空间级默认值）：
 # [war3]
 # bind_mode = "background"
-# [kk]
-# bind_mode = "background"
 
 # 常用差异字段（按需添加）：
 # [base.float_window]
 # y = 500               # 错开浮窗位置
 '''
     else:
-        content = """extends = ["war3.jiubing2", "kk"]
+        content = """extends = ["war3.jiubing2"]
 
 [this]
 name = ""               # 任务显示名（浮窗/日志）
+description = ""        # 任务说明（配置 UI 展示，基础任务必填）
 
-# 绑定模式：默认 foreground；需后台/多开时写 [war3] 与 [kk] 的 bind_mode = "background"
+# 循环控制（按需）：
+# [this.loop]
+# count = 1               # 循环次数；支持无限循环的任务用 0 表示不限
+# interval = 1.0          # 两轮之间的间隔（秒）
+
+# NPC 接近参数（按需）：
+# [this.approach]
+# walk_mode = 1           # 走法：0右键 / 1A+左键 / 2M+左键
+# walk_time = 5           # 走到 NPC 附近的等待时间（秒）
+
+# 绑定模式：默认 foreground；需后台/多开时写 [war3] 的 bind_mode = "background"
+# 只有任务模块确实使用 KK 平台业务（KKBusiness）时，才把 "kk" 加入 extends；
+# 物品栏快捷键由 kk.hotkeys 引用实体派生，不需要为快捷键继承完整 kk。
 
 # 物品栏（按需）：
 # [hero]
