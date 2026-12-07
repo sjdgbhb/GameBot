@@ -46,7 +46,7 @@ _MENETHIL = {
     "name": "米奈希尔",
     "layer": "ingame",
     "anchors": {
-        "landing": {"name": "米奈希尔复活石"},
+        "resurrection_stone": {"name": "米奈希尔复活石"},
         "forest_entrance": {"name": "远古森林外围入口"},
         "forest_waygate": {"name": "远古森林外围入口（传送圈）", "mini_coords": [161, 931], "coords": [790, 532]},
     },

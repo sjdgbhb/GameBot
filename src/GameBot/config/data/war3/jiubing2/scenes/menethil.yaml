@@ -75,26 +75,27 @@ this:
     # ── 路线（引用 menethil.<路线id>；路线只走场景内，跨场景由导航图自动拼接；
     #   from 可为 "menethil.*" 表示从场景内任意位置出发的接近走段） ──
     # 复活石：传送卷落地后走到复活石附近点击
+    # 路线键名统一为 <起点锚点>_to_<终点锚点>（区域起点用 any），与锚点/传送边键名区分
     routes:
-      resurrection_stone:
+      any_to_resurrection_stone:
         from: menethil.*
         to: menethil.resurrection_stone
         walk_mode: 2
         time: 2  # 走到复活石的等待时间
       # 复活石 → 皇宫传送圈：stone 落点与 palace_waygate 紧邻
-      palace_waygate:
+      resurrection_stone_to_palace_waygate:
         from: menethil.resurrection_stone
         to: menethil.palace_waygate
         walk_mode: 2
         time: 7
       # 森林入口卷落点 → 森林传送圈：紧邻同侧
-      forest_waygate:
+      forest_entrance_to_forest_waygate:
         from: menethil.forest_entrance
         to: menethil.forest_waygate
         walk_mode: 2
         time: 2
       # 米奈希尔复活石落点 → 米奈希尔钓鱼点
-      menethil_fishing_spot:
+      resurrection_stone_to_fishing_spot:
         from: menethil.resurrection_stone
         to: menethil.fishing_spot
         walk_mode: 2

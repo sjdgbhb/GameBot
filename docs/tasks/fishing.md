@@ -1,4 +1,4 @@
-﻿# 钓鱼任务
+# 钓鱼任务
 
 ## 基本信息
 
@@ -77,9 +77,9 @@
 
 | key | 钓鱼点 destination | 自动推导路径 |
 |-----|-------------------|--------------|
-| `menethil` | `menethil.fishing_spot` | `menethil_scroll` → `menethil.menethil_fishing_spot` |
-| `forest_city` | `forest_city.fishing_spot` | `forest_entrance_scroll` → `menethil.forest_waygate` 路线 → `menethil.forest_waygate` 传送边 → `forest_city.fishing_spot` |
-| `kami_village` | `kami_village.fishing_spot` | `kami_village_scroll` → `kami_village.kami_fishing_spot` |
+| `menethil` | `menethil.fishing_spot` | `menethil_scroll` → `menethil.resurrection_stone_to_fishing_spot` |
+| `forest_city` | `forest_city.fishing_spot` | `forest_entrance_scroll` → `menethil.forest_entrance_to_forest_waygate` 路线 → `menethil.forest_waygate` 传送边 → `forest_city.menethil_waygate_to_fishing_spot` |
+| `kami_village` | `kami_village.fishing_spot` | `kami_village_scroll` → `kami_village.kami_landing_to_fishing_spot` |
 
 运行层在创建大漠客户端前会按当前背包旅行物品预检路径；配置闭包、路线/传送边
 或旅行物品不满足时会直接报错终止，避免声望全部做完后才发现鱼点不可达。
