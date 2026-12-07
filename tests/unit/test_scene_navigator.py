@@ -39,7 +39,7 @@ _SCENES = {
         "name": "米奈希尔",
         "layer": "ingame",
         "anchors": {
-            "landing": {"name": "米奈希尔复活石"},
+            "resurrection_stone": {"name": "米奈希尔复活石"},
             "forest_entrance": {"name": "远古森林外围入口"},
             "forest_waygate": {"name": "远古森林外围入口（传送圈）", "mini_coords": [161, 931], "coords": [790, 532]},
             "palace_waygate": {"name": "皇宫入口（传送圈）", "mini_coords": [287, 928], "coords": [1711, 433]},
@@ -57,7 +57,7 @@ _SCENES = {
                     "walk_mode": 2,
                 },
                 "palace_waygate": {
-                    "from": "menethil.landing",
+                    "from": "menethil.resurrection_stone",
                     "to": "menethil.palace_waygate",
                     "time": 7,
                     "walk_mode": 2,

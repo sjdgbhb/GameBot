@@ -11,3 +11,4 @@ Pillow>=10.0.0
 pywin32>=311
 pytest>=8.3
 ruamel.yaml>=0.18.16,<0.19; python_version < '3.9'
+pyinstaller>=6  # 打包 dm_bridge.exe 用：PyInstaller 只能冻结运行它的解释器，必须在本环境（32 位 3.8）内执行

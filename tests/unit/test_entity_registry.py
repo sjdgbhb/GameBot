@@ -15,28 +15,42 @@ from GameBot.runner.business.war3.jiubing2.entity_registry import (
 
 pytestmark = [pytest.mark.unit]
 
+# 镜像 jiubing2.yaml items 全字段（index == id），改动真实物品表后须同步；
+# aliases 等真实配置未用的字段由各测试自行注入
 ITEMS = [
     {"id": 0, "key": "pickup", "name": "拾取", "cd": 0},
+    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 32},
+    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 32},
+    {"id": 3, "key": "invincible", "name": "无敌", "cd": 62},
     {
         "id": 4,
         "key": "menethil_scroll",
         "name": "米奈希尔传送卷轴",
-        "cd": 30,
+        "cd": 32,
         "delay": 4,
         "landing": "menethil.resurrection_stone",
-        "aliases": ["米奈希尔传送券"],
-        "todo": ["cd"],
     },
     {
         "id": 5,
         "key": "forest_entrance_scroll",
         "name": "远古森林外围入口传送卷轴",
-        "cd": 30,
+        "cd": 32,
+        "delay": 4,
         "landing": "menethil.forest_entrance",
-        "todo": ["cd"],
     },
-    {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 0},
-    {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 60, "todo": ["cd"]},
+    {"id": 6, "key": "blink_dagger", "name": "跳刀", "cd": 62},
+    {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 3},
+    {"id": 8, "key": "crystal", "name": "水晶（黄）", "cd": 62},
+    {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 0},
+    {
+        "id": 10,
+        "key": "kami_village_scroll",
+        "name": "卡米村传送卷轴",
+        "cd": 32,
+        "delay": 4,
+        "landing": "kami_village.kami_landing",
+        "todo": ["cd", "delay"],
+    },
 ]
 
 WAYGATE = {
@@ -99,14 +113,21 @@ SCENES = {
                 }
             },
             "routes": {
-                "diana": {"from": "forest_city.menethil_waygate", "to": "forest_city.diana", "time": 5, "walk_mode": 2},
-                "fishing_spot": {
+                "menethil_waygate_to_diana": {"from": "forest_city.menethil_waygate", "to": "forest_city.diana", "time": 5, "walk_mode": 2},
+                "diana_to_fishing_spot": {
                     "from": "forest_city.diana",
                     "to": "forest_city.fishing_spot",
                     "time": 15,
                     "walk_mode": 2,
                 },
             },
+        },
+    },
+    "kami_village": {
+        "name": "卡米村",
+        "layer": "ingame",
+        "anchors": {
+            "kami_landing": {"name": "卡米村传送落点", "desc": "卡米村传送卷轴落点附近"},
         },
     },
     "blackstone_city": {
@@ -158,14 +179,14 @@ def reg():
 class TestItemTable:
     def test_item_lookup_all_forms(self):
         t = ItemTable.from_cfg(make_cfg())
-        for ref in ("menethil_scroll", "米奈希尔传送卷轴", "米奈希尔传送券", 4, "4"):
+        for ref in ("menethil_scroll", "米奈希尔传送卷轴", 4, "4"):
             assert t.item(ref).key == "menethil_scroll"
         assert t.item_id("fishing_rod") == 7
         assert t.item_by_id(9).name == "宠物食物"
 
     def test_scroll_with_landing(self, reg):
         item = reg.items.item("menethil_scroll")
-        assert (item.id, item.name, item.cd, item.delay) == (4, "米奈希尔传送卷轴", 30, 4)
+        assert (item.id, item.name, item.cd, item.delay) == (4, "米奈希尔传送卷轴", 32, 4)
         st = reg.landing("menethil_scroll")
         assert str(st) == "menethil.resurrection_stone" and reg.display(st) == "米奈希尔.复活石"
         assert reg.landing("fishing_rod") is None
@@ -193,55 +214,57 @@ class TestItemTable:
     )
     def test_bad_fields(self, patch, msg):
         items = copy.deepcopy(ITEMS)
-        items[3].update(patch)
+        items[7].update(patch)
         if patch.get("key") is None and "key" in patch:
-            del items[3]["key"]
+            del items[7]["key"]
         with pytest.raises(EntityRegistryError) as ei:
             ItemTable(items)
         assert msg in str(ei.value) and "id=7" in str(ei.value) and "鱼竿" in str(ei.value)
 
     def test_missing_cd(self):
         items = copy.deepcopy(ITEMS)
-        del items[3]["cd"]
+        del items[7]["cd"]
         with pytest.raises(EntityRegistryError, match="缺少 cd"):
             ItemTable(items)
 
     def test_name_conflict(self):
         items = copy.deepcopy(ITEMS)
-        items[4]["name"] = "鱼竿"
+        items[9]["name"] = "鱼竿"
         with pytest.raises(EntityRegistryError) as ei:
             ItemTable(items)
         assert "fishing_rod" in str(ei.value) and "pet_food" in str(ei.value)
 
     def test_alias_conflicts_with_name(self):
         items = copy.deepcopy(ITEMS)
-        items[4]["aliases"] = ["鱼竿"]
+        items[9]["aliases"] = ["鱼竿"]
         with pytest.raises(EntityRegistryError, match="fishing_rod.*pet_food"):
             ItemTable(items)
 
     def test_name_with_separator(self):
         items = copy.deepcopy(ITEMS)
-        items[3]["name"] = "鱼 竿"
+        items[7]["name"] = "鱼 竿"
         with pytest.raises(EntityRegistryError, match="非法字符"):
             ItemTable(items)
 
     def test_rename_keeps_key_and_alias(self):
         """显示名改名、旧名进 aliases 后，按 key 与旧名都能找到。"""
         items = copy.deepcopy(ITEMS)
-        items[4].update(name="宠物口粮", aliases=["宠物食物"])
+        items[9].update(name="宠物口粮", aliases=["宠物食物"])
         t = ItemTable(items)
         assert t.item_id("pet_food") == 9 and t.item("宠物食物").id == 9
 
     def test_item_todos(self, reg):
-        assert reg.item_todos("menethil_scroll") == [TodoEntry("war3.jiubing2.items[menethil_scroll]", ("cd",))]
-        assert reg.items.item("menethil_scroll").cd == 30
+        assert reg.item_todos("kami_village_scroll") == [
+            TodoEntry("war3.jiubing2.items[kami_village_scroll]", ("cd", "delay"))
+        ]
+        assert reg.items.item("menethil_scroll").cd == 32
         assert reg.item_todos("fishing_rod") == []
 
 
 class TestLanding:
     def test_landing_unknown_anchor(self):
         items = copy.deepcopy(ITEMS)
-        items[1]["landing"] = "menethil.no_anchor"
+        items[4]["landing"] = "menethil.no_anchor"
         with pytest.raises(EntityRegistryError) as ei:
             EntityRegistry.from_cfg(make_cfg(items=items))
         assert "menethil_scroll" in str(ei.value) and "menethil.no_anchor" in str(ei.value)
@@ -404,13 +427,13 @@ def _scenes_with_route(sid, rid, route):
 
 class TestRoutes:
     def test_fishing_route(self, reg):
-        r = reg.route("forest_city.fishing_spot")
+        r = reg.route("forest_city.diana_to_fishing_spot")
         assert reg.display(r.from_) == "森之城.狄安娜" and reg.display(r.to) == "森之城.鱼点"
         assert (r.time, r.walk_mode) == (15, 2)
 
     def test_default_point_from_anchor(self, reg):
         """无 points：用 to 锚点（npc 引用锚点）的接近数据合成走点，walk_mode/time 取路线级。"""
-        r = reg.route("forest_city.diana")
+        r = reg.route("forest_city.menethil_waygate_to_diana")
         assert str(r.from_) == "forest_city.menethil_waygate" and str(r.to) == "forest_city.diana"
         assert len(r.points) == 1 and r.points[0].kind == "walk"
         d = r.points[0].data
@@ -459,7 +482,7 @@ class TestRoutes:
         scenes = copy.deepcopy(SCENES)
         del scenes["forest_city"]["anchors"]["diana"]["walk_offset"]
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
-        assert reg.route("forest_city.diana").points[0].data["coords"] == [936, 432]
+        assert reg.route("forest_city.menethil_waygate_to_diana").points[0].data["coords"] == [936, 432]
 
     def test_from_not_in_scene(self):
         scenes = _scenes_with_route(
@@ -503,12 +526,12 @@ class TestRoutes:
     def test_route_level_fields_required(self):
         for drop_field in ("time", "walk_mode"):
             scenes = copy.deepcopy(SCENES)
-            del scenes["forest_city"]["edges"]["routes"]["fishing_spot"][drop_field]
+            del scenes["forest_city"]["edges"]["routes"]["diana_to_fishing_spot"][drop_field]
             with pytest.raises(EntityRegistryError, match=drop_field):
                 EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def _with_points(self, scenes, points):
-        scenes["forest_city"]["edges"]["routes"]["fishing_spot"]["points"] = points
+        scenes["forest_city"]["edges"]["routes"]["diana_to_fishing_spot"]["points"] = points
         return scenes
 
     def test_walk_point_missing_field(self):
@@ -516,14 +539,14 @@ class TestRoutes:
         with pytest.raises(EntityRegistryError) as ei:
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
         msg = str(ei.value)
-        assert "forest_city.fishing_spot" in msg and "points[0]" in msg and "mini_coords" in msg
+        assert "forest_city.diana_to_fishing_spot" in msg and "points[0]" in msg and "mini_coords" in msg
 
     def test_walk_point_overrides_route_fields(self):
         scenes = self._with_points(
             copy.deepcopy(SCENES), [{"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 0, "time": 9}]
         )
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
-        d = reg.route("forest_city.fishing_spot").points[0].data
+        d = reg.route("forest_city.diana_to_fishing_spot").points[0].data
         assert (d["walk_mode"], d["time"]) == (0, 9)
 
     def test_ambiguous_point(self):
@@ -578,8 +601,8 @@ class TestRoutes:
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_routes_from(self, reg):
-        assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {"forest_city.diana"}
-        assert {r.ref for r in reg.routes_from("森之城.狄安娜")} == {"forest_city.fishing_spot"}
+        assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {"forest_city.menethil_waygate_to_diana"}
+        assert {r.ref for r in reg.routes_from("森之城.狄安娜")} == {"forest_city.diana_to_fishing_spot"}
         # 区域起点路线（menethil.* → 复活石）从场景内任意锚点可用
         assert {r.ref for r in reg.routes_from("米奈希尔.复活石")} == {"menethil.resurrection_stone"}
 
@@ -619,9 +642,9 @@ class TestRoutes:
         """变体只覆盖 points（模拟 _deep_merge 合并后结果），from/to 与其他路线不变。"""
         scenes = copy.deepcopy(SCENES)
         new_points = [{"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 0, "time": 9}]
-        scenes["forest_city"]["edges"]["routes"]["fishing_spot"]["points"] = new_points
+        scenes["forest_city"]["edges"]["routes"]["diana_to_fishing_spot"]["points"] = new_points
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
-        r = reg.route("forest_city.fishing_spot")
+        r = reg.route("forest_city.diana_to_fishing_spot")
         assert r.points[0].data == new_points[0]
         assert str(r.from_) == "forest_city.diana" and str(r.to) == "forest_city.fishing_spot"
 
@@ -629,7 +652,7 @@ class TestRoutes:
 class TestNavigationGraph:
     def _registry_with_forest_route(self):
         scenes = copy.deepcopy(SCENES)
-        scenes["menethil"]["edges"]["routes"]["forest_waygate"] = {
+        scenes["menethil"]["edges"]["routes"]["forest_entrance_to_forest_waygate"] = {
             "from": "menethil.forest_entrance",
             "to": "menethil.forest_waygate",
             "time": 2,
@@ -641,7 +664,7 @@ class TestNavigationGraph:
         reg = self._registry_with_forest_route()
         edges = {(e.kind, e.ref): e for e in reg.navigation_edges}
         assert ("item", "forest_entrance_scroll") in edges
-        assert ("route", "menethil.forest_waygate") in edges
+        assert ("route", "menethil.forest_entrance_to_forest_waygate") in edges
         assert ("teleport", "menethil.forest_waygate") in edges
         item_edge = edges[("item", "forest_entrance_scroll")]
         assert str(item_edge.from_) == "ingame.*" and str(item_edge.to) == "menethil.forest_entrance"
@@ -651,20 +674,20 @@ class TestNavigationGraph:
         path = reg.find_path("blackstone_city.*", "forest_city.*", allowed_items={"forest_entrance_scroll"})
         assert [(e.kind, e.ref) for e in path.edges] == [
             ("item", "forest_entrance_scroll"),
-            ("route", "menethil.forest_waygate"),
+            ("route", "menethil.forest_entrance_to_forest_waygate"),
             ("teleport", "menethil.forest_waygate"),
         ]
-        assert path.time == 4
+        assert path.time == 8  # 传送卷 delay 4 + 路线 2 + 踩圈传送 2
 
     def test_find_path_to_fishing_spot(self):
         reg = self._registry_with_forest_route()
         path = reg.find_path("ingame.*", "forest_city.fishing_spot", allowed_items={"forest_entrance_scroll"})
         assert [(e.kind, e.ref) for e in path.edges] == [
             ("item", "forest_entrance_scroll"),
-            ("route", "menethil.forest_waygate"),
+            ("route", "menethil.forest_entrance_to_forest_waygate"),
             ("teleport", "menethil.forest_waygate"),
-            ("route", "forest_city.diana"),
-            ("route", "forest_city.fishing_spot"),
+            ("route", "forest_city.menethil_waygate_to_diana"),
+            ("route", "forest_city.diana_to_fishing_spot"),
         ]
 
     def test_find_path_filters_unavailable_items(self):
@@ -685,7 +708,7 @@ class TestNavigationGraph:
 
     def test_find_path_tie_prefers_fewer_edges(self):
         scenes = copy.deepcopy(SCENES)
-        scenes["menethil"]["edges"]["routes"]["forest_waygate"] = {
+        scenes["menethil"]["edges"]["routes"]["forest_entrance_to_forest_waygate"] = {
             "from": "menethil.forest_entrance",
             "to": "menethil.forest_waygate",
             "time": 2,
@@ -807,7 +830,7 @@ class TestClosureDeferral:
     def test_route_in_missing_scene(self):
         reg = EntityRegistry.from_cfg(make_cfg(scenes={k: SCENES[k] for k in ("menethil", "palace")}))
         with pytest.raises(SceneUnavailableError, match="war3.jiubing2.scenes.forest_city"):
-            reg.route("forest_city.fishing_spot")
+            reg.route("forest_city.diana_to_fishing_spot")
 
     def test_strict_unknown_scene(self):
         scenes = copy.deepcopy(SCENES)
@@ -826,14 +849,14 @@ class TestClosureDeferral:
 class TestTodos:
     def test_route_point_todo(self):
         scenes = copy.deepcopy(SCENES)
-        scenes["forest_city"]["edges"]["routes"]["fishing_spot"]["points"] = [
+        scenes["forest_city"]["edges"]["routes"]["diana_to_fishing_spot"]["points"] = [
             {"mini_coords": [1, 2], "coords": [3, 4], "todo": True}
         ]
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
-        r = reg.route("forest_city.fishing_spot")
+        r = reg.route("forest_city.diana_to_fishing_spot")
         assert "todo" not in r.points[0].data
-        assert reg.route_todos("forest_city.fishing_spot") == [
-            TodoEntry("war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot.points[0]", None)
+        assert reg.route_todos("forest_city.diana_to_fishing_spot") == [
+            TodoEntry("war3.jiubing2.scenes.forest_city.edges.routes.diana_to_fishing_spot.points[0]", None)
         ]
 
     def test_route_todos_include_referenced_entries(self):
@@ -851,7 +874,7 @@ class TestTodos:
             }
         }
         reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
-        assert reg.route_todos("forest_city.diana") == [
+        assert reg.route_todos("forest_city.menethil_waygate_to_diana") == [
             TodoEntry("war3.jiubing2.scenes.forest_city.anchors.diana", ("coords",))
         ]
         assert reg.route_todos("menethil.demo") == [
@@ -859,7 +882,7 @@ class TestTodos:
         ]
 
     def test_no_todos(self, reg):
-        assert reg.route_todos("forest_city.fishing_spot") == []
+        assert reg.route_todos("forest_city.diana_to_fishing_spot") == []
 
 
 class TestUserNavigationRoutes:
@@ -902,6 +925,6 @@ class TestUserNavigationRoutes:
 
     def test_user_route_conflict_with_system_rejected(self):
         bad = dict(self.USER_ROUTE)
-        bad["id"] = "forest_city.diana"
+        bad["id"] = "forest_city.menethil_waygate_to_diana"
         with pytest.raises(EntityRegistryError, match="撞 id"):
             EntityRegistry.from_cfg(make_cfg(), user_routes=[bad])

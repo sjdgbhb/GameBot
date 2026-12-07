@@ -1,31 +1,45 @@
-"""测试共用的物品定义表（与 jiubing2.yaml items 的 id/key 一致，测试不读真实 YAML）。"""
+"""测试共用的物品定义表（镜像 jiubing2.yaml items 全字段，测试不读真实 YAML）。
+
+注意：本表须与 src/GameBot/config/data/war3/jiubing2/jiubing2.yaml 的 items 段保持同步，
+改动真实物品表后记得同步此处。
+"""
 
 import copy
 
 JIUBING2_ITEMS = [
     {"id": 0, "key": "pickup", "name": "拾取", "cd": 0},
-    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 60},
-    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 60},
-    {"id": 3, "key": "invincible", "name": "无敌", "cd": 60},
+    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 32},
+    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 32},
+    {"id": 3, "key": "invincible", "name": "无敌", "cd": 62},
     {
         "id": 4,
         "key": "menethil_scroll",
         "name": "米奈希尔传送卷轴",
-        "cd": 30,
-        "landing": "menethil.landing",
-        "aliases": ["米奈希尔传送券"],
+        "cd": 32,
+        "delay": 4,
+        "landing": "menethil.resurrection_stone",
     },
     {
         "id": 5,
         "key": "forest_entrance_scroll",
         "name": "远古森林外围入口传送卷轴",
-        "cd": 30,
+        "cd": 32,
+        "delay": 4,
         "landing": "menethil.forest_entrance",
     },
-    {"id": 6, "key": "blink_dagger", "name": "跳刀", "cd": 60},
-    {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 0},
-    {"id": 8, "key": "crystal", "name": "水晶", "cd": 60},
-    {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 60},
+    {"id": 6, "key": "blink_dagger", "name": "跳刀", "cd": 62},
+    {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 3},
+    {"id": 8, "key": "crystal", "name": "水晶（黄）", "cd": 62},
+    {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 0},
+    {
+        "id": 10,
+        "key": "kami_village_scroll",
+        "name": "卡米村传送卷轴",
+        "cd": 32,
+        "delay": 4,
+        "landing": "kami_village.kami_landing",
+        "todo": ["cd", "delay"],
+    },
 ]
 
 

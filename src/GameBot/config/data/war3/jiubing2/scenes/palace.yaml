@@ -34,7 +34,7 @@ this:
     # ── 路线（from 可为 "palace.*" 表示从场景内任意位置出发的接近走段） ──
     # 无尽入口 NPC：进皇宫后走到 NPC 附近点击
     routes:
-      endless_npc:
+      any_to_endless_npc:
         from: palace.*
         to: palace.endless_npc
         walk_mode: 2

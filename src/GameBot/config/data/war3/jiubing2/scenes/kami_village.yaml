@@ -36,7 +36,7 @@ this:
   # 传送落点 → 卡米村钓鱼点
   edges:
     routes:
-      kami_fishing_spot:
+      kami_landing_to_fishing_spot:
         from: kami_village.kami_landing
         to: kami_village.fishing_spot
         time: 8

@@ -949,7 +949,7 @@ class TestRouteNameUniqueness:
         with pytest.raises(RouteNameConflictError, match="系统路线"):
             create_route(conn, "user_endless", "无尽主线", "execution", {"points": []})
         with pytest.raises(RouteNameConflictError, match="系统路线"):
-            create_route(conn, "forest_city.diana", "用户导航", "navigation", {"points": []})
+            create_route(conn, "forest_city.menethil_waygate_to_diana", "用户导航", "navigation", {"points": []})
         assert list_routes(conn) == []
 
     def test_create_route_conflicting_other_user_route_rejected(self, conn):

@@ -2,7 +2,7 @@
 
 import pytest
 
-from GameBot.config import TodoEntry, config
+from GameBot.config import config
 from GameBot.runner.business.war3.jiubing2.entity_registry import EntityRegistry, ItemTable
 
 pytestmark = [pytest.mark.integration]
@@ -45,16 +45,14 @@ def test_menethil_scroll_landing(reg):
 
 
 def test_fishing_route_matches_original(reg):
-    """鱼点路线：狄安娜→鱼点，走点用锚点接近数据合成，time 为未实测占位。"""
-    r = reg.route("forest_city.fishing_spot")
+    """鱼点路线：传送圈→鱼点，走点用锚点接近数据合成。"""
+    r = reg.route("forest_city.menethil_waygate_to_fishing_spot")
     assert str(r.from_) == "forest_city.menethil_waygate" and reg.display(r.to) == "森之城.鱼点"
     assert (r.time, r.walk_mode) == (15, 2)
     assert [(p.kind, p.data) for p in r.points] == [
         ("walk", {"mini_coords": [138, 961], "coords": [945, 462], "walk_mode": 2, "time": 15}),
     ]
-    assert reg.route_todos("forest_city.fishing_spot") == [
-        TodoEntry("war3.jiubing2.scenes.forest_city.edges.routes.fishing_spot", ("time",))
-    ]
+    assert reg.route_todos("forest_city.menethil_waygate_to_fishing_spot") == []
 
 
 def test_teleport_edges(reg):
@@ -77,11 +75,11 @@ def test_scene_anchors(reg):
 def test_routes_from(reg):
     # 传送圈落点 → 狄安娜/鱼点（钓鱼路线统一从传送圈重置位置出发，不依赖狄安娜）
     assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {
-        "forest_city.diana",
-        "forest_city.fishing_spot",
+        "forest_city.menethil_waygate_to_diana",
+        "forest_city.menethil_waygate_to_fishing_spot",
     }
     assert reg.routes_from("forest_city.diana") == []
-    diana_route = reg.route("forest_city.diana")
+    diana_route = reg.route("forest_city.menethil_waygate_to_diana")
     assert diana_route.points[0].data["coords"] == [936, 532]  # npc coords + walk_offset
 
 
@@ -92,7 +90,7 @@ def test_spawn_in_ingame(reg):
 def test_task_closure_builds():
     """ingame_special 闭包构建注册表并取出鱼点路线。"""
     cfg = config.load_task("war3.jiubing2.tasks.festival.ingame_special")
-    assert EntityRegistry.from_cfg(cfg).route("forest_city.fishing_spot").points
+    assert EntityRegistry.from_cfg(cfg).route("forest_city.menethil_waygate_to_fishing_spot").points
 
 
 def test_real_navigation_paths(reg):
@@ -100,33 +98,33 @@ def test_real_navigation_paths(reg):
     forest = reg.find_path("ingame.*", "forest_city.fishing_spot", allowed_items={"forest_entrance_scroll"})
     assert [(e.kind, e.ref) for e in forest.edges] == [
         ("item", "forest_entrance_scroll"),
-        ("route", "menethil.forest_waygate"),
+        ("route", "menethil.forest_entrance_to_forest_waygate"),
         ("teleport", "menethil.forest_waygate"),
-        ("route", "forest_city.fishing_spot"),
+        ("route", "forest_city.menethil_waygate_to_fishing_spot"),
     ]
 
     menethil = reg.find_path("ingame.*", "menethil.fishing_spot", allowed_items={"menethil_scroll"})
     assert [(e.kind, e.ref) for e in menethil.edges] == [
         ("item", "menethil_scroll"),
-        ("route", "menethil.menethil_fishing_spot"),
+        ("route", "menethil.resurrection_stone_to_fishing_spot"),
     ]
 
     kami = reg.find_path("ingame.*", "kami_village.fishing_spot", allowed_items={"kami_village_scroll"})
     assert [(e.kind, e.ref) for e in kami.edges] == [
         ("item", "kami_village_scroll"),
-        ("route", "kami_village.kami_fishing_spot"),
+        ("route", "kami_village.kami_landing_to_fishing_spot"),
     ]
 
     transfer = reg.find_path("blackstone_city.*", "forest_city.*", allowed_items={"forest_entrance_scroll"})
     assert [(e.kind, e.ref) for e in transfer.edges] == [
         ("item", "forest_entrance_scroll"),
-        ("route", "menethil.forest_waygate"),
+        ("route", "menethil.forest_entrance_to_forest_waygate"),
         ("teleport", "menethil.forest_waygate"),
     ]
 
     palace = reg.find_path("ingame.*", "palace.menethil_waygate", allowed_items={"menethil_scroll"})
     assert [(e.kind, e.ref) for e in palace.edges] == [
         ("item", "menethil_scroll"),
-        ("route", "menethil.palace_waygate"),
+        ("route", "menethil.resurrection_stone_to_palace_waygate"),
         ("teleport", "menethil.palace_waygate"),
     ]

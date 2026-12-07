@@ -50,19 +50,19 @@ this:
         to: menethil.forest_waygate
     # -------------------------------- 边：场景内路线 --------------------------------
     # 引用：forest_city.<路线id>；变体可用 [war3.jiubing2.scenes.forest_city.edges.routes.<路线id>] 按字段覆盖
-    # 路线只走场景内：from/to 须为本场景具体锚点（区域起点仅物品边 ingame.* 用）；
+    # 路线键名统一为 <起点锚点>_to_<终点锚点>（区域起点用 any），与锚点/传送边键名区分
+    # 路线只走场景内：from 须为本场景锚点或 forest_city.*（区域起点 = 场景内任意位置出发的接近走段）；
     # time/walk_mode 为路线级（"这段怎么走、走多久"），points 可省略（缺省 = 用 to 锚点接近数据直走）
     routes:
-      diana:
+      menethil_waygate_to_diana:
         from: forest_city.menethil_waygate
         to: forest_city.diana
         time: 5  # 从传送圈走到可以接取任务的距离
         walk_mode: 2 # 0右键移动 / 1A+左键 / 2M+左键
       # 森之城传送圈 → 鱼点（组合任务统一先用远古森林外围入口传送卷重置位置，
       # 因此钓鱼移动路线从入城传送圈开始，而不是依赖声望结束时的 NPC 位置）
-      fishing_spot:
+      menethil_waygate_to_fishing_spot:
         from: forest_city.menethil_waygate
         to: forest_city.fishing_spot
-        time: 15  # 步行等待时间（秒），未实测估计
-        todo: [time]
+        time: 15  # 步行等待时间（秒）
         walk_mode: 2
