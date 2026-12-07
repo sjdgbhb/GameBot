@@ -113,7 +113,12 @@ SCENES = {
                 }
             },
             "routes": {
-                "menethil_waygate_to_diana": {"from": "forest_city.menethil_waygate", "to": "forest_city.diana", "time": 5, "walk_mode": 2},
+                "menethil_waygate_to_diana": {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "time": 5,
+                    "walk_mode": 2,
+                },
                 "diana_to_fishing_spot": {
                     "from": "forest_city.diana",
                     "to": "forest_city.fishing_spot",
@@ -601,7 +606,9 @@ class TestRoutes:
             EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_routes_from(self, reg):
-        assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {"forest_city.menethil_waygate_to_diana"}
+        assert {r.ref for r in reg.routes_from("forest_city.menethil_waygate")} == {
+            "forest_city.menethil_waygate_to_diana"
+        }
         assert {r.ref for r in reg.routes_from("森之城.狄安娜")} == {"forest_city.diana_to_fishing_spot"}
         # 区域起点路线（menethil.* → 复活石）从场景内任意锚点可用
         assert {r.ref for r in reg.routes_from("米奈希尔.复活石")} == {"menethil.resurrection_stone"}
