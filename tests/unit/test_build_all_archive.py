@@ -108,3 +108,11 @@ def test_write_release_notes_requires_current_version_section(tmp_path):
 
     with pytest.raises(ValueError, match="缺少 v0.1.2"):
         build_all._write_release_notes(project_root, pkg_dir, {"version": "0.1.2"})
+
+
+def test_patrol_loot_spec_does_not_exclude_inference_worker():
+    spec_text = (PROJECT_ROOT / "exe" / "patrol_loot" / "patrol_loot_exe.spec").read_text(encoding="utf-8")
+
+    assert "collect_submodules('GameBot')" in spec_text
+    excludes_block = spec_text.split("excludes = [", 1)[1].split("]", 1)[0]
+    assert "'GameBot.inference.worker'" not in excludes_block
