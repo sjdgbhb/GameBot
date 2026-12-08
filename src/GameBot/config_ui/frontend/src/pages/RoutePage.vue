@@ -3,11 +3,10 @@
     <div class="main-head">
       <div>
         <div class="main-title">路线管理</div>
-        <div class="main-crumb">系统路线只读；用户路线可编辑、可 fork、删除前检查引用完整性</div>
+        <div class="main-crumb">路线管理只维护作业轨迹；移动事实/传送/物品落点由世界模型管理，系统轨迹只读可 fork</div>
       </div>
       <div class="head-actions">
-        <n-button type="primary" @click="openCreate('execution')">新建执行路线</n-button>
-        <n-button @click="openCreate('navigation')">新建导航路线</n-button>
+        <n-button type="primary" @click="openCreate('execution')">新建作业轨迹</n-button>
       </div>
     </div>
 
@@ -45,7 +44,7 @@
             {{ selected.name || selected.id }}
             <n-tag size="small" :bordered="false" :type="selected.readonly ? 'default' : 'success'">{{ selected.readonly ? '系统只读' : '用户可编辑' }}</n-tag>
           </div>
-          <div class="gb-card-sub">{{ selected.id }} · {{ selected.type === 'execution' ? '执行路线' : '导航路线' }}</div>
+          <div class="gb-card-sub">{{ selected.id }} · 作业轨迹</div>
         </template>
         <template #header-extra>
           <div class="detail-actions">
@@ -87,15 +86,20 @@
         </template>
 
         <template v-else>
-          <div class="sec-title">执行点位（{{ execPoints.length }} 节点）</div>
+          <div class="sec-title">轨迹元数据</div>
+          <div class="form-grid-two">
+            <div><div class="dlg-label">所属场景</div><n-input v-model:value="execMeta.scene" :disabled="selected.readonly" placeholder="如 endless" /></div>
+            <div><div class="dlg-label">用途</div><n-input v-model:value="execMeta.purpose" :disabled="selected.readonly" placeholder="如 atomic / patrol" /></div>
+          </div>
+          <div class="sec-title">作业点位（{{ execPoints.length }} 节点）</div>
           <div class="point-table">
             <div class="point-head point-grid">
-              <span>节点</span><span>小地图 x/y</span><span>窗口 x/y</span><span>停留</span><span>动作</span><span></span>
+              <span>节点</span><span>锚点引用</span><span>偏移 x/y</span><span>停留</span><span>动作</span><span></span>
             </div>
             <div v-for="(p, i) in execPoints" :key="i" class="point-grid point-row">
               <n-input v-model:value="p.desc" size="small" :disabled="selected.readonly" placeholder="节点名" />
-              <div class="xy"><n-input-number v-model:value="p.mini_x" size="small" :show-button="false" :disabled="selected.readonly" /><n-input-number v-model:value="p.mini_y" size="small" :show-button="false" :disabled="selected.readonly" /></div>
-              <div class="xy"><n-input-number v-model:value="p.x" size="small" :show-button="false" :disabled="selected.readonly" /><n-input-number v-model:value="p.y" size="small" :show-button="false" :disabled="selected.readonly" /></div>
+              <n-input v-model:value="p.anchor" size="small" :disabled="selected.readonly" placeholder="scene.anchor" />
+              <div class="xy"><n-input-number v-model:value="p.offset_x" size="small" :show-button="false" :disabled="selected.readonly" /><n-input-number v-model:value="p.offset_y" size="small" :show-button="false" :disabled="selected.readonly" /></div>
               <n-input-number v-model:value="p.time" size="small" :min="0" :show-button="false" :disabled="selected.readonly" />
               <n-input v-model:value="p.actions_json" size="small" :disabled="selected.readonly" placeholder='[{"type":"msg","content":"-rw"}]' />
               <n-button size="tiny" quaternary type="error" :disabled="selected.readonly" @click="execPoints.splice(i, 1)">删</n-button>
@@ -133,12 +137,12 @@ const createMode = ref<'blank' | 'fork'>('blank')
 const createForm = reactive({ id: '', name: '', type: 'execution' })
 const edit = reactive({ name: '' })
 const execPoints = ref<any[]>([])
+const execMeta = reactive({ scene: '', purpose: '', return_anchor: '' })
 const navContent = reactive<any>({ from: '', to: '', time: 0, walk_mode: 2 })
 const navExtraJson = ref('{}')
 
 const routeTypes = [
-  { key: 'execution', label: '执行路线' },
-  { key: 'navigation', label: '导航路线' }
+  { key: 'execution', label: '作业轨迹' }
 ]
 const typeOptions = routeTypes.map(x => ({ label: x.label, value: x.key }))
 const walkModeOptions = [
@@ -158,10 +162,12 @@ function pair(arr: any, xkey: string, ykey: string) {
 function loadEditor(row: any) {
   edit.name = row.name ?? row.id
   if (row.type === 'execution') {
+    execMeta.scene = row.content?.scene ?? ''
+    execMeta.purpose = row.content?.purpose ?? ''
+    execMeta.return_anchor = row.content?.return_anchor ?? ''
     execPoints.value = (row.content?.points ?? []).map((p: any) => ({
       ...p,
-      ...pair(p.mini_coords, 'mini_x', 'mini_y'),
-      ...pair(p.coords, 'x', 'y'),
+      ...pair(p.offset ?? [0, 0], 'offset_x', 'offset_y'),
       actions_json: JSON.stringify(p.actions ?? [], null, 0)
     }))
   } else {
@@ -201,22 +207,23 @@ function serializeContent() {
     return { ...extra, from: navContent.from, to: navContent.to, time: navContent.time ?? 0, walk_mode: navContent.walk_mode ?? 2 }
   }
   return {
+    scene: execMeta.scene,
+    purpose: execMeta.purpose,
+    ...(execMeta.return_anchor ? { return_anchor: execMeta.return_anchor } : {}),
     points: execPoints.value.map(p => {
       let actions = []
       try { actions = JSON.parse(p.actions_json || '[]') } catch { throw new Error(`节点 ${p.desc || ''} 的动作 JSON 格式错误`) }
       const out: any = { ...p, actions }
-      for (const k of ['mini_x', 'mini_y', 'x', 'y', 'actions_json']) delete out[k]
-      if (p.mini_x != null || p.mini_y != null) out.mini_coords = [p.mini_x ?? 0, p.mini_y ?? 0]
-      else delete out.mini_coords
-      if (p.x != null || p.y != null) out.coords = [p.x ?? 0, p.y ?? 0]
-      else delete out.coords
+      for (const k of ['offset_x', 'offset_y', 'actions_json', 'mini_coords', 'coords', 'mini_x', 'mini_y', 'x', 'y']) delete out[k]
+      out.anchor = p.anchor || ''
+      out.offset = [p.offset_x ?? 0, p.offset_y ?? 0]
       return out
     })
   }
 }
 
 function addPoint() {
-  execPoints.value.push({ desc: '', mini_x: null, mini_y: null, x: null, y: null, time: 5, walk_mode: 0, actions_json: '[]' })
+  execPoints.value.push({ desc: '', anchor: execMeta.scene ? `${execMeta.scene}.` : '', offset_x: 0, offset_y: 0, time: 5, walk_mode: 0, actions_json: '[]' })
 }
 
 async function save() {
@@ -267,7 +274,7 @@ function openFork() {
 function blankContent(type: string) {
   return type === 'navigation'
     ? { from: '', to: '', time: 0, walk_mode: 2 }
-    : { points: [] }
+    : { scene: '', purpose: '', points: [] }
 }
 
 async function confirmCreate() {
@@ -310,7 +317,7 @@ onMounted(() => refresh(false).catch(e => { error.value = e.message }))
 .form-grid-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .sec-title { font-weight: 700; color: #d2cabc; margin: 16px 0 10px; }
 .point-table { border: 1px solid rgba(255,255,255,.06); border-radius: 8px; overflow: hidden; }
-.point-grid { display: grid; grid-template-columns: 1.3fr 1.2fr 1.2fr 76px 1.5fr 40px; gap: 7px; align-items: center; padding: 7px; }
+.point-grid { display: grid; grid-template-columns: 1.1fr 1.4fr 1fr 76px 1.5fr 40px; gap: 7px; align-items: center; padding: 7px; }
 .point-head { color: #8a8478; font-size: 11px; background: rgba(255,255,255,.03); }
 .point-row + .point-row { border-top: 1px solid rgba(255,255,255,.05); }
 .xy { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }

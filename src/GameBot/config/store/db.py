@@ -24,7 +24,7 @@ from GameBot.utils.process_lock import NamedMutex
 from ..route_names import validate_user_route_name_conflicts
 from .path_migrations import apply_path_migrations, has_pending_path_migrations
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 _SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS accounts (
@@ -107,6 +107,23 @@ CREATE INDEX IF NOT EXISTS idx_routes_type ON routes(type);
 """,
     # v4：账号浮窗 X 坐标（迁移时把旧的“自动靠右”固化为等效绝对坐标）
     4: _migrate_v4_float_x,
+    # v5：用户层世界事实表。锚点/移动事实与 dot-path 补丁分离；payload 为 JSON，
+    # 配置加载时按场景闭包注入，用户层可 fork/覆盖系统事实而不改出厂 YAML。
+    5: """
+CREATE TABLE IF NOT EXISTS world_facts (
+    kind       TEXT NOT NULL CHECK(kind IN ('anchor', 'movement_fact')),
+    id         TEXT NOT NULL,          -- 全定位 id：anchor 为 <场景>.<锚点>，movement_fact 为 <场景>.<事实>
+    namespace  TEXT NOT NULL,          -- 所属场景 id
+    payload    TEXT NOT NULL,          -- JSON 序列化事实内容
+    source     TEXT NOT NULL DEFAULT 'user',
+    forked_from TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY(kind, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_world_facts_namespace ON world_facts(namespace);
+""",
 }
 
 

@@ -5,7 +5,6 @@
 新增原子任务时，在此处注册即可。
 """
 
-from GameBot.runner.tasks.war3.jiubing2.atomic.black_magic import BlackMagicTask
 from GameBot.runner.tasks.war3.jiubing2.atomic.blackstone_gate_harassment import GateHarassmentTask
 from GameBot.runner.tasks.war3.jiubing2.atomic.crystal_mining import CrystalMiningTask
 from GameBot.runner.tasks.war3.jiubing2.atomic.little_flame_snake import LittleFlameSnakeTask
@@ -19,7 +18,6 @@ ATOMIC_TASK_REGISTRY = {
     "crystal_mining": CrystalMiningTask,
     "quick_demolition": QuickDemolitionTask,
     "swift_beast": SwiftBeastTask,
-    "black_magic": BlackMagicTask,
     "venomous_snake": VenomousSnakeTask,
     "snake_egg": SnakeEggTask,
     "little_flame_snake": LittleFlameSnakeTask,
@@ -31,7 +29,6 @@ __all__ = [
     "CrystalMiningTask",
     "QuickDemolitionTask",
     "SwiftBeastTask",
-    "BlackMagicTask",
     "VenomousSnakeTask",
     "SnakeEggTask",
     "LittleFlameSnakeTask",

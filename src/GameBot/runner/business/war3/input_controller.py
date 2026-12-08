@@ -149,14 +149,17 @@ class InputControllerMixin:
         :param stop_event: 事件设置时中断等待
         """
         logger.info(f"前往传送点：{tp.get('desc', '')}，等待时间：{tp.get('time', 3)}s")
+        is_click = tp.get("trigger") == "click"
+        move_mini_coords = tp.get("approach_mini_coords") if is_click else None
+        move_coords = tp.get("approach_coords") if is_click else None
         self.move_to_minimap_point(
-            tp.get("mini_coords"),
-            tp.get("coords"),
+            move_mini_coords or tp.get("mini_coords"),
+            move_coords or tp.get("coords"),
             tp.get("walk_mode", 1),
             tp.get("time", 3),
             stop_event,
         )
-        if tp.get("trigger") == "click":
+        if is_click:
             coords = tp.get("coords")
             if not coords:
                 return

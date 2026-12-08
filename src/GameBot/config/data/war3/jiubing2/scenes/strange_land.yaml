@@ -1,0 +1,141 @@
+extends:
+  - war3.jiubing2
+this:
+  name: 奇异之地
+  layer: ingame
+  anchors:
+    patrol_strange_land_left_p01:
+      name: patrol_strange_land_left_p01
+      desc: 走廊左侧出口树人
+      mini_coords: [78, 933]
+      coords: [1500, 482]
+    patrol_strange_land_left_p02:
+      name: patrol_strange_land_left_p02
+      desc: 左侧小鹿
+      mini_coords: [78, 933]
+      coords: [938, 514]
+    patrol_strange_land_left_p03:
+      name: patrol_strange_land_left_p03
+      desc: 上方鱼人
+      mini_coords: [78, 923]
+      coords: [1550, 520]
+    patrol_strange_land_left_p04:
+      name: patrol_strange_land_left_p04
+      desc: 遗忘龙入口小鹿（起点）
+      mini_coords: [83, 942]
+      coords: [1516, 427]
+    patrol_strange_land_right_p01:
+      name: patrol_strange_land_right_p01
+      desc: 裂隙上方第一个鱼人
+      mini_coords: [121, 928]
+      coords: [1459, 396]
+    patrol_strange_land_right_p02:
+      name: patrol_strange_land_right_p02
+      desc: 鱼人沙滩右侧房子
+      mini_coords: [136, 920]
+      coords: [693, 606]
+    patrol_strange_land_right_p03:
+      name: patrol_strange_land_right_p03
+      desc: 鱼人沙滩下方房子右侧
+      mini_coords: [114, 925]
+      coords: [1274, 495]
+    patrol_strange_land_right_p04:
+      name: patrol_strange_land_right_p04
+      desc: 鱼人沙滩下方房子左侧
+      mini_coords: [114, 922]
+      coords: [993, 617]
+    patrol_strange_land_right_p05:
+      name: patrol_strange_land_right_p05
+      desc: 鱼人沙滩中间房子
+      mini_coords: [114, 922]
+      coords: [999, 301]
+    patrol_strange_land_right_p06:
+      name: patrol_strange_land_right_p06
+      desc: 鱼人沙滩左边房子
+      mini_coords: [114, 922]
+      coords: [677, 441]
+    patrol_strange_land_right_p07:
+      name: patrol_strange_land_right_p07
+      desc: 中间走廊上方树人
+      mini_coords: [114, 933]
+      coords: [580, 455]
+    patrol_strange_land_right_p08:
+      name: patrol_strange_land_right_p08
+      desc: 回到走廊（避免引怪）
+      mini_coords: [114, 933]
+      coords: [1112, 629]
+    patrol_strange_land_right_p09:
+      name: patrol_strange_land_right_p09
+      desc: 裂隙旁石笋
+      mini_coords: [114, 933]
+      coords: [1733, 458]
+    maya_nearby:
+      name: 玛雅附近
+      mini_coords: [139, 944]
+      coords: [1035, 384]
+    maya:
+      name: 玛雅
+      mini_coords: [139, 944]
+      coords: [1055, 384]
+    red_pillar_nearby:
+      name: 红柱附近
+      mini_coords: [131, 954]
+      coords: [1150, 145]
+    red_pillar:
+      name: 红柱
+      mini_coords: [131, 954]
+      coords: [1230, 145]
+    cyan_pillar_nearby:
+      name: 青柱附近
+      mini_coords: [131, 954]
+      coords: [630, 218]
+    cyan_pillar:
+      name: 青柱
+      mini_coords: [131, 954]
+      coords: [710, 218]
+    blue_pillar_nearby:
+      name: 蓝柱附近
+      mini_coords: [131, 954]
+      coords: [1235, 145]
+    blue_pillar:
+      name: 蓝柱
+      mini_coords: [131, 954]
+      coords: [1315, 145]
+    flame_demon_nearby:
+      name: 炎魔附近
+      mini_coords: [120, 959]
+      coords: [685, 642]
+    flame_demon_before:
+      name: 炎魔（杀死前）
+      mini_coords: [120, 959]
+      coords: [615, 642]
+    flame_demon_after:
+      name: 炎魔（杀死后）
+      mini_coords: [120, 959]
+      coords: [766, 576]
+    nyx_friss:
+      name: 尼克斯弗里斯
+      mini_coords: [129, 944]
+      coords: [887, 444]
+    nyx_friss_nearby:
+      name: 尼克斯弗里斯附近
+      mini_coords: [129, 944]
+      coords: [940, 444]
+    nyx_energy_circle:
+      name: 尼克斯弗里斯附近能量圈
+      desc: 触发剧情的能量圈
+      mini_coords: [129, 944]
+      coords: [1078, 628]
+    forgotten_temple_waygate:
+      name: 遗忘的神殿传送圈
+      desc: 通往远古圣地★遗忘的神殿的传送圈
+      mini_coords: [98, 943]
+      coords: [657, 538]
+  edges:
+    teleport:
+      forgotten_temple_waygate:
+        desc: 奇异之地通往远古圣地★遗忘的神殿的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: forgotten_god_temple.strange_land_arrival

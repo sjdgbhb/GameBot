@@ -1,0 +1,62 @@
+# =============================================================================
+# 海底场景配置 — 海底祭坛、传送门、空间裂隙等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 海底
+  layer: ingame
+  aliases: [海底祭坛]
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体；
+  # 与同键 edges.teleport 条目关联——锚点即该传送圈，坐标须一致）
+  anchors:
+    altar_rift:
+      name: 海底祭坛附近空间裂隙
+      mini_coords: [329, 875]
+      coords: [1101, 415]
+    altar_portal_nearby:
+      name: 海底传送门附近
+      mini_coords: [333, 872]
+      coords: [1130, 407]
+    altar_portal:
+      name: 海底传送门
+      desc: 右键后传送的海底传送门
+      mini_coords: [214, 904]
+      coords: [993, 451]
+    altar_nearby:
+      name: 海底祭坛附近
+      mini_coords: [305, 821]
+      coords: [910, 484]
+    altar:
+      name: 海底祭坛
+      mini_coords: [305, 821]
+      coords: [910, 556]
+      skills:
+        open_boss:
+          grid: [1, 1]  # 开启 BOSS
+          action: boss
+    portal_arrival:
+      name: 海底传送门落点
+      desc: 海底传送门传送后的落点
+      mini_coords: [216, 901]
+      coords: [957, 531]
+    water_temple_waygate:
+      name: 水神殿传送圈
+      desc: 通往远古圣地★水神殿的传送圈
+      mini_coords: [157, 804]
+      coords: [862, 495]
+  edges:
+    teleport:
+      altar_portal:
+        desc: 海底传送门（先走到附近，再右键传送门）
+        trigger: click
+        walk_mode: 2
+        time: 2
+        approach_anchor: undersea.altar_portal_nearby
+        to: undersea.portal_arrival
+      water_temple_waygate:
+        desc: 海底通往远古圣地★水神殿的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: water_god_temple.undersea_arrival

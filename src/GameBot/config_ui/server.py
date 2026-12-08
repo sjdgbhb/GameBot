@@ -245,8 +245,32 @@ def validate_route_content(route_type: str, content) -> None:
     if not isinstance(content, dict):
         raise HTTPException(422, "路线 content 必须是对象")
     if route_type == "execution":
-        if not isinstance(content.get("points"), list):
-            raise HTTPException(422, "执行路线 content.points 必须是数组")
+        points = content.get("points")
+        if not isinstance(points, list):
+            raise HTTPException(422, "作业轨迹 content.points 必须是数组")
+        purpose = content.get("purpose")
+        if purpose in ("navigation", "transfer", "stigmata_transfer"):
+            raise HTTPException(422, "纯导航/转移必须维护为场景移动事实，不能保存为作业轨迹")
+        if points and not isinstance(content.get("scene"), str):
+            raise HTTPException(422, "作业轨迹 content.scene 必须是场景 id")
+        for i, point in enumerate(points):
+            if not isinstance(point, dict):
+                raise HTTPException(422, f"作业轨迹 points[{i}] 必须是对象")
+            if "coords" in point or "mini_coords" in point:
+                raise HTTPException(422, f"作业轨迹 points[{i}] 禁止编辑绝对坐标，请使用 anchor + offset")
+            anchor = point.get("anchor")
+            if not isinstance(anchor, str) or "." not in anchor:
+                raise HTTPException(422, f"作业轨迹 points[{i}].anchor 必须是 '<场景>.<锚点>' 引用")
+            offset = point.get("offset", [0, 0])
+            if (
+                not isinstance(offset, list)
+                or len(offset) != 2
+                or not all(isinstance(v, (int, float)) for v in offset)
+            ):
+                raise HTTPException(422, f"作业轨迹 points[{i}].offset 必须是 [x, y] 数字偏移")
+            for action in point.get("actions") or []:
+                if isinstance(action, dict) and any(k in action for k in ("coords", "mini_coords", "target_coords")):
+                    raise HTTPException(422, f"作业轨迹 points[{i}] 的动作禁止保存绝对坐标，请使用锚点引用")
     elif route_type == "navigation":
         if not isinstance(content.get("from"), str) or not isinstance(content.get("to"), str):
             raise HTTPException(422, "导航路线 content 必须包含字符串 from/to")
@@ -311,8 +335,12 @@ def api_tasks():
 def api_list_routes():
     """路线统一命名空间列表：系统只读 + 用户可写，附引用计数。"""
     conn = db()
-    system = annotate_reference_counts(conn, cfg_singleton, TASKS_DIR, list_system_routes())
-    user = annotate_reference_counts(conn, cfg_singleton, TASKS_DIR, list_routes(conn))
+    system = annotate_reference_counts(
+        conn, cfg_singleton, TASKS_DIR, [r for r in list_system_routes() if r.get("type") == "execution"]
+    )
+    user = annotate_reference_counts(
+        conn, cfg_singleton, TASKS_DIR, [r for r in list_routes(conn) if r.get("type") == "execution"]
+    )
     for row in user:
         row["readonly"] = False
     return {"system": system, "user": user}

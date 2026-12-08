@@ -1,0 +1,57 @@
+# =============================================================================
+# 远古森林外围场景配置 — 线索点、NPC 等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 远古森林外围
+  layer: ingame
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体）
+  anchors:
+    clue1_nearby:
+      name: 线索点1附近
+      mini_coords: [169, 818]
+      coords: [315, 598]
+    clue1:
+      name: 线索点1
+      mini_coords: [169, 818]
+      coords: [224, 608]
+    clue2_nearby:
+      name: 线索点2附近
+      mini_coords: [169, 818]
+      coords: [1162, 659]
+    clue2:
+      name: 线索点2
+      mini_coords: [169, 818]
+      coords: [1205, 692]
+    clue3_nearby:
+      name: 线索点3附近
+      mini_coords: [169, 818]
+      coords: [1294, 186]
+    clue3:
+      name: 线索点3
+      mini_coords: [169, 818]
+      coords: [1360, 211]
+    sprite_dragon:
+      name: 精灵龙
+      desc: 精灵龙 NPC
+      mini_coords: [260, 990]
+      coords: [789, 439]
+    sprite_dragon_nearby:
+      name: 精灵龙附近
+      desc: 精灵龙 NPC 附近
+      mini_coords: [260, 990]
+      coords: [801, 521]
+    depths_waygate:
+      name: 远古森林深处传送圈
+      desc: 通往远古森林深处的传送圈
+      mini_coords: [279, 863]
+      coords: [1148, 693]
+  edges:
+    teleport:
+      depths_waygate:
+        desc: 远古森林外围通往远古森林深处的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: ancient_forest_depths.outskirts_waygate

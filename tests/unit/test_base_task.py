@@ -726,7 +726,7 @@ class TestDynamicAtomicSelection(unittest.TestCase):
             base_module, "War3Business", return_value=MagicMock()
         ), patch.object(base_module, "GameUI", return_value=MagicMock()), patch.object(
             base_module, "CombatHelper", return_value=MagicMock()
-        ):
+        ), patch.object(base_module, "SceneNavigator", return_value=MagicMock()):
             return cls(cfg)
 
     def test_atomic_task_and_route_are_configurable(self):

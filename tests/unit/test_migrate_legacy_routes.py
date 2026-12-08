@@ -34,7 +34,16 @@ def test_user_configs_points_become_route_entity_and_reference_patch(tmp_path):
         assert not path.endswith(".points")
         row = get_route(conn, route_id)
         assert row["type"] == "execution"
-        assert row["content"]["points"] == points
+        stored_points = row["content"]["points"]
+        assert all("coords" not in pt and "mini_coords" not in pt for pt in stored_points)
+        assert [pt["anchor"] for pt in stored_points] == [
+            f"endless.{route_id}_p01",
+            f"endless.{route_id}_p02",
+        ]
+        fact_rows = conn.execute("SELECT id, payload FROM world_facts WHERE kind='anchor' ORDER BY id").fetchall()
+        assert len(fact_rows) == 2
+        first_payload = json.loads(fact_rows[0][1])
+        assert first_payload["mini_coords"] == [1, 2] and first_payload["coords"] == [3, 4]
         assert any("用户路线" in line for line in report)
 
         # 迁移结果必须真实生效：route 补丁打在继承链原生持有节点，不能 orphaned。
@@ -106,7 +115,8 @@ def test_user_configs_custom_points_win_over_route_scheme(tmp_path):
         route_id = json.loads(rows[0][1])
         assert route_id.startswith("legacy_patrol_loot_")
         assert route_id != "patrol_strange_land_right"
-        assert get_route(conn, route_id)["content"]["points"] == points
+        stored_point = get_route(conn, route_id)["content"]["points"][0]
+        assert "coords" not in stored_point and stored_point["anchor"].endswith("_p01")
     finally:
         conn.close()
 

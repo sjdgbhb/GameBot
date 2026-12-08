@@ -78,10 +78,7 @@ class TestSnapshot:
         ]
         forest_variants = {v["key"]: v for v in rep_view["forest"]["variants"]}
         assert rep_view["forest"]["selected"] == "swift_beast"
-        assert [a["key"] for a in forest_variants["swift_beast_black_magic"]["atomic_tasks"]] == [
-            "swift_beast",
-            "black_magic",
-        ]
+        assert [a["key"] for a in forest_variants["swift_beast"]["atomic_tasks"]] == ["swift_beast"]
         stig_view = r.json()["tasks"]["upgrade_stigmata"]["view"]
         assert stig_view["opportunity"]["atomic_task"] == "blackstone_gate_harassment"
         assert stig_view["opportunity"]["route"] == "blackstone_gate_harassment"
@@ -201,8 +198,8 @@ class TestPatchEditing:
         assert reloaded.status_code == 200, reloaded.text
         assert reloaded.json()["view"]["orchestration"]["blackstone"]["selected"] == "mining_demolition"
 
-    def test_upgrade_stigmata_crystal_mining_leader_roundtrip_keeps_route_link_valid(self, client):
-        """机会任务换水晶矿区负责人后，机会路线与圣痕返程路线重载仍满足NPC一致性校验。"""
+    def test_upgrade_stigmata_crystal_mining_leader_roundtrip_uses_movement_facts(self, client):
+        """机会任务换水晶矿区负责人后，圣痕往返点由移动事实按任务NPC动态派生。"""
         client.post("/api/accounts", json={"nickname": "圣痕方案号", "float_y": 100})
         created = client.post(
             "/api/profiles",
@@ -216,7 +213,6 @@ class TestPatchEditing:
         view["opportunity"] = dict(view.get("opportunity", {}))
         view["opportunity"]["atomic_task"] = "crystal_mining"
         view["opportunity"]["route"] = "crystal_mining"
-        view["route"] = "upgrade_stigmata_crystal_mining_leader"
         saved = client.post(
             "/api/planview/save",
             json={"profile_id": pid, "view": view, "hero": pv["hero"], "globals": pv["globals"]},
@@ -228,7 +224,9 @@ class TestPatchEditing:
         view2 = reloaded.json()["view"]
         assert view2["opportunity"]["atomic_task"] == "crystal_mining"
         assert view2["opportunity"]["route"] == "crystal_mining"
-        assert view2["route"] == "upgrade_stigmata_crystal_mining_leader"
+        assert "route" not in view2
+        assert view2["points"][0]["coords"] == [1196, 339]
+        assert view2["points"][1]["coords"] == [972, 404]
 
     def test_ingame_special_selected_hero_has_valid_skill_patch_target(self, client):
         """声望钓鱼无原生英雄但可选择英雄；技能池补丁必须落在有效继承链路径。"""
@@ -496,7 +494,20 @@ class TestLaunchIntegration:
 
 
 class TestRouteManagementApi:
-    EXEC_CONTENT = {"points": [{"desc": "点1", "coords": [1, 2], "time": 1, "walk_mode": 0, "actions": []}]}
+    EXEC_CONTENT = {
+        "scene": "endless",
+        "purpose": "test",
+        "points": [
+            {
+                "desc": "点1",
+                "anchor": "endless.endless_main_p01",
+                "offset": [0, 0],
+                "time": 1,
+                "walk_mode": 0,
+                "actions": [],
+            }
+        ],
+    }
 
     def create_user_route(self, client, route_id="user_exec", name="用户执行路线"):
         r = client.post(
@@ -598,6 +609,28 @@ class TestRouteManagementApi:
         )
         assert r2.status_code == 422
 
+
+    def test_route_list_contains_only_work_tracks(self, client):
+        """5.1：路线管理列表只暴露作业轨迹；场景移动事实不混入。"""
+        data = client.get("/api/routes").json()
+        rows = data["system"] + data["user"]
+        assert rows and all(r["type"] == "execution" for r in rows)
+        assert any(r["id"] == "endless_main" for r in rows)
+        assert not any("." in r["id"] for r in rows)
+
+    def test_execution_route_rejects_inline_absolute_coords(self, client):
+        """5.2：作业轨迹编辑保存禁止回流绝对坐标。"""
+        content = {
+            "scene": "endless",
+            "points": [{"desc": "坏点", "anchor": "endless.endless_main_p01", "coords": [1, 2]}],
+        }
+        r = client.post(
+            "/api/routes",
+            json={"id": "bad_exec", "name": "坏执行", "type": "execution", "content": content},
+        )
+        assert r.status_code == 422
+        assert "禁止编辑绝对坐标" in r.json()["detail"]
+
     def test_personal_has_no_single_route_and_shared_snake_refs(self, client):
         """个人成就是组合编排：不暴露单一路线；毒蛇路线引用方只有毒蛇/蛇蛋原子任务。"""
         assert client.post("/api/accounts", json={"nickname": "成就号", "float_y": 100}).status_code == 200
@@ -638,7 +671,11 @@ class TestRouteManagementApi:
     def test_route_reference_saved_as_reference_patch(self, client, seeded):
         """5.2：切换路线选择只写 .route 引用补丁。"""
         _acc, pid = seeded
-        content = {"points": [{"desc": "用户点", "coords": [1, 2], "time": 1}]}
+        content = {
+            "scene": "endless",
+            "purpose": "test",
+            "points": [{"desc": "用户点", "anchor": "endless.endless_main_p01", "offset": [0, 0], "time": 1}],
+        }
         assert (
             client.post(
                 "/api/routes", json={"id": "ui_route", "name": "UI路线", "type": "execution", "content": content}

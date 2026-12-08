@@ -160,7 +160,7 @@ class SceneNavigator:
             else:
                 raise RuntimeError(f"{label}包含未知导航边类型 {edge.kind!r}")
 
-    # 中文路线名 → menethil.yaml 中 anchors.resurrection_stone.skill 英文键名映射
+    # 中文路线名 → menethil.yaml 中 anchors.resurrection_stone.skills 英文键名映射
     ROUTE_SCHEME_TO_SKILL_KEY = {
         "奇异之地": "strange_land",
         "荒漠废墟": "unknown_cave",
@@ -198,10 +198,10 @@ class SceneNavigator:
         self.dm.left_click()
         self._war3.interruptible_wait(self.war3_cfg["small_window_response_time"], stop_event)
 
-        # 3. 点击对应技能格传送（技能格由 menethil.yaml 中 anchors.resurrection_stone.skill 映射配置）
-        skill = stone_cfg.get("skill", {})
+        # 3. 点击对应技能格传送（技能格由 menethil.yaml 中 anchors.resurrection_stone.skills 映射配置）
+        skills = stone_cfg.get("skills", {})
         skill_key = self.ROUTE_SCHEME_TO_SKILL_KEY.get(route_scheme, route_scheme)
-        grid = skill.get(skill_key)
+        grid = (skills.get(skill_key) or {}).get("grid")
         if not grid:
             logger.error(f"复活石技能格映射中未找到路线方案「{route_scheme}」（技能键「{skill_key}」）")
             return
@@ -243,15 +243,15 @@ class SceneNavigator:
         self.dm.left_click()
         self._war3.interruptible_wait(self.war3_cfg["small_window_response_time"], stop_event)
 
-        npc_skill = npc["skill"]
+        npc_skills = npc["skills"]
 
         # 重置无尽层数（受 cd 限制）：min_level < 15 重置为 1 层，>= 15 重置为 15 层
         min_level = endless_cfg.get("min_level", 1)
         reset_type = 1 if min_level < 15 else 15
-        grid_key = f"reset_{reset_type}_grid"
-        reset_grid = npc_skill.get(grid_key)
+        skill_key = f"reset_{reset_type}"
+        reset_grid = (npc_skills.get(skill_key) or {}).get("grid")
         if reset_grid is None:
-            logger.warning(f"未找到重置类型 {reset_type} 的 grid 配置（{grid_key}），跳过重置")
+            logger.warning(f"未找到重置类型 {reset_type} 的 grid 配置（{skill_key}），跳过重置")
         else:
             reset_coords = self._ui.get_skill_coords(*reset_grid)
             wait_time = endless_cfg["wait_time"] - (time.time() - task.game_start_time)
@@ -263,7 +263,7 @@ class SceneNavigator:
                 self.dm.left_click()
                 self._war3.interruptible_wait(gt, stop_event)
 
-        enter_coords = self._ui.get_skill_coords(*npc_skill["enter_grid"])
+        enter_coords = self._ui.get_skill_coords(*npc_skills["enter"]["grid"])
         self.dm.move_to(*enter_coords)
         self._war3.interruptible_wait(gt, stop_event)
         self.dm.left_click()

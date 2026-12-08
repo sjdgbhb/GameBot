@@ -25,12 +25,14 @@ from .repo import (
     list_accounts,
     list_profiles,
     list_routes,
+    list_world_facts,
     replace_route,
     update_account,
     upsert_override,
+    upsert_world_fact,
 )
 
-EXPORT_VERSION = 2
+EXPORT_VERSION = 3
 
 # 冲突抉择回调：('account'|'profile'|'override'|'route', key, 现有行, 导入行) -> 'keep'|'import'
 ConflictFn = Callable[[str, str, dict, dict], str]
@@ -58,6 +60,7 @@ def export_data(conn: sqlite3.Connection) -> dict:
         "profiles": list_profiles(conn),
         "overrides": overrides,
         "routes": list_routes(conn),
+        "world_facts": list_world_facts(conn),
     }
 
 
@@ -97,6 +100,7 @@ def import_data(
         "profiles": {"imported": 0, "kept": 0, "conflicts": []},
         "overrides": {"imported": 0, "kept": 0, "conflicts": []},
         "routes": {"imported": 0, "kept": 0, "conflicts": []},
+        "world_facts": {"imported": 0, "kept": 0, "conflicts": []},
         "warnings": [],
     }
 
@@ -178,6 +182,44 @@ def import_data(
         else:
             create_route(conn, rid, name, rtype, rt["content"], system_routes=system_routes)
         report["routes"]["imported"] += 1
+
+    # ── 用户层世界事实（kind+id 冲突逐条抉择）──
+    existing_facts = {(f["kind"], f["id"]): f for f in list_world_facts(conn)}
+    for fact in data.get("world_facts", []):
+        kind = fact.get("kind", "")
+        fid = fact.get("id", "")
+        if kind not in {"anchor", "movement_fact"} or not fid or "payload" not in fact:
+            report["warnings"].append(f"跳过残缺或类型非法的世界事实记录: {fact!r}")
+            continue
+        incoming = {
+            "kind": kind,
+            "id": fid,
+            "payload": fact.get("payload"),
+            "source": fact.get("source", "user"),
+            "forked_from": fact.get("forked_from"),
+        }
+        existing = existing_facts.get((kind, fid))
+        if existing is not None:
+            choice = decide("world_fact", fid, existing, incoming)
+            report["world_facts"]["conflicts"].append({"key": fid, "choice": choice})
+            if choice != "import":
+                report["world_facts"]["kept"] += 1
+                continue
+        try:
+            upsert_world_fact(
+                conn,
+                kind,
+                fid,
+                incoming["payload"],
+                source=incoming["source"],
+                forked_from=incoming["forked_from"],
+                fork=incoming["forked_from"] == fid,
+            )
+        except ValueError as e:
+            report["warnings"].append(f"跳过世界事实 {fid}: {e}")
+            continue
+        existing_facts[(kind, fid)] = incoming
+        report["world_facts"]["imported"] += 1
 
     # ── 补丁（profile 作用域重映射后按 scope+path 判冲突）──
     for ov in data.get("overrides", []):

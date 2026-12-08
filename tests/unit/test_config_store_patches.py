@@ -171,7 +171,13 @@ from GameBot.config.store import (
     update_profile,
 )
 from GameBot.config.store.db import migrate_if_needed
-from GameBot.config.store.repo import delete_account, get_profile, list_overrides_for
+from GameBot.config.store.repo import (
+    delete_account,
+    get_profile,
+    list_overrides_for,
+    list_world_facts,
+    upsert_world_fact,
+)
 
 
 class TestMigrationFramework:
@@ -187,17 +193,17 @@ class TestMigrationFramework:
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
 
-        def v5_add_column(conn):
-            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v5'")
+        def v6_add_column(conn):
+            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v6'")
 
-        ran = migrate_if_needed(c, db_file, migrations={5: v5_add_column}, target_version=5)
+        ran = migrate_if_needed(c, db_file, migrations={6: v6_add_column}, target_version=6)
         assert ran is True
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 6
         row = c.execute("SELECT nickname, test_col FROM accounts WHERE nickname='迁移号'").fetchone()
-        assert row is not None and row["test_col"] == "v5"  # 数据保留
+        assert row is not None and row["test_col"] == "v6"  # 数据保留
         c.close()
-        # 备份文件已生成（迁移前版本为 v4）
-        assert list(tmp_path.glob("mig.db.bak-v4-*"))
+        # 备份文件已生成（迁移前版本为 v5）
+        assert list(tmp_path.glob("mig.db.bak-v5-*"))
 
     def test_migration_failure_restores_backup(self, tmp_path):
         """迁移失败：原库恢复、抛 MigrationError 且消息含备份位置。"""
@@ -213,11 +219,11 @@ class TestMigrationFramework:
             conn.execute("THIS IS NOT SQL")
 
         with _pytest.raises(MigrationError) as exc:
-            migrate_if_needed(c, db_file, migrations={5: bad_migration}, target_version=5)
-        assert ".bak-v4-" in str(exc.value)  # 消息含备份位置
-        # 原库恢复：数据在、版本号仍是 4
+            migrate_if_needed(c, db_file, migrations={6: bad_migration}, target_version=6)
+        assert ".bak-v5-" in str(exc.value)  # 消息含备份位置
+        # 原库恢复：数据在、版本号仍是 5
         c2 = sqlite3.connect(str(db_file))
-        assert c2.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert c2.execute("PRAGMA user_version").fetchone()[0] == 5
         assert c2.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
         c2.close()
 
@@ -327,7 +333,7 @@ class TestExportImport:
         src = connect(tmp_path / "src.db")
         self._seed(src)
         data = export_data(src)
-        assert data["version"] == 2 and len(data["accounts"]) == 1
+        assert data["version"] == 3 and len(data["accounts"]) == 1
 
         # 全新库导入
         dst = connect(tmp_path / "dst.db")
@@ -395,7 +401,7 @@ class TestExportImport:
         content = {"points": [{"desc": "备份点", "mini_coords": [1, 2], "coords": [3, 4]}]}
         create_route(src, "backup_route", "备份路线", "execution", content)
         data = export_data(src)
-        assert data["version"] == 2
+        assert data["version"] == 3
         assert data["routes"][0]["id"] == "backup_route"
         assert data["routes"][0]["content"] == content
         src.close()
@@ -857,12 +863,64 @@ class TestMigrateLegacy:
 # ==================== add-route-management 3.1 用户路线存储 ====================
 
 
+class TestWorldFactStore:
+    def test_world_fact_persists_across_reopen(self, tmp_path):
+        db_file = tmp_path / "facts.db"
+        c = connect(db_file)
+        upsert_world_fact(c, "anchor", "endless.user_p01", {"name": "用户点", "coords": [10, 20]})
+        c.close()
+
+        reopened = connect(db_file)
+        rows = list_world_facts(reopened)
+        assert len(rows) == 1
+        assert rows[0]["id"] == "endless.user_p01"
+        assert rows[0]["payload"]["coords"] == [10, 20]
+        assert rows[0]["source"] == "user"
+        reopened.close()
+
+    def test_system_fact_conflict_requires_explicit_fork(self, conn):
+        payload = {"name": "fork点", "coords": [1, 2]}
+        with _pytest.raises(ValueError, match="出厂只读事实冲突"):
+            upsert_world_fact(conn, "anchor", "endless.endless_main_p01", payload)
+
+        upsert_world_fact(conn, "anchor", "endless.endless_main_p01", payload, fork=True)
+        row = list_world_facts(conn)[0]
+        assert row["forked_from"] == "endless.endless_main_p01"
+
+        # 已建立的 fork 副本后续正常编辑不需要重复声明 fork，也不会被误判为新增冲突。
+        upsert_world_fact(conn, "anchor", "endless.endless_main_p01", {**payload, "coords": [3, 4]})
+        assert list_world_facts(conn)[0]["payload"]["coords"] == [3, 4]
+
+    def test_world_facts_export_import_roundtrip_and_conflict_choice(self, tmp_path):
+        src = connect(tmp_path / "fact-src.db")
+        upsert_world_fact(src, "anchor", "endless.backup_p01", {"name": "备份点", "coords": [5, 6]})
+        data = export_data(src)
+        assert data["world_facts"][0]["id"] == "endless.backup_p01"
+        src.close()
+
+        dst = connect(tmp_path / "fact-dst.db")
+        report = import_data(dst, data)
+        assert report["world_facts"]["imported"] == 1
+        assert list_world_facts(dst)[0]["payload"]["coords"] == [5, 6]
+
+        changed = json.loads(json.dumps(data, ensure_ascii=False))
+        changed["world_facts"][0]["payload"]["coords"] = [7, 8]
+        report = import_data(dst, changed, on_conflict=lambda *_args: "keep")
+        assert report["world_facts"]["kept"] == 1
+        assert list_world_facts(dst)[0]["payload"]["coords"] == [5, 6]
+        report = import_data(dst, changed, on_conflict=lambda *_args: "import")
+        assert report["world_facts"]["imported"] == 1
+        assert list_world_facts(dst)[0]["payload"]["coords"] == [7, 8]
+        dst.close()
+
+
 class TestRouteStore:
     def test_fresh_schema_contains_routes_table(self, conn):
         """全新库经差量迁移后包含 routes 表与账号浮窗 X 坐标。"""
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "routes" in tables
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert "world_facts" in tables
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
 
     def test_v2_to_current_migration_adds_routes_and_preserves_data(self, tmp_path):
         """既有 v2 用户库升级到当前版本：routes/float_x 新增，原账号数据保留。"""
@@ -876,7 +934,7 @@ class TestRouteStore:
         c.close()
 
         upgraded = connect(db_file)
-        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 5
         tables = {r[0] for r in upgraded.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "routes" in tables
         row = dict(

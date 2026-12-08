@@ -8,8 +8,8 @@ import copy
 
 JIUBING2_ITEMS = [
     {"id": 0, "key": "pickup", "name": "拾取", "cd": 0},
-    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 32},
-    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 32},
+    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 32, "cd_group": "consumable_hp"},
+    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 15, "cd_group": "consumable_mp"},
     {"id": 3, "key": "invincible", "name": "无敌", "cd": 62},
     {
         "id": 4,
@@ -17,6 +17,7 @@ JIUBING2_ITEMS = [
         "name": "米奈希尔传送卷轴",
         "cd": 32,
         "delay": 4,
+        "cd_group": "teleport_scroll",
         "landing": "menethil.resurrection_stone",
     },
     {
@@ -25,11 +26,12 @@ JIUBING2_ITEMS = [
         "name": "远古森林外围入口传送卷轴",
         "cd": 32,
         "delay": 4,
+        "cd_group": "teleport_scroll",
         "landing": "menethil.forest_entrance",
     },
     {"id": 6, "key": "blink_dagger", "name": "跳刀", "cd": 62},
     {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 3},
-    {"id": 8, "key": "crystal", "name": "水晶（黄）", "cd": 62},
+    {"id": 8, "key": "crystal", "name": "水晶（黄）", "cd": 62, "cd_group": "crystal"},
     {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 0},
     {
         "id": 10,
@@ -37,8 +39,8 @@ JIUBING2_ITEMS = [
         "name": "卡米村传送卷轴",
         "cd": 32,
         "delay": 4,
+        "cd_group": "teleport_scroll",
         "landing": "kami_village.kami_landing",
-        "todo": ["cd", "delay"],
     },
 ]
 

@@ -12,7 +12,7 @@ class CrystalMiningTask(AtomicTaskBase):
 
     _task_label = "水晶矿区"
     _walk_offset = [-100, 0]
-    _task_grid_key = "crystal_mining_grid"
+    _skill_key = "crystal_mining"
     _npc_key = "blackstone_city.crystal_mining_leader"
 
     @property

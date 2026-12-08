@@ -1,0 +1,51 @@
+# =============================================================================
+# 远古圣地★风神的领域场景配置 — 传送圈、守护者雕像等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 远古圣地★风神的领域
+  layer: ingame
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体；
+  # 与同键 edges.teleport 条目关联——锚点即该传送圈，坐标须一致）
+  anchors:
+    forest_depths_waygate:
+      name: 远古森林深处传送圈
+      desc: 通往远古森林深处的传送圈
+      mini_coords: [275, 822]
+      coords: [1080, 386]
+    bridge_mob:
+      name: 桥头小怪
+      mini_coords: [166, 862]
+      coords: [776, 418]
+    guardian_statue_nearby:
+      name: 守护者雕像附近
+      mini_coords: [246, 952]
+      coords: [952, 510]
+    guardian_statue:
+      name: 守护者雕像
+      mini_coords: [246, 952]
+      coords: [1015, 483]
+      skills:
+        open_boss:
+          grid: [1, 1]  # 点击后开启 BOSS
+          action: boss
+    wind_temple_waygate:
+      name: 风神殿传送圈
+      desc: 通往远古圣地★风神殿的传送圈
+      mini_coords: [246, 952]
+      coords: [1511, 468]
+  edges:
+    teleport:
+      forest_depths_waygate:
+        desc: 远古圣地★风神的领域通往远古森林深处的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: ancient_forest_depths.wind_domain_waygate
+      wind_temple_waygate:
+        desc: 远古圣地★风神的领域通往远古圣地★风神殿的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: wind_god_temple.wind_domain_arrival

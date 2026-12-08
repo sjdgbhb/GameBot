@@ -2,6 +2,7 @@
 """多原子任务路线组合语义测试。"""
 
 import copy
+import threading
 
 import pytest
 
@@ -128,20 +129,53 @@ class _FakeMonitor:
     pass
 
 
+class _WatchFakeMonitor:
+    def __init__(self):
+        self.event = threading.Event()
+        self.watch_texts = []
+        self.unwatched = None
+
+    def watch(self, text):
+        self.watch_texts.append(text)
+        return self.event
+
+    def unwatch(self, event):
+        self.unwatched = event
+
+
+class _CompletingWar3(_FakeWar3):
+    def __init__(self, monitor):
+        super().__init__()
+        self.monitor = monitor
+
+    def move_to_minimap_point(self, mini_coords, coords, mode, wait_time, stop_event=None):
+        super().move_to_minimap_point(mini_coords, coords, mode, wait_time, stop_event)
+        if len(self.moves) == 2:
+            self.monitor.event.set()
+            from GameBot.utils import StopTaskError
+
+            raise StopTaskError("complete")
+
+
+def _shared_route_task(full_cfg=None):
+    from GameBot.runner.tasks.war3.jiubing2.base import MultiAtomicLoopTask
+
+    task = MultiAtomicLoopTask.__new__(MultiAtomicLoopTask)
+    task.cfg = {"orchestration": {"route_segments": _segments()}}
+    task.full_cfg = full_cfg or {"war3": {"jiubing2": {}}}
+    task.dm = _FakeDm()
+    task.war3_cfg = {"general_time": 0}
+    task.nearby_cleaner = None
+    task._stop_event = None
+    task._states = {}
+    return task
+
+
 class TestMultiAtomicSharedRoute:
     def test_run_shared_route_uses_configured_route_segments(self):
         """运行层只读编排配置 route_segments，不从脚本推导个人成就路线。"""
-        from GameBot.runner.tasks.war3.jiubing2.base import MultiAtomicLoopTask
-
-        task = MultiAtomicLoopTask.__new__(MultiAtomicLoopTask)
-        task.cfg = {"orchestration": {"route_segments": _segments()}}
-        task.full_cfg = {"war3": {"jiubing2": {}}}
+        task = _shared_route_task()
         task.war3 = _FakeWar3()
-        task.dm = _FakeDm()
-        task.war3_cfg = {"general_time": 0}
-        task.nearby_cleaner = None
-        task._stop_event = None
-        task._states = {}
 
         task._run_shared_route(ALL_KEYS, _FakeMonitor(), hwnd=1)
 
@@ -149,6 +183,88 @@ class TestMultiAtomicSharedRoute:
         assert task._states["venomous_snake"].interval_start_at > 0
         assert task._states["snake_egg"].interval_start_at > 0
         assert task._states["little_flame_snake"].interval_start_at > 0
+
+    def test_single_active_task_completion_interrupts_hard_wait(self):
+        """只有一个活跃任务时，通用完成提示可安全中断剩余杀怪等待并进入提交阶段。"""
+        full_cfg = {"war3": {"jiubing2": {"atomic_task": {"complete_text": "前往任务发布者处完成任务"}}}}
+        task = _shared_route_task(full_cfg)
+        monitor = _WatchFakeMonitor()
+        task.war3 = _CompletingWar3(monitor)
+
+        task._run_shared_route(["venomous_snake"], monitor, hwnd=1)
+
+        assert monitor.watch_texts == ["前往任务发布者处完成任务"]
+        # 第 2 个杀怪点被完成事件中断后，还必须补走路线末点回 NPC；
+        # 否则提交阶段只有接取用短 walk_time，英雄仍留在杀怪点。
+        assert len(task.war3.moves) == 3
+        assert task.war3.moves[-1][1] == [1046, 245]
+        assert task._states["venomous_snake"].interval_start_at > 0
+        assert task._states["snake_egg"].interval_start_at > 0
+        assert monitor.unwatched is monitor.event
+
+    def test_multi_active_tasks_do_not_use_ambiguous_completion_prompt(self):
+        """多个活跃任务共享路线时，通用完成提示无法归属到具体任务，不按它提前中断。"""
+        full_cfg = {"war3": {"jiubing2": {"atomic_task": {"complete_text": "前往任务发布者处完成任务"}}}}
+        task = _shared_route_task(full_cfg)
+        task.war3 = _FakeWar3()
+        monitor = _WatchFakeMonitor()
+
+        task._run_shared_route(["venomous_snake", "snake_egg"], monitor, hwnd=1)
+
+        assert monitor.watch_texts == []
+        assert len(task.war3.moves) == 5
+
+    def test_navigate_task_completion_uses_scene_navigation_back_to_npc(self, monkeypatch):
+        """跨层任务完成提示中断后不能直走路线末点，必须改走导航回程。"""
+        from GameBot.runner.tasks.war3.jiubing2 import base as base_module
+
+        class FakeNavigator:
+            def __init__(self):
+                self.calls = []
+
+            def travel_to_in_current_binding(self, *args, **kwargs):
+                self.calls.append((args, kwargs))
+
+        class FakeNavigateAtomic:
+            _npc_key = "npc_cross_layer"
+
+            def __init__(
+                self, dm, war3, ui, combat, atomic_cfg, walk_time=None, nearby_cleaner=None, state=None, navigator=None
+            ):
+                self.navigator = navigator
+                self._stop_event = None
+
+            def _navigate_back_to_npc(self):
+                self.navigator.travel_to_in_current_binding(
+                    self._npc_key,
+                    start="ingame.*",
+                    stop_event=self._stop_event,
+                    label="跨层回程",
+                )
+
+        monkeypatch.setitem(base_module.ATOMIC_TASK_REGISTRY, "venomous_snake", FakeNavigateAtomic)
+        full_cfg = {
+            "war3": {
+                "jiubing2": {
+                    "atomic_task": {"complete_text": "前往任务发布者处完成任务"},
+                    "tasks": {"atomic": {"venomous_snake": {"return_mode": "navigate"}}},
+                }
+            }
+        }
+        task = _shared_route_task(full_cfg)
+        task.navigator = FakeNavigator()
+        task.ui = None
+        task.combat = None
+        monitor = _WatchFakeMonitor()
+        task.war3 = _CompletingWar3(monitor)
+
+        task._run_shared_route(["venomous_snake"], monitor, hwnd=1)
+
+        # 中断的是第 2 个路线点；不再补走同场景末点，而是调用导航回程。
+        assert len(task.war3.moves) == 2
+        assert task.navigator.calls == [
+            (("npc_cross_layer",), {"start": "ingame.*", "stop_event": None, "label": "跨层回程"})
+        ]
 
 
 class TestMultiAtomicVariantSelection:

@@ -25,19 +25,22 @@
   - `mining_demolition`：水晶矿区 + 快速爆破（同一矿区，共享 `crystal_mining` 路线）
 - 森之城 `selected`：
   - `swift_beast`：迅猛野兽
-  - `black_magic`：黑魔
-  - `swift_beast_black_magic`：迅猛野兽 + 黑魔（位置分散，使用 `swift_beast_black_magic` 独立组合路线）
 
 ### 流程
 
 1. 执行 `BlackstoneReputationTask.run()`（内部自行绑定窗口与循环）
 2. 编排层按 `orchestration.transfer_to_forest.destination` 调 `SceneNavigator.travel_to()`：
-   导航图自动搜索 `blackstone_city.* → forest_city.*` 的路径。当前拓扑下推导为
-   `forest_entrance_scroll` → `menethil.forest_waygate` 路线 → `menethil.forest_waygate` 传送边
+   导航图自动搜索 `blackstone_city.* → forest_city.diana` 的路径。当前拓扑下推导为
+   `forest_entrance_scroll` → `menethil.forest_waygate` 传送边 → `menethil_waygate_to_diana` 步行路线，
+   直接到狄安娜附近，避免刚到森之城传送圈就用接任务的短 `walk_time` 点击 NPC
 3. 执行 `ForestReputationTask.run(skip_travel=True)`，避免重复转场
 
 `travel_to()` 按成本（边耗时）+ 边数自动选路并逐边执行；`ForestReputationTask` 独立运行时
-也用同一目的地 `forest_city.*` 先自动转场，配置不再维护 `steps` 步骤清单。
+也用同一目的地 `forest_city.diana` 先自动转场，配置不再维护 `steps` 步骤清单。
+
+组合路线的完成提示处理：本轮只有一个活跃原子任务时，通用完成文本可以安全提前中断杀怪点等待；
+中断后仍按路线末点完整走回 NPC（`return_mode=navigate` 的跨层任务改走导航回程），再进入提交验证。
+多个活跃任务共享路线时，通用完成文本无法归属到具体任务，保持保守 hard wait。
 
 ## 黑石城声望
 
@@ -63,7 +66,7 @@
 ### 功能
 
 每日声望上限默认 150。每次成功提交后按原子任务自身 `reputation_per_run` 加权累计声望；
-组合方案同一轮提交多个任务时，各任务收益分别计入。根据当前 `selected` variant 循环执行迅猛野兽、黑魔，或迅猛野兽 + 黑魔组合。
+组合方案同一轮提交多个任务时，各任务收益分别计入。根据当前 `selected` variant 循环执行迅猛野兽。
 
 ## 关键配置
 
@@ -73,9 +76,9 @@
 | `orchestration.<city>.selected` | 当前城市任务方案 key |
 | `orchestration.<city>.variants[]` | 可选任务方案：`key/label/atomic_tasks/route_segments` |
 | `orchestration.transfer_to_forest.enabled` | 黑石城完成后是否自动转场至森之城 |
-| `orchestration.transfer_to_forest.destination` | 转场目的地（默认 `forest_city.*`），路径由导航图自动推导 |
+| `orchestration.transfer_to_forest.destination` | 转场目的地（默认 `forest_city.diana`），路径由导航图自动推导 |
 | `target_reputation` | 声望上限（默认 150） |
-| `reputation_per_run` | 城市级声望收益缺省值；实际优先使用各原子任务配置的 `reputation_per_run`（城门骚扰/黑魔 5，迅猛野兽/水晶矿区/快速爆破 10），编排 `atomic_tasks[]` 单项还可临时覆盖 |
+| `reputation_per_run` | 城市级声望收益缺省值；实际优先使用各原子任务配置的 `reputation_per_run`（城门骚扰 5，迅猛野兽/水晶矿区/快速爆破 10），编排 `atomic_tasks[]` 单项还可临时覆盖 |
 | `orchestration.<city>.loop.interval` | 城市子任务两轮之间的间隔；怪物刷新等待由原子任务按首杀点控制 |
 | `clear_nearby_probability` | 每个路线点清理附近物品的概率（子任务共用） |
 

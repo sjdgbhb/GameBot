@@ -115,6 +115,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         hero: str = "",
         patches: Optional[list] = None,
         routes: Optional[list] = None,
+        facts: Optional[list] = None,
         account_float_y: Optional[int] = None,
         account_float_x: Optional[int] = None,
     ) -> None:
@@ -129,7 +130,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         :param routes: 测试/工具可直接注入用户路线列表；缺省从 conn 收集
         """
         if conn is not None:
-            from ..store.repo import list_routes  # 延迟导入避免循环依赖
+            from ..store.repo import list_routes, list_world_facts  # 延迟导入避免循环依赖
 
             if patches is None:
                 from ..patches import collect_patches  # 延迟导入避免循环依赖
@@ -137,6 +138,8 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
                 patches = collect_patches(conn, task=task, account=account, profile_id=profile_id)
             if routes is None:
                 routes = list_routes(conn)
+            if facts is None:
+                facts = list_world_facts(conn)
         self._user_ctx = {
             "task": task,
             "account": account,
@@ -144,6 +147,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
             "hero": hero or "",
             "patches": list(patches or []),
             "routes": copy.deepcopy(list(routes or [])),
+            "facts": copy.deepcopy(list(facts or [])),
             "account_float_y": account_float_y,
             "account_float_x": account_float_x,
         }
@@ -177,6 +181,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
             account_float_x=ctx.get("account_float_x"),
             conn=None,  # 任务进程对库只读——失效校验执行但不写回 orphaned
             user_routes=ctx.get("routes") or [],
+            user_facts=ctx.get("facts") or [],
         )
         # 缓存任务结果（含 provenance 与写入事件日志，供 explain/来源链查询）
         self._task_configs[task_name] = (result, prov, events)
@@ -193,6 +198,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         account_float_x: Optional[int] = None,
         conn=None,
         user_routes: Optional[list] = None,
+        user_facts: Optional[list] = None,
     ) -> Tuple[dict, Dict[str, List[str]], list]:
         """合并管线（load_task 与配置器 load_task_with_profile 共用的唯一真相）：
 
@@ -267,6 +273,10 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
 
             apply_patches(result, patches, prov=prov, conn=conn, events=events)
 
+        # 第四步半子：用户层世界事实并入场景闭包。锚点/移动事实是一等实体，
+        # 不是 dot-path 补丁；必须在 route 引用解析与 EntityRegistry 构建前完成。
+        self._merge_user_world_facts(result, prov, conn=conn, user_facts=user_facts)
+
         # 第四步半：任务共享字段 schema 校验。旧字段与类型错误在路线注入前直接拒绝加载，
         # 避免 runner/UI 在运行中才遇到歧义配置。
         schema_errors = self._validate_task_schema(result, order)
@@ -336,6 +346,46 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         return errors
 
     @staticmethod
+    def _user_fact_rows(conn=None, user_facts: Optional[list] = None) -> list:
+        """取用户层世界事实列表：任务进程用启动快照；配置器路径用连接实时读取。"""
+        if user_facts is not None:
+            return list(user_facts)
+        if conn is not None:
+            from ..store.repo import list_world_facts  # 延迟导入避免循环依赖
+
+            return list_world_facts(conn)
+        return []
+
+    def _merge_user_world_facts(self, config: dict, prov=None, *, conn=None, user_facts: Optional[list] = None):
+        """把用户层锚点/移动事实并入当前配置闭包中的场景定义。
+
+        只注入闭包已声明的场景；闭包外场景保持不可见，与系统场景闭包语义一致。
+        事实 id 采用 `<场景>.<事实>`，合并到场景内时使用点分后半段作为本地键。
+        """
+        j2 = config.get("war3", {}).get("jiubing2")
+        scenes = j2.get("scenes") if isinstance(j2, dict) else None
+        if not isinstance(scenes, dict):
+            return
+        for row in self._user_fact_rows(conn=conn, user_facts=user_facts):
+            fact_id = row.get("id")
+            if not isinstance(fact_id, str) or "." not in fact_id:
+                continue
+            scene_id, local_id = fact_id.split(".", 1)
+            scene_cfg = scenes.get(scene_id)
+            if not isinstance(scene_cfg, dict):
+                continue
+            payload = copy.deepcopy(row.get("payload") or {})
+            if not isinstance(payload, dict):
+                continue
+            payload.pop("scene", None)
+            if row.get("kind") == "anchor":
+                scene_cfg.setdefault("anchors", {})[local_id] = payload
+                self._prov_mark(prov, f"war3.jiubing2.scenes.{scene_id}.anchors.{local_id}", "<用户层锚点>")
+            elif row.get("kind") == "movement_fact":
+                scene_cfg.setdefault("edges", {}).setdefault("routes", {})[local_id] = payload
+                self._prov_mark(prov, f"war3.jiubing2.scenes.{scene_id}.edges.routes.{local_id}", "<用户层移动事实>")
+
+    @staticmethod
     def _user_route_rows(conn=None, user_routes: Optional[list] = None) -> list:
         """取用户路线列表：任务进程用启动快照；配置器路径用连接实时读取。"""
         if user_routes is not None:
@@ -375,6 +425,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         tasks = config.get("war3", {}).get("jiubing2", {}).get("tasks")
         if not isinstance(tasks, dict):
             return
+        registry = None
 
         def validate_route_segments(node: dict, path: str) -> None:
             """校验多原子编排的路线片段映射。
@@ -418,9 +469,52 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
                 raise ConfigurationError(f"{seg_root} 未覆盖 atomic_tasks: {missing}")
 
         def walk(node, path: str):
+            nonlocal registry
             if not isinstance(node, dict):
                 return
             validate_route_segments(node, path)
+            transfer = node.get("movement_transfer")
+            if transfer is not None:
+                if not isinstance(transfer, dict):
+                    raise ConfigurationError(f"{path}.movement_transfer 必须是配置对象")
+                if node.get("route") is not None:
+                    raise ConfigurationError(f"{path}: movement_transfer 与 route 不能同时存在")
+                if "points" in node:
+                    raise ConfigurationError(f"{path}: movement_transfer 与内联 points 不能同时存在")
+                opportunity = node.get("opportunity") or {}
+                atomic_key = opportunity.get("atomic_task")
+                atomic_cfg = (
+                    config.get("war3", {})
+                    .get("jiubing2", {})
+                    .get("tasks", {})
+                    .get("atomic", {})
+                    .get(atomic_key, {})
+                )
+                return_anchor = atomic_cfg.get("npc_anchor")
+                scene = transfer.get("scene")
+                target_anchor = transfer.get("target_anchor")
+                if not all(isinstance(v, str) and v for v in (return_anchor, scene, target_anchor)):
+                    raise ConfigurationError(
+                        f"{path}.movement_transfer: 需要 opportunity.atomic_task 的 npc_anchor、scene、target_anchor"
+                    )
+                if registry is None:
+                    from GameBot.runner.business.war3.jiubing2.entity_registry import EntityRegistry
+
+                    registry = EntityRegistry.from_cfg(config, user_routes=user_routes)
+                outbound_ref = f"{scene}.{return_anchor}_to_{target_anchor}"
+                return_ref = f"{scene}.{target_anchor}_to_{return_anchor}"
+                try:
+                    outbound = registry.movement_fact(outbound_ref)
+                    returning = registry.movement_fact(return_ref)
+                except Exception as e:
+                    raise ConfigurationError(
+                        f"{path}.movement_transfer: 缺少移动事实 {outbound_ref!r}/{return_ref!r}：{e}"
+                    ) from None
+                if len(outbound.points) != 1 or len(returning.points) != 1:
+                    raise ConfigurationError(f"{path}.movement_transfer: 移动事实 {outbound_ref}/{return_ref} 必须可解析为单走点")
+                node["points"] = [copy.deepcopy(outbound.points[0].data), copy.deepcopy(returning.points[0].data)]
+                self._prov_mark(prov, f"{path}.points", "<派生:movement_transfer移动事实>")
+
             route_id = node.get("route")
             if route_id is not None:
                 if not isinstance(route_id, str) or not route_id or "." in route_id:
@@ -431,7 +525,33 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
                         "路线内容请编辑 routes/ 下的路线文件"
                     )
                 route_content = self._load_execution_route_content(route_id, path, conn=conn, user_routes=user_routes)
-                points = copy.deepcopy(route_content["points"])
+                raw_points = route_content["points"]
+                uses_anchor = any(isinstance(pt, dict) and "anchor" in pt for pt in raw_points)
+                uses_inline = any(
+                    isinstance(pt, dict) and ("coords" in pt or "mini_coords" in pt) for pt in raw_points
+                )
+                if uses_anchor:
+                    # 新作业轨迹格式：存储层只写 anchor/offset；注入运行节点时才由锚点派生坐标。
+                    if uses_inline:
+                        raise ConfigurationError(
+                            f"{path}: 路线 '{route_id}' 同时存在 anchor 点位与内联 coords/mini_coords；"
+                            "坐标只能定义在锚点上"
+                        )
+                    if registry is None:
+                        from GameBot.runner.business.war3.jiubing2.entity_registry import EntityRegistry
+
+                        registry = EntityRegistry.from_cfg(config, user_routes=user_routes)
+                    try:
+                        points = registry.resolve_work_track_points(route_id, route_content)
+                    except Exception as e:
+                        raise ConfigurationError(f"{path}: 路线 '{route_id}' 的锚点引用无法解析：{e}") from None
+                elif uses_inline:
+                    raise ConfigurationError(
+                        f"{path}: 路线 '{route_id}' 仍使用内联 coords/mini_coords；"
+                        "作业轨迹点位必须改为 anchor + offset，坐标只能定义在场景锚点上"
+                    )
+                else:
+                    raise ConfigurationError(f"{path}: 路线 '{route_id}' 的 points 缺少 anchor 引用")
                 is_atomic_route = (
                     path.startswith("war3.jiubing2.tasks.atomic.")
                     or ".route_segments[" in path

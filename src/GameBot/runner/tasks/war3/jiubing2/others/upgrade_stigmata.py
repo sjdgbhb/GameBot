@@ -57,17 +57,13 @@ class UpgradeStigmataTask(AtomicLoopTask):
         )
 
     @property
-    def _board(self) -> dict:
-        """圣痕技能板布局配置（flip_grid + 各位置 [页, 行]）。"""
-        return self._npc.get("board", {})
-
-    @property
-    def _layout(self) -> dict:
-        return self._board.get("layout", {})
+    def _skills(self) -> dict:
+        """圣痕技能板配置（统一 skills 结构：词条位 page/row + flip 固定格）。"""
+        return self._npc.get("skills", {})
 
     @property
     def _flip_grid(self) -> list:
-        return self._board.get("flip_grid", [3, 4])
+        return (self._skills.get("flip") or {}).get("grid", [3, 4])
 
     @property
     def _ocr_cfg(self) -> dict:
@@ -114,6 +110,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
             state=self._atomic_state,
+            navigator=self.navigator,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -238,7 +235,8 @@ class UpgradeStigmataTask(AtomicLoopTask):
         self._interruptible_wait(swt)
 
         # 下位在第2页，需先点翻页按钮
-        page, row = self._layout.get(pos, [1, 1])
+        pos_entry = self._skills.get(pos) or {}
+        page, row = pos_entry.get("page", 1), pos_entry.get("row", 1)
         if page == 2:
             fx, fy = self.ui.get_skill_coords(*self._flip_grid)
             self.dm.move_to(fx, fy)

@@ -4,7 +4,7 @@
 子类需指定类属性：
 - _task_label：任务显示名（用于日志）
 - _walk_offset：走到 NPC 附近的坐标偏移 [dx, dy]
-- _task_grid_key：NPC 配置中任务技能格的键名
+- _skill_key：NPC 技能面板（anchors.<npc>.skills）中本任务条目的键名
 
 子类需实现：
 - _npc：返回任务 NPC 配置（含 coords / mini_coords / walk_mode / time 等）
@@ -33,7 +33,7 @@ class AtomicTaskBase:
 
     _task_label = "原子任务"  # 任务显示名（子类覆写）
     _walk_offset = [0, 0]  # 走到 NPC 附近的坐标偏移（子类覆写）
-    _task_grid_key = "grid"  # NPC 配置中任务技能格的键名（子类覆写）
+    _skill_key = ""  # NPC 技能面板 skills 表中本任务条目的键名（子类覆写）
     _npc_key = ""  # NPC 唯一标识（场景名+NPC名，子类覆写或自动推断）
 
     def __init__(
@@ -47,6 +47,7 @@ class AtomicTaskBase:
         monitor: "TextMonitor" = None,
         nearby_cleaner: "NearbyCleaner" = None,
         state: AtomicTaskState = None,
+        navigator=None,
     ):
         self.dm = dm
         self.war3 = war3
@@ -63,6 +64,8 @@ class AtomicTaskBase:
         self._stop_event = None
         # 跨轮次保持的任务状态；独立单次运行时由本实例自建
         self.state = state if state is not None else AtomicTaskState()
+        # 场景导航器（跨层任务 return_mode=navigate 时用于回程交任务；同区域任务可为 None）
+        self.navigator = navigator
 
     def _interruptible_wait(self, seconds: float):
         """可被停止信号中断的等待，检测到停止时抛出 StopTaskError。"""
@@ -169,7 +172,8 @@ class AtomicTaskBase:
         self.dm.left_click()
         self._interruptible_wait(self.combat.war3_cfg["small_window_response_time"])
         # 点击任务技能格
-        grid = npc.get(self._task_grid_key, [1, 1])
+        entry = (npc.get("skills") or {}).get(self._skill_key) or {}
+        grid = entry.get("grid", [1, 1])
         sx, sy = self.ui.get_skill_coords(grid[0], grid[1])
         self.dm.move_to(sx, sy)
         self._interruptible_wait(gt)
@@ -250,9 +254,10 @@ class AtomicTaskBase:
             if not complete_event.is_set():
                 logger.warning("路线走完仍未检测到完成提示，继续回 NPC 用 -rw 验证")
 
-            # 确保回到最后一个路线点（NPC 附近）以自动提交任务
-            # （移动可能被 complete_event 中断，英雄未必已到达末点）
-            if points:
+            # 确保回到 NPC 附近以自动提交任务（移动可能被 complete_event 中断，英雄未必已到达）
+            if self.cfg.get("return_mode") == "navigate":
+                self._navigate_back_to_npc()
+            elif points:
                 last_pt = points[-1]
                 logger.info(f"任务完成，返回NPC附近提交：{last_pt.get('desc')}")
                 self.dm.key_press_char("F1")
@@ -271,8 +276,27 @@ class AtomicTaskBase:
             else:
                 self.war3.stop_text_watcher(complete_event)
 
+    def _navigate_back_to_npc(self) -> None:
+        """跨层任务回程：调导航器按导航图回任务 NPC（物品边 + 步行 + 传送自动拼接）。
+
+        导航终点锚点的接近走段已含 walk_offset，到位即在 NPC 附近，可触发自动提交。
+        """
+        if self.navigator is None:
+            raise RuntimeError(f"{self._task_label}声明 return_mode=navigate，但未装配 SceneNavigator")
+        dest = self._npc_key
+        logger.info(f"{self._task_label}杀怪完成，导航回 NPC 交任务：{dest}")
+        self.navigator.travel_to_in_current_binding(
+            dest,
+            start="ingame.*",
+            stop_event=self._stop_event,
+            label=f"{self._task_label}回程交任务",
+        )
+
     def _walk_to_npc(self) -> None:
         """走到任务 NPC 附近（用于自动提交）。"""
+        if self.cfg.get("return_mode") == "navigate":
+            self._navigate_back_to_npc()
+            return
         npc = self._npc
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])

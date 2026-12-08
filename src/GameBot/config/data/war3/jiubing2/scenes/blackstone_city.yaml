@@ -18,8 +18,11 @@ this:
       mini_coords: [254, 867]
       coords: [1018, 369]
       walk_offset: [-100, 0] # 首轮行走目标偏移（x 减 100，避免直接走到 NPC 身上）
-      # 技能
-      harassment_grid: [1, 1] # 技能面板中「城门骚扰」任务的格子 [行, 列]（1-based）
+      # 技能面板（统一结构：skills.<键>.grid/action）
+      skills:
+        blackstone_gate_harassment:
+          grid: [1, 1]  # 「城门骚扰」任务格子 [行, 列]（1-based）
+          action: quest
     # 黑石城水晶矿区负责人：发布"水晶矿区"、"快速爆破"等日常任务的 NPC
     crystal_mining_leader:
       name: 水晶矿区负责人
@@ -27,22 +30,282 @@ this:
       mini_coords: [123, 920]
       coords: [972, 404]
       walk_offset: [-100, 0]
-      crystal_mining_grid: [1, 1]  # 技能面板中「水晶矿区」任务的格子 [行, 列]
-      quick_demolition_grid: [1, 2] # 技能面板中「快速爆破」任务的格子 [行, 列]
-    # 圣痕升级npc
+      skills:
+        crystal_mining:
+          grid: [1, 1]  # 「水晶矿区」任务格子 [行, 列]（1-based）
+          action: quest
+        quick_demolition:
+          grid: [1, 2]  # 「快速爆破」任务格子 [行, 列]（1-based）
+          action: quest
+    # 米奈希尔传送圈：黑石城回米奈希尔的出发圈，也是米奈希尔来黑石城的落点
+    menethil_waygate:
+      name: 米奈希尔传送圈
+      desc: 黑石城通往米奈希尔的传送圈（与 menethil.blackstone_waygate 互指）
+      mini_coords: [256, 847]
+      coords: [976, 391]
+    # 火神入口空间空间裂隙：各处复活石特权传送（商城特权）到黑石城的落点附近
+    fire_god_rift:
+      name: 火神入口空间裂隙
+      desc: 黑石城火神入口空间裂隙附近（复活石特权传送落点）
+      mini_coords: [143, 969]
+      coords: [976, 444]
+    # 圣痕升级 NPC：工匠穆拉甲
     stigmata:
-      name: 圣痕
-      desc: 圣痕npc
+      name: 工匠穆拉甲
+      desc: 圣痕升级 NPC
       mini_coords: [209, 887]
       coords: [1096, 339]
-      # 圣痕升级技能板布局（3行4列，复用 jiubing2.skill_panel 坐标计算）
+      # 圣痕升级技能板（3行4列，复用 jiubing2.skill_panel 坐标计算）
       # 第1页：上位=第1行、核心=第2行、中位=第3行；翻到第2页后：下位=第1行
-      # 列号 = 词条索引(idx, 0-based) + 1；翻页按钮固定在 [行, 列] = flip_grid
+      # 列号 = 词条索引(idx, 0-based) + 1，运行时计算，故词条格用 page/row 而非 grid
       # 选中圣痕npc后翻页重置为第1页，故下位每次都需重新点一次翻页
-      board:
-        flip_grid: [3, 4]  # 翻页按钮 [行, 列]（1-based）
-        layout:
-          upper: [1, 1]  # [页, 行]
-          core: [1, 2]
-          middle: [1, 3]
-          lower: [2, 1]
+      skills:
+        upper:
+          action: upgrade
+          page: 1
+          row: 1
+        core:
+          action: upgrade
+          page: 1
+          row: 2
+        middle:
+          action: upgrade
+          page: 1
+          row: 3
+        lower:
+          action: upgrade
+          page: 2
+          row: 1
+        flip:
+          action: flip  # 翻页按钮（固定格）
+          grid: [3, 4]  # [行, 列]（1-based）
+    city_stroll_trigger1:
+      name: 黑石城内逛逛触发点1
+      mini_coords: [255, 881]
+      coords: [883, 166]
+    city_stroll_trigger2:
+      name: 黑石城内逛逛触发点2
+      mini_coords: [255, 881]
+      coords: [1306, 703]
+    city_stroll_trigger2_nearby:
+      name: 黑石城内逛逛触发点2附近
+      mini_coords: [255, 881]
+      coords: [1306, 640]
+    city_stroll_trigger3:
+      name: 黑石城内逛逛触发点3
+      mini_coords: [215, 895]
+      coords: [764, 649]
+    city_stroll_trigger3_nearby:
+      name: 黑石城内逛逛触发点3附近
+      mini_coords: [215, 895]
+      coords: [764, 600]
+    chef_muradin_yi:
+      name: 厨师穆拉丁乙
+      desc: 售卖物品的厨师 NPC
+      mini_coords: [228, 889]
+      coords: [547, 357]
+      skills:
+        dwarf_roast_chicken:
+          grid: [1, 1]  # 矮人烤鸡（1000金币）
+          action: shop
+        dwarf_spirit:
+          grid: [1, 2]  # 矮人烈酒（2000金币）
+          action: shop
+    chef_muradin_yi_nearby:
+      name: 厨师穆拉丁乙附近
+      mini_coords: [228, 889]
+      coords: [600, 357]
+    dwarf_child:
+      name: 矮人小孩
+      mini_coords: [228, 889]
+      coords: [853, 424]
+    dwarf_child_nearby:
+      name: 矮人小孩附近
+      mini_coords: [228, 889]
+      coords: [852, 389]
+    dwarf_guard:
+      name: 矮人守卫
+      mini_coords: [249, 881]
+      coords: [933, 512]
+    dwarf_guard_nearby:
+      name: 矮人守卫附近
+      mini_coords: [249, 881]
+      coords: [970, 467]
+    fire_temple_waygate:
+      name: 火神殿传送圈
+      desc: 通往远古圣地★火神殿的传送圈
+      mini_coords: [138, 946]
+      coords: [897, 343]
+    blackstone_gate_harassment_p01:
+      name: blackstone_gate_harassment_p01
+      desc: 小道入口附近
+      mini_coords: [173, 828]
+      coords: [1158, 314]
+    blackstone_gate_harassment_p02:
+      name: blackstone_gate_harassment_p02
+      desc: 石拱门
+      mini_coords: [173, 828]
+      coords: [767, 140]
+    blackstone_gate_harassment_p03:
+      name: blackstone_gate_harassment_p03
+      desc: 石拱门（避免怪物睡着无法自动攻击）
+      mini_coords: [173, 828]
+      coords: [600, 249]
+    blackstone_gate_harassment_p04:
+      name: blackstone_gate_harassment_p04
+      desc: 小道出口内
+      mini_coords: [105, 813]
+      coords: [1010, 341]
+    blackstone_gate_harassment_p05:
+      name: blackstone_gate_harassment_p05
+      desc: 小道出口内（避免怪物睡着无法自动攻击）
+      mini_coords: [105, 813]
+      coords: [1081, 503]
+    blackstone_gate_harassment_p06:
+      name: blackstone_gate_harassment_p06
+      desc: 小道出口外
+      mini_coords: [105, 813]
+      coords: [690, 383]
+    blackstone_gate_harassment_p07:
+      name: blackstone_gate_harassment_p07
+      desc: 空间裂隙传送口左方
+      mini_coords: [105, 813]
+      coords: [191, 234]
+    blackstone_gate_harassment_p08:
+      name: blackstone_gate_harassment_p08
+      desc: 空间裂隙传送口下方
+      mini_coords: [105, 813]
+      coords: [476, 519]
+    blackstone_gate_harassment_p09:
+      name: blackstone_gate_harassment_p09
+      desc: 空间裂隙上方叉口
+      mini_coords: [137, 807]
+      coords: [910, 336]
+    crystal_mining_p01:
+      name: crystal_mining_p01
+      desc: 黑石水晶矿区桥头偏上
+      mini_coords: [70,914]
+      coords: [1023,264]
+    crystal_mining_p02:
+      name: crystal_mining_p02
+      desc: 黑石水晶矿区桥头偏下
+      mini_coords: [70,914]
+      coords: [1087,544]
+    crystal_mining_p03:
+      name: crystal_mining_p03
+      desc: 黑石水晶矿区坡上方
+      mini_coords: [70,914]
+      coords: [1023,264]
+    crystal_mining_p04:
+      name: crystal_mining_p04
+      desc: 黑石水晶矿区坡下方左侧
+      mini_coords: [70,941]
+      coords: [440,223]
+    crystal_mining_p05:
+      name: crystal_mining_p05
+      desc: 黑石水晶矿区坡下方左下侧
+      mini_coords: [70,941]
+      coords: [355,476]
+    crystal_mining_p06:
+      name: crystal_mining_p06
+      desc: 黑石水晶矿区坡下方右侧
+      mini_coords: [70,941]
+      coords: [1055,280]
+    crystal_mining_p07:
+      name: crystal_mining_p07
+      desc: 黑石水晶矿区通往黑石水晶矿场深处的传送圈
+      mini_coords: [70,941]
+      coords: [440,223]
+    crystal_mining_p08:
+      name: crystal_mining_p08
+      desc: 黑石水晶矿场深处通往黑石水晶矿区的传送圈
+      mini_coords: [75,816]
+      coords: [848,635]
+    crystal_mining_p09:
+      name: crystal_mining_p09
+      desc: 黑石水晶矿场深处通往黑石水晶矿区的传送圈左侧
+      mini_coords: [75,816]
+      coords: [805,637]
+    crystal_mining_p10:
+      name: crystal_mining_p10
+      desc: 黑石水晶矿场深处桥出口附近
+      mini_coords: [206,860]
+      coords: [1233,685]
+    crystal_mining_p11:
+      name: crystal_mining_p11
+      desc: 黑石水晶矿场深处桥出口上方
+      mini_coords: [206,860]
+      coords: [1692,218]
+    crystal_mining_p12:
+      name: crystal_mining_p12
+      desc: 黑石水晶矿场深处通往黑石水晶矿场深处天然洞穴的传送圈附近
+      mini_coords: [293,905]
+      coords: [1064,446]
+    crystal_mining_p13:
+      name: crystal_mining_p13
+      desc: 黑石水晶矿场深处通往黑石水晶矿场深处天然洞穴的传送圈
+      mini_coords: [293,905]
+      coords: [1138,662]
+  edges:
+    teleport:
+      menethil_waygate:
+        desc: 黑石城通往米奈希尔的传送圈
+        trigger: walk  # 踩圈即传
+        walk_mode: 2
+        time: 2
+        to: menethil.blackstone_waygate
+      fire_temple_waygate:
+        desc: 黑石城通往远古圣地★火神殿的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: fire_god_temple.blackstone_arrival
+      # 黑石城与黑石水晶矿场可点击小地图移动互达；矿场与矿场深处、矿场深处与天然洞穴只能经传送圈互达。
+      # 现有水晶矿区作业轨迹按单层场景引用，矿场深处锚点暂保留在本场景文件中，用传送边表达层间转场。
+      crystal_mining_p07:
+        desc: 黑石水晶矿区通往黑石水晶矿场深处的传送圈
+        trigger: walk
+        walk_mode: 1
+        time: 2
+        to: blackstone_city.crystal_mining_p08
+      crystal_mining_p08:
+        desc: 黑石水晶矿场深处通往黑石水晶矿区的传送圈
+        trigger: walk
+        walk_mode: 1
+        time: 2
+        to: blackstone_city.crystal_mining_p07
+      crystal_mining_p13:
+        desc: 黑石水晶矿场深处通往黑石水晶矿场深处天然洞穴的传送圈
+        trigger: walk
+        walk_mode: 1
+        time: 2
+        to: blackstone_crystal_cave.deep_mine_waygate
+    routes:
+      guard_captain_to_stigmata:
+        from: blackstone_city.guard_captain
+        to: blackstone_city.stigmata
+        bidirectional: true  # 步行边双向通行；反向自动生成 stigmata_to_guard_captain
+        time: 5
+        walk_mode: 2
+        to_offset: [100, 0]          # 正向到达 stigmata 的走位偏移
+        reverse_to_offset: [-98, 0]  # 反向到达 guard_captain 的走位偏移
+      menethil_waygate_to_crystal_mining_leader:
+        from: blackstone_city.menethil_waygate
+        to: blackstone_city.crystal_mining_leader
+        bidirectional: true
+        time: 30
+        walk_mode: 2  # M键移动
+      fire_god_rift_to_crystal_mining_leader:
+        from: blackstone_city.fire_god_rift
+        to: blackstone_city.crystal_mining_leader
+        bidirectional: true
+        time: 30
+        walk_mode: 0  # 右键走：A/M 键会提前杀掉路途中的任务怪
+      crystal_mining_leader_to_stigmata:
+        from: blackstone_city.crystal_mining_leader
+        to: blackstone_city.stigmata
+        bidirectional: true
+        time: 10
+        walk_mode: 2
+        to_offset: [100, 0]        # 正向到达 stigmata 的走位偏移
+        reverse_to_offset: [0, 0]  # 反向到达 crystal_mining_leader 的走位偏移

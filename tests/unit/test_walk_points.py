@@ -42,6 +42,33 @@ def test_walk_then_teleport_order_and_args():
     ]
 
 
+def test_click_teleport_uses_approach_before_clicking_target():
+    """click 传送边有接近点时：先走到附近点，再右键传送门本体。"""
+    ctl = _Ctl()
+    ctl.go_through_teleport(
+        {
+            "trigger": "click",
+            "mini_coords": [214, 904],
+            "coords": [993, 451],
+            "approach_mini_coords": [333, 872],
+            "approach_coords": [1130, 407],
+            "walk_mode": 2,
+            "time": 0,
+        }
+    )
+    assert ctl.dm.mock_calls == [
+        # 先用接近点切视角并 M + 左键走到传送门附近
+        call.move_to(333, 872),
+        call.left_click(),
+        call.move_to(1130, 407),
+        call.key_press_char("M"),
+        call.left_click(),
+        # 再右键传送门本体
+        call.move_to(993, 451),
+        call.right_click(),
+    ]
+
+
 def test_no_f1_and_no_bind():
     """walk_points 不按 F1、不绑定窗口（由调用方在 bind_window 上下文内调用）。"""
     ctl = _Ctl()

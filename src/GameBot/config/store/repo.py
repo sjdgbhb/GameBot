@@ -360,3 +360,79 @@ def update_route(
 def delete_route(conn: sqlite3.Connection, route_id: str) -> None:
     conn.execute("DELETE FROM routes WHERE id = ?", (route_id,))
     conn.commit()
+
+
+# ------------------------------ 用户层世界事实 ------------------------------
+
+
+def _decode_fact(row: sqlite3.Row) -> dict:
+    d = dict(row)
+    try:
+        d["payload"] = json.loads(d["payload"])
+    except (json.JSONDecodeError, TypeError):
+        pass
+    return d
+
+
+def upsert_world_fact(
+    conn: sqlite3.Connection,
+    kind: str,
+    fact_id: str,
+    payload: Any,
+    *,
+    source: str = "user",
+    forked_from: Optional[str] = None,
+    fork: bool = False,
+    system_facts: Optional[dict] = None,
+) -> None:
+    """写入用户层世界事实（anchor/movement_fact），同 kind+id 覆盖。"""
+    if kind not in {"anchor", "movement_fact"}:
+        raise ValueError(f"非法世界事实类型: {kind!r}")
+    if not isinstance(fact_id, str) or "." not in fact_id:
+        raise ValueError(f"世界事实 id 须为 '<场景>.<事实>' 点分格式，实际: {fact_id!r}")
+    namespace = fact_id.split(".", 1)[0]
+    from ..world_fact_names import assert_world_fact_identity_available
+
+    forked_from = assert_world_fact_identity_available(
+        conn,
+        kind,
+        fact_id,
+        fork=fork,
+        forked_from=forked_from,
+        system_facts=system_facts,
+    )
+    body = json.dumps(payload, ensure_ascii=False)
+    conn.execute(
+        """INSERT INTO world_facts(kind, id, namespace, payload, source, forked_from, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+           ON CONFLICT(kind, id)
+           DO UPDATE SET namespace=excluded.namespace, payload=excluded.payload,
+                         source=excluded.source, forked_from=excluded.forked_from,
+                         updated_at=excluded.updated_at""",
+        (kind, fact_id, namespace, body, source, forked_from),
+    )
+    conn.commit()
+
+
+def list_world_facts(conn: sqlite3.Connection, kind: Optional[str] = None) -> list[dict]:
+    sql = "SELECT kind, id, namespace, payload, source, forked_from, created_at, updated_at FROM world_facts"
+    args: tuple = ()
+    if kind:
+        sql += " WHERE kind = ?"
+        args = (kind,)
+    sql += " ORDER BY kind, id"
+    return [_decode_fact(r) for r in conn.execute(sql, args).fetchall()]
+
+
+def get_world_fact(conn: sqlite3.Connection, kind: str, fact_id: str) -> Optional[dict]:
+    row = conn.execute(
+        """SELECT kind, id, namespace, payload, source, forked_from, created_at, updated_at
+           FROM world_facts WHERE kind = ? AND id = ?""",
+        (kind, fact_id),
+    ).fetchone()
+    return _decode_fact(row) if row else None
+
+
+def delete_world_fact(conn: sqlite3.Connection, kind: str, fact_id: str) -> None:
+    conn.execute("DELETE FROM world_facts WHERE kind = ? AND id = ?", (kind, fact_id))
+    conn.commit()

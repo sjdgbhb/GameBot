@@ -17,19 +17,24 @@ this:
       desc: 无尽入口 NPC（刚进入皇宫英雄为中心时的窗口相对坐标）
       mini_coords: [227, 927]
       coords: [1188, 496]
-      # 无尽技能格（1-based 行列索引，对应 GameUI.get_skill_coords）
-      skill:
-        enter_grid: [1, 1]  # 进入无尽
-        reset_1_grid: [3, 2] # 重置为1层（需保证至少有10万金币）
-        reset_15_grid: [3, 4] # 重置为15层（需要地图vip）
+      # 无尽技能板（统一 skills 结构；格子为 1-based [行, 列]，对应 GameUI.get_skill_coords）
+      skills:
+        enter:
+          grid: [1, 1]  # 进入无尽
+          action: enter
+        reset_1:
+          grid: [3, 2]  # 重置为1层（需保证至少有10万金币）
+          action: reset
+        reset_15:
+          grid: [3, 4]  # 重置为15层（需要地图vip）
+          action: reset
   # ── 边：传送（回米奈希尔的圈；圈的位置在同键锚点上） ──
   edges:
     teleport:
       menethil_waygate:
         trigger: walk
         walk_mode: 2
-        time: 2  # 与其他传送圈一致，待实测
-        todo: [time]
+        time: 2  # 与其他传送圈一致
         to: menethil.palace_waygate
     # ── 路线（from 可为 "palace.*" 表示从场景内任意位置出发的接近走段） ──
     # 无尽入口 NPC：进皇宫后走到 NPC 附近点击

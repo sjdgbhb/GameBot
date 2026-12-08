@@ -6,7 +6,7 @@ extends: [war3]
 # id：持久化标识（web/user_configs/hero.inventory 的 item_id），不得重新编号
 # key：稳定字符串标识，代码按 key 经 ItemTable 取 id（禁止写数字 id）
 # name：显示名（只在这里定义）；旧名放 aliases
-# cd：冷却秒数（必填，无缺省值）；landing：使用后到达的位置（只有传送卷有）
+# cd：冷却秒数（必填，无缺省值）；landing：使用后到达的落点区域锚点（只有传送卷有；落点非固定坐标，每次散落在锚点附近区域）
 # delay：施法延迟秒数（可选，使用到落点的耗时，物品边代价，需实测）
 # todo = ["cd"]：cd 是未实测的估计值（python -m GameBot.config todos <配置名> 可列出）
 this:
@@ -19,10 +19,12 @@ this:
       key: hp_potion
       name: 血瓶
       cd: 32
+      cd_group: consumable_hp  # 所有一次性消耗血瓶共享冷却
     - id: 2
       key: mp_potion
       name: 蓝瓶
-      cd: 32
+      cd: 15
+      cd_group: consumable_mp  # 所有一次性消耗蓝瓶共享冷却
     - id: 3
       key: invincible
       name: 无敌
@@ -31,12 +33,14 @@ this:
       key: menethil_scroll
       name: 米奈希尔传送卷轴
       cd: 32
+      cd_group: teleport_scroll  # 所有传送卷轴共享冷却
       delay: 4
       landing: menethil.resurrection_stone
     - id: 5
       key: forest_entrance_scroll
       name: 远古森林外围入口传送卷轴
       cd: 32
+      cd_group: teleport_scroll
       delay: 4
       landing: menethil.forest_entrance
     - id: 6
@@ -51,6 +55,7 @@ this:
       key: crystal
       name: 水晶（黄）
       cd: 62
+      cd_group: crystal  # 各色水晶共享冷却；其他颜色水晶后续录入时复用该组
     - id: 9
       key: pet_food
       name: 宠物食物
@@ -60,9 +65,9 @@ this:
       key: kami_village_scroll
       name: 卡米村传送卷轴
       cd: 32
+      cd_group: teleport_scroll
       delay: 4
       landing: kami_village.kami_landing
-      todo: [cd, delay]
   # ------------------------------ 层级（位置状态的顶层区域，不挂锚点） ------------------------------
   layers:
     kk_room:
@@ -78,15 +83,13 @@ this:
         desc: 进游戏
         from: kk_room
         to: tavern.spawn
-        time: 60  # 读图+选英雄估时，待实测
-        todo: [time]
+        time: 60  # 进游戏规划估时；网络/卡顿波动不在世界事实中精确建模
       # 退游戏：局内任意位置退出 → 回 KK 房间
       leave_game:
         desc: 退游戏
         from: ingame.*
         to: kk_room
-        time: 5
-        todo: [time]
+        time: 15  # 退游戏规划估时；网络/卡顿波动不在世界事实中精确建模
   # ------------------------------ 基础设置 ------------------------------
   game:
     map_name: 九种兵器2诸神战场  # 搜索的地图名

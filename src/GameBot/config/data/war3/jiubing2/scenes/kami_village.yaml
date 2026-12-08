@@ -17,28 +17,73 @@ this:
       mini_coords: [332, 845]  # 小地图坐标
       coords: [1146, 245] # npc 坐标
       walk_offset: [-100, 0] # 走到 NPC 附近的偏移（x正=右侧，x负=左侧，y正=下方，y负=上方）
-      # 技能面板格子（1-based [行, 列]）
-      venomous_snake_grid: [1, 1] # 「毒蛇」任务格子
-      snake_egg_grid: [1, 2] # 「蛇蛋」任务格子
-      little_flame_snake_grid: [1, 3] # 「小炎蛇（LV4）」任务格子
+      # 技能面板（统一结构：skills.<键>.grid/action；格子为 1-based [行, 列]）
+      skills:
+        venomous_snake:
+          grid: [1, 1]  # 「毒蛇」任务格子
+          action: quest
+        snake_egg:
+          grid: [1, 2]  # 「蛇蛋」任务格子
+          action: quest
+        little_flame_snake:
+          grid: [1, 3]  # 「小炎蛇（LV4）」任务格子
+          action: quest
     # 卡米村传送卷落点：只需表达落地区域，路线从该锚点出发；坐标由路线点/鱼点承担
     kami_landing:
       name: 卡米村传送落点
       desc: 卡米村传送卷轴落点附近
-    # 卡米村钓鱼点
-    # TODO：坐标尚未实测，当前沿用杰菲特附近坐标作为占位
-    fishing_spot:
-      name: 卡米村钓鱼点
-      desc: 卡米村钓鱼点
+    little_flame_snake_p01:
+      name: little_flame_snake_p01
+      desc: 农场下部入口小道
       mini_coords: [332, 845]
-      coords: [1146, 245]
-      todo: [mini_coords, coords]
-  # 传送落点 → 卡米村钓鱼点
-  edges:
-    routes:
-      kami_landing_to_fishing_spot:
-        from: kami_village.kami_landing
-        to: kami_village.fishing_spot
-        time: 8
-        walk_mode: 2
-        todo: [time]
+      coords: [875, 658]
+    little_flame_snake_p02:
+      name: little_flame_snake_p02
+      desc: 小炎蛇
+      mini_coords: [332, 845]
+      coords: [537, 630]
+    venomous_snake_p01:
+      name: venomous_snake_p01
+      desc: 农场上部
+      mini_coords: [332, 845]
+      coords: [1302, 244]
+    venomous_snake_p02:
+      name: venomous_snake_p02
+      desc: 毒蛇1
+      mini_coords: [332, 845]
+      coords: [1400, 210]
+    venomous_snake_p03:
+      name: venomous_snake_p03
+      desc: 毒蛇2
+      mini_coords: [332, 845]
+      coords: [1261, 337]
+    venomous_snake_p04:
+      name: venomous_snake_p04
+      desc: 毒蛇3
+      mini_coords: [332, 845]
+      coords: [1443, 373]
+    venomous_snake_p05:
+      name: venomous_snake_p05
+      desc: 农场下部
+      mini_coords: [332, 845]
+      coords: [1299, 502]
+    venomous_snake_p06:
+      name: venomous_snake_p06
+      desc: 毒蛇4
+      mini_coords: [332, 845]
+      coords: [1156, 483]
+    venomous_snake_p07:
+      name: venomous_snake_p07
+      desc: 毒蛇5
+      mini_coords: [332, 845]
+      coords: [1400, 560]
+    venomous_snake_p08:
+      name: venomous_snake_p08
+      desc: 毒蛇6
+      mini_coords: [332, 845]
+      coords: [1394, 704]
+    venomous_snake_p09:
+      name: venomous_snake_p09
+      desc: 农场下部入口小道
+      mini_coords: [332, 845]
+      coords: [875, 658]

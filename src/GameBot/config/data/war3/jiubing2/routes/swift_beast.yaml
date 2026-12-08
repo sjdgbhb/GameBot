@@ -1,30 +1,18 @@
-# =============================================================================
-# 执行路线：迅猛野兽
-# 迁移自 tasks/atomic/swift_beast.yaml（路线实体化，见 openspec/changes/add-route-management）
-# =============================================================================
-extends: []  # 路线是纯数据实体，无依赖
+extends: []
 this:
   name: 迅猛野兽
   type: execution
   scene: forest_city
   purpose: atomic
-  # =============================================================================
-  # 路线点（按顺序执行，walk_mode=1 = A+左键边走边打，末点是 NPC 附近即交任务）
-  # =============================================================================
   points:
-    # mini_coords: TODO
-    # coords: TODO
-    # first_kill: 第一个杀怪点：任务间隔从这里开始计时
     - desc: 迅猛野兽所在位置（远古森林外围，即森之城所在区域）
-      mini_coords: [252, 818]
-      coords: [948, 387]
+      anchor: forest_city.ancient_forest_outskirts_p01
+      offset: [0, 0]
       walk_mode: 1
       time: 60
       first_kill: true
-    # mini_coords: TODO: 与 scenes/forest_city.yaml 中 npcs.diana.mini_coords 一致
-    # coords: TODO: npc 附近偏移点
     - desc: 月之女祭司狄安娜附近（交/接任务）
-      mini_coords: [230, 986]
-      coords: [936, 532]
+      anchor: forest_city.diana
+      offset: [0, 100]
       walk_mode: 0
       time: 30

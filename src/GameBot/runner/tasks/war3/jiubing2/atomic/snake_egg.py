@@ -21,7 +21,7 @@ class SnakeEggTask(AtomicTaskBase):
     __doc__ = "蛇蛋原子任务。"
     _task_label = "蛇蛋"
     _walk_offset = [0, 0]
-    _task_grid_key = "snake_egg_grid"
+    _skill_key = "snake_egg"
     _npc_key = "kami_village.jephite"
 
     @property
