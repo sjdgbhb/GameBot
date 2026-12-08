@@ -72,8 +72,6 @@ excludes = [
     'pydantic',
     # Web 相关
     'GameBot.web',
-    # 推理 worker 子进程模式（exe 内进程内推理，不用 worker）
-    'GameBot.inference.worker',
     # dm_bridge 仅 32 位子进程使用，主 EXE 运行时调用同目录 dm_bridge/dm_bridge.exe
     'GameBot.dm_bridge',
     # 配置 CLI 工具（lint/new 命令），exe 不用
