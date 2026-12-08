@@ -3,10 +3,10 @@
 <!-- 同步拷贝元数据：由 personal-dev-standards 的 scripts/sync_governance.py 生成，勿手改 -->
 > **同步拷贝**：禁止直接修改通用规则；要改先回流权威副本，再重新同步（§8.4）
 > **来源**：<https://github.com/sjdgbhb/personal-dev-standards> `governance/universal-project-governance.md`
-> **母版版本**：v2.4.0｜**同步提交号**：1b6d819
+> **母版版本**：v2.4.1｜**同步提交号**：3944b8c
 <!-- /同步拷贝元数据 -->
 
-> **版本**：v2.4.0（2026-12-08）｜变更记录见文末
+> **版本**：v2.4.1（2026-12-08）｜变更记录见文末
 > **权威副本**：`personal-dev-standards` 仓库 `governance/universal-project-governance.md`
 > **远程仓库**：<https://github.com/sjdgbhb/personal-dev-standards>
 > **用途**：跨项目复用的治理母版。新项目落地时，将本文件交给开发 agent（连同项目特有上下文），
@@ -196,9 +196,13 @@ UI 项目另见附录 A。
 | 原型阶段自造的任务名与真实配置不符，全部返工 | §3.2 命名对齐真实数据 | GameBot |
 | 新增文档后漏登索引，事后补登 | §1.3 索引同步 | GameBot |
 | 把用户对流程的确认当作授权，agent 擅自合并了保护分支的 PR；事后改用机器账号 + 必需审批的服务端硬门禁 | §4.1 授权判定细则 | GameBot |
+| 机器账号配 fine-grained PAT 怎么调都 403/404：它结构性不支持跨 owner 的私有仓库协作（协作者身份无效），必须用 classic PAT | §4.1 硬门禁实施细节 | GameBot |
+| 免费账号私有仓库的 ruleset 页面能填能存还显示 Active，实际一条都不强制；公开仓库或付费套餐才生效——门禁配置必须实测验证，不能看页面表态 | §0.3 规则机械化 | GameBot |
 
 ## 变更记录
 
+- **v2.4.1**（2026-12-08）：附录 B 补两条硬门禁实施案例（fine-grained PAT 跨 owner 限制、
+  免费私有仓库 ruleset 假生效），不改规则含义
 - **v2.4.0**（2026-12-08）：§4.1 新增授权判定细则——计划/流程确认不构成授权；
   授权边界优先落成硬门禁（机器账号 + 必需审批案例进附录 B）
 - **v2.3.0**（2026-12-01）：版本规则改用三位语义化版本号，历史版本号统一补写为三位
