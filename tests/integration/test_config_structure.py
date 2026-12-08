@@ -396,7 +396,7 @@ class TestTaskConfigClosure:
 
     def test_all_tasks_load_without_error(self):
         """每个任务 YAML 应能通过 load_task 完整加载，且合并后含任务节点和 name。"""
-        from GameBot.config import config
+        from GameBot.config import config, get_task_view
 
         errors = []
         for yaml_path in sorted(_TASKS_DIR.rglob("*.yaml")):
@@ -406,9 +406,10 @@ class TestTaskConfigClosure:
             except Exception as e:
                 errors.append(f"{name}: {e}")
                 continue
-            node = self._dig(cfg, name)
-            # 变体节点只有差异字段（如 target_player），name 由任务代码动态拼接
-            if not isinstance(node, dict) or (not node.get("name") and "target_player" not in node):
+            # 沿 extends 链合并任务视图：独立任务取自身节点，玩家变体与英雄适配
+            # 中间层从基任务继承 name；extends 链断裂或独立任务缺 name 仍报错
+            view = get_task_view(cfg, name)
+            if not isinstance(view, dict) or not view.get("name"):
                 errors.append(f"{name}: 合并后缺少任务节点或 name")
         assert not errors, "以下任务加载失败或缺少任务节点:\n" + "\n".join(errors)
 
