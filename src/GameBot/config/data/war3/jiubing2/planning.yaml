@@ -1,0 +1,43 @@
+# =============================================================================
+# 确定性规划配置 — 声明式目标、能力契约与进度规则
+# 本文件只声明规划事实，不包含窗口生命周期或执行流程；执行层按当前状态复核。
+# =============================================================================
+extends: [war3]
+this:
+  goals:
+    fishing_cast_50:
+      type: count
+      key: fishing.cast
+      target: 50
+      params:
+        spots:
+          - forest_city.fishing_spot
+          - menethil.fishing_spot
+  capabilities:
+    fishing_cast_once:
+      kind: atomic
+      description: 单次抛竿、等待中钩、收竿并观测结果
+      requires:
+        position:
+          any_of:
+            - forest_city.fishing_spot
+            - menethil.fishing_spot
+        items:
+          fishing_rod: 1
+      effects:
+        progress:
+          key: fishing.cast
+          amount: 1
+      cost:
+        time: 11  # 单次抛竿+等待+收竿的规划估时（秒），实测后调整
+      risk: normal
+  rules:
+    fishing_cast_progress:
+      type: progress_effect
+      capability: fishing_cast_once
+      key: fishing.cast
+      amount: 1
+  execution:
+    goal: fishing_cast_50  # 钓鱼规划入口默认目标
+    initial_position: tavern.spawn  # 首局进游戏后的用户输入位置；后续由执行观测更新
+    min_state_confidence: 0.75  # 前置复核最低状态可信度；不确定结果降级后会触发暂停

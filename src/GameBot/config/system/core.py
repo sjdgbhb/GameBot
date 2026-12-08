@@ -38,6 +38,7 @@ from .base import CONTROL_KEYS, EXCLUSIVE_NAMESPACES, ConfigurationError
 from .builder import ConfigBuilderMixin
 from .derive import resolve_action_item_names, resolve_item_names
 from .loader import ConfigLoaderMixin
+from .planning_schema import validate_planning_config
 from .resolver import ConfigResolverMixin
 from .task_schema import is_task_config_name, validate_task_closure
 
@@ -338,6 +339,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
         """
         task_names = [name for name in order if is_task_config_name(name)]
         errors = validate_task_closure(config, task_names)
+        errors.extend(validate_planning_config(config))
         has_full_kk = "kk" in order
         for name in task_names:
             raw = self._load_file(name)

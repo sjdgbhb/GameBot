@@ -52,6 +52,10 @@ EndlessTask / EndlessSingleTask（独立类，不继承原子循环基类）
 FishingTask / PatrolLootTask（独立类）
 ```
 
+钓鱼另有确定性规划入口 `others/fishing_planning.py`：入口仍属于任务层并复用浮窗/停止键模式，
+但计划生成、执行复核与窗口生命周期调度由 `runner/planning/` 承担。规划层说明见
+[确定性规划层](planning.md)。
+
 ## 任务入口模式
 
 所有任务模块遵循统一模式：

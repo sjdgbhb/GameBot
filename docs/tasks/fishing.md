@@ -14,19 +14,16 @@
 
 ## 功能
 
-自动抛竿钓鱼：填充条循环稳定（实测 ~3.1s），用红色三角形出现时刻加周期
-推算下次中钩时刻，提前 `retract_lead_time` 秒预判收竿，补偿按键到游戏执行
-的固有延迟（约 100~200ms）。周期跨竿缓存：首竿等 2 次红色出现实测周期，
-后续竿只等 1 次即可出手。
+自动抛竿钓鱼：填充条循环稳定（实测约 3s），用红色像素突增标记红出现时刻；
+首次突增只作锚点，锚点后等待配置中的固定周期 `check.red_period` 再按 `s` 收竿。
 
 ## 流程
 
 1. 绑定窗口（`bind_mode` 默认后台），设置客户端尺寸
 2. 循环抛竿：
    - F1×2 居中视角 → 移动到 `hook_coords` → 按物品栏快捷键（鱼竿）→ 左键点击
-   - 轮询检测中钩：`mode=0` 找色（红色 `ff0000`），`mode=1` 先找图再找色兜底
-   - 预判收竿（按实测填充周期提前按键）
-   - OCR `prompt_text.last_area_coords` 区域检测成功文本（去重计数）
+   - 轮询统计检测区域内红色像素，突增达到 `hook_count_jump` 视为红出现锚点
+   - 锚点后等待 `red_period` 并按 `s` 收竿
    - 每次收竿后按 `clear_nearby_probability` 概率发送清屏指令
 3. 达到 `loop.count` 抛竿次数后停止
 
@@ -34,7 +31,6 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| `mode` | 中钩检测方式：0 = 找色，1 = 找图（未命中找色兜底） |
 | `loop.count` | 最大抛竿次数 |
 | `loop.interval` | 每次钓鱼间隔（秒） |
 | `hook_coords` | 抛竿点击坐标 |
@@ -42,8 +38,8 @@
 | `clear_nearby_probability` | 每次收竿后清理附近物品的概率（0~1） |
 | `check.status_area_coords` | 中钩检测区域 |
 | `check.hook_color` / `check.hook_delta_color` | 找色颜色与每通道容差 |
-| `check.hook_status_image` / `check.hook_sim` | 找图模板与相似度 |
-| `check.retract_lead_time` | 预判收竿提前量（秒），偏晚调大、过早调小 |
+| `check.red_period` | 红出现周期（秒），按实测值配置 |
+| `check.hook_count_jump` | 红像素突增阈值 |
 | `check.hook_timeout` / `check.hook_check_interval` | 中钩等待超时 / 轮询间隔 |
 
 > 钓鱼快捷键不写配置：由 `hero.inventory` 中鱼竿所在格子经 `inventory_slots`
@@ -53,6 +49,26 @@
 
 - 达到 `loop.count` 抛竿次数
 - 收到停止信号（小键盘减号 / 浮窗 ✕ 按钮）
+
+## 钓鱼规划模式（新入口）
+
+- **源码**：`src/GameBot/runner/tasks/war3/jiubing2/others/fishing_planning.py`
+- **执行层**：`src/GameBot/runner/planning/executor.py`
+- **配置**：`config/data/war3/jiubing2/tasks/others/fishing_planning.yaml` + `config/data/war3/jiubing2/planning.yaml`
+- **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.fishing_planning --profile <方案名或id>`
+- **离线审阅**：`uv run python -m GameBot.runner.planning review --position tavern.spawn`
+
+规划模式不写死“移动到哪里、循环几次”的流程。系统在离线阶段读取
+`war3.jiubing2.planning` 中的次数型目标、能力契约和世界模型事实，生成候选计划；
+执行层认领并绑定窗口后逐步执行，每步前复核停止键、目标进度、位置、物品/冷却和状态可信度。
+目标达成后剩余步骤不再执行；前置失效或结果不确定时暂停并提示需要重规划或人工处理。
+
+当前垂直切片使用 `fishing_cast_once` 原子能力：一次抛竿、等待中钩、收竿并产生结构化结果。
+移动步骤复用 `EntityRegistry` 导航事实；旅行物品使用前先检查背包记账、冷却和物品栏快捷键。
+旧钓鱼入口保持独立可用，不受新入口影响。
+
+多开时规划状态按 `target_player + 目标实例` 隔离；`fishing_planning.yaml` 默认声明米奈希尔卷轴、
+森林入口卷轴和鱼竿的物品栏位置，实际账号差异仍应通过方案/补丁配置调整。
 
 ## 声望钓鱼（局内特殊）
 

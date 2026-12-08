@@ -1,0 +1,161 @@
+"""规划执行层单元测试。"""
+
+import inspect
+from unittest.mock import MagicMock
+
+import pytest
+
+from GameBot.config import config
+from GameBot.runner.planning import executor as executor_module
+from GameBot.runner.planning.executor import FishingPlanningTask, PlanExecutionLoop
+from GameBot.runner.planning.model import (
+    RESULT_SUCCESS,
+    RESULT_UNCERTAIN,
+    CandidatePlan,
+    ExecutionResult,
+    Goal,
+    Observation,
+    PlanStep,
+    RuntimeState,
+)
+
+pytestmark = [pytest.mark.unit]
+
+
+def _goal(target=1):
+    return Goal(key="fishing.cast", type="count", target=target)
+
+
+def _step(index=1, requires=None):
+    return PlanStep(
+        index=index,
+        kind="ability",
+        capability="fishing_cast_once",
+        requires=requires or {},
+        cost=1,
+    )
+
+
+def _plan(steps, target=1):
+    return CandidatePlan(goal=_goal(target), steps=tuple(steps), total_cost=len(steps))
+
+
+def _loop_state(position="forest_city.fishing_spot"):
+    state = RuntimeState.for_instance("玩家甲", "实例1")
+    state.set_position(position, confidence=1.0)
+    return state
+
+
+def test_execution_loop_stops_after_goal_and_skips_remaining_steps():
+    facts = MagicMock()
+    facts.covers.return_value = True
+    state = _loop_state()
+    handler = MagicMock()
+    handler.execute.return_value = ExecutionResult(
+        RESULT_SUCCESS,
+        (Observation("progress", "fishing.cast", 1),),
+    )
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+    plan = _plan([_step(1), _step(2)], target=1)
+
+    report = loop.execute(plan)
+
+    assert report.status == "completed"
+    assert report.completed_steps == 1
+    assert handler.execute.call_count == 1
+    assert state.progress_value("fishing.cast") == 1
+
+
+def test_execution_loop_pauses_when_item_precondition_missing():
+    facts = MagicMock()
+    state = _loop_state()
+    handler = MagicMock()
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+    step = _step(1, requires={"items": {"fishing_rod": 1}})
+
+    report = loop.execute(_plan([step]))
+
+    assert report.status == "paused"
+    assert "item:fishing_rod" in report.missing
+    handler.execute.assert_not_called()
+
+
+def test_execution_loop_pauses_when_position_precondition_no_longer_matches():
+    facts = MagicMock()
+    facts.covers.return_value = False
+    state = _loop_state(position="tavern.spawn")
+    handler = MagicMock()
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+    step = _step(1, requires={"position": {"at": "forest_city.fishing_spot"}})
+
+    report = loop.execute(_plan([step]))
+
+    assert report.status == "paused"
+    assert "position:forest_city.fishing_spot" in report.missing
+    handler.execute.assert_not_called()
+
+
+def test_execution_loop_pauses_on_uncertain_result():
+    facts = MagicMock()
+    state = _loop_state()
+    handler = MagicMock()
+    handler.execute.return_value = ExecutionResult(RESULT_UNCERTAIN, message="无法确认")
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+
+    report = loop.execute(_plan([_step(1)]))
+
+    assert report.status == "paused"
+    assert "需要重规划或人工处理" in report.reason
+
+
+def test_fishing_planning_task_lifecycle_order_with_mocks():
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    dm = MagicMock()
+    ocr = MagicMock()
+    events = []
+
+    task = FishingPlanningTask(cfg, dm=dm, ocr_client=ocr)
+    task.war3.prepare_game_window = MagicMock(side_effect=lambda: events.append("prepare") or 123)
+    task.build_plan = MagicMock(return_value=_plan([_step(1)]))
+
+    cm = MagicMock()
+    cm.__enter__.side_effect=lambda: events.append("bind_enter")
+    cm.__exit__.side_effect=lambda *args: events.append("bind_exit")
+
+    def bind_window(*args, **kwargs):
+        events.append("bind_call")
+        return cm
+
+    dm.bind_window.side_effect = bind_window
+    ocr.start.side_effect=lambda: events.append("ocr_start")
+    handler = MagicMock()
+    handler.execute.side_effect=lambda *args: events.append("execute") or ExecutionResult(
+        RESULT_SUCCESS,
+        (Observation("progress", "fishing.cast", 1),),
+    )
+    task._build_handlers = MagicMock(return_value={"fishing_cast_once": handler})
+
+    report = task.run()
+
+    assert report.status == "completed"
+    assert events == ["prepare", "bind_call", "bind_enter", "ocr_start", "execute", "bind_exit"]
+    task._build_handlers.assert_called_once()
+
+
+def test_executor_module_owns_lifecycle_but_not_dm_bridge_environment():
+    source = inspect.getsource(executor_module)
+    assert "prepare_game_window" in source
+    assert "bind_window" in source
+    assert ".venv-dm" not in source
+    assert "pip install" not in source
+
+def test_fishing_planning_entry_builds_plan_offline_without_touching_dm():
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    dm = MagicMock()
+    task = FishingPlanningTask(cfg, dm=dm, ocr_client=MagicMock())
+
+    plan = task.build_plan()
+
+    assert sum(1 for step in plan.steps if step.capability == "fishing_cast_once") == 50
+    assert any(step.kind in ("move_edge", "use_item") for step in plan.steps)
+    assert not dm.method_calls

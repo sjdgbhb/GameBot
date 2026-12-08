@@ -195,6 +195,21 @@ items:
 
 id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查。
 
+## 确定性规划配置
+
+`config/data/war3/jiubing2/planning.yaml` 合并后位于 `war3.jiubing2.planning`，只声明规划事实，
+不包含窗口生命周期或执行脚本：
+
+- `goals.<目标>`：声明式目标。首期仅支持 `type: count`，必须有进度 `key` 与正整数 `target`；
+  `params.spots` 等位置引用会在加载期校验
+- `capabilities.<能力>`：能力契约，必须包含 `kind`（`atomic/coarse`）、非空 `requires/effects/cost`
+  和 `risk`（`normal/high/never`）；位置与物品引用按实体注册表校验
+- `rules.<规则>`：进度效果规则，当前用于审计/扩展，必须引用已声明能力
+- `execution`：执行默认值，包括默认目标、初始位置和前置复核最低状态可信度
+
+非法目标、非法能力引用、缺失字段和非法执行默认值都会被配置加载/lint 拒绝。
+规划参数一律从 YAML 读取，不在代码中硬编码；能力实现细节见 [确定性规划层](planning.md)。
+
 ## 实体注册表与位置写法
 
 `runner/business/war3/jiubing2/entity_registry.py`：`ItemTable`（只读物品表）与

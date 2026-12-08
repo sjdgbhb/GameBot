@@ -1,0 +1,261 @@
+"""确定性计划执行层。"""
+
+from dataclasses import dataclass, field
+from typing import Callable, Dict, Optional, Tuple
+
+from GameBot.config import get_task_view, resolve_bind_cfg
+from GameBot.runner.business.war3 import War3Business
+from GameBot.runner.business.war3.jiubing2 import EntityRegistry, GameUI, SceneNavigator
+from GameBot.runner.planning.jiubing2.abilities import FishingCastOnceAbility, MovementAbility, UseItemAbility
+from GameBot.utils import logger
+
+from .abilities import AbilityRegistry
+from .model import (
+    RESULT_FAILURE,
+    RESULT_UNCERTAIN,
+    CandidatePlan,
+    Goal,
+    PlanStep,
+    RuntimeState,
+    StateStore,
+    apply_execution_result,
+    cooldown_state_keys,
+)
+from .planner import DeterministicPlanner
+from .review import inventory_keys_from_cfg
+from .validator import validate_plan
+
+
+@dataclass(frozen=True)
+class StepExecutionRecord:
+    index: int
+    capability: str
+    status: str
+    message: str = ""
+
+
+@dataclass(frozen=True)
+class PlanExecutionReport:
+    status: str
+    completed_steps: int = 0
+    reason: str = ""
+    missing: Tuple[str, ...] = ()
+    records: Tuple[StepExecutionRecord, ...] = field(default_factory=tuple)
+
+
+class PlanExecutionLoop:
+    """逐步执行候选计划；不拥有窗口生命周期，便于离线 mock 测试。"""
+
+    def __init__(
+        self,
+        facts,
+        state: RuntimeState,
+        handlers: Dict[str, object],
+        stop_event=None,
+        progress_callback: Optional[Callable[[str], None]] = None,
+        min_state_confidence: float = 0.75,
+    ):
+        self.facts = facts
+        self.state = state
+        self.handlers = handlers
+        self.stop_event = stop_event
+        self.progress_callback = progress_callback or (lambda text: None)
+        self.min_state_confidence = float(min_state_confidence)
+
+    def execute(self, plan: CandidatePlan) -> PlanExecutionReport:
+        records = []
+        for step in plan.steps:
+            if self.stop_event is not None and self.stop_event.is_set():
+                return self._report("stopped", records, "停止键已触发")
+            if self._goal_reached(plan.goal):
+                return self._report("completed", records, "目标已达成")
+
+            missing = self.missing_step_requires(step)
+            if missing:
+                return self._report(
+                    "paused",
+                    records,
+                    f"步骤 {step.index} 前置失效，需要重规划或人工处理",
+                    tuple(missing),
+                )
+
+            handler = self._handler_for(step)
+            if handler is None:
+                return self._report("failed", records, f"步骤 {step.index} 没有执行适配器: {step.capability}")
+
+            self.progress_callback(f"执行步骤 {step.index}: {step.capability}")
+            logger.info(f"执行计划步骤 {step.index}: {step.capability}")
+            try:
+                result = handler.execute(step, self.state, self.stop_event)
+            except Exception as exc:
+                return self._report("failed", records, f"步骤 {step.index} 执行异常: {exc}")
+
+            apply_execution_result(self.state, result, step.capability)
+            records.append(StepExecutionRecord(step.index, step.capability, result.status, result.message))
+            logger.info(f"计划步骤 {step.index} 结果: {result.status} {result.message}")
+            if result.status in (RESULT_FAILURE, RESULT_UNCERTAIN):
+                return self._report("paused", records, f"步骤 {step.index} 结果{result.status}，需要重规划或人工处理")
+
+        if self._goal_reached(plan.goal):
+            return self._report("completed", records, "目标已达成")
+        return self._report("incomplete", records, "计划步骤已执行完但目标未达成")
+
+    def _report(self, status: str, records, reason: str, missing=()) -> PlanExecutionReport:
+        return PlanExecutionReport(status, len(records), reason, tuple(missing or ()), tuple(records))
+
+    def _goal_reached(self, goal: Goal) -> bool:
+        return self.state.progress_value(goal.key) >= int(goal.target)
+
+    def _handler_for(self, step: PlanStep):
+        if step.kind == "ability":
+            return self.handlers.get(step.capability)
+        return self.handlers.get(step.kind)
+
+    def missing_step_requires(self, step: PlanStep) -> list:
+        missing = []
+        requires = step.requires or {}
+        position = requires.get("position") or {}
+        if position:
+            current = self.state.position.value
+            if not current:
+                missing.append("position:current")
+            elif float(self.state.position.confidence) < self.min_state_confidence:
+                missing.append("position:confidence")
+            else:
+                refs = []
+                if position.get("at"):
+                    refs.append(position["at"])
+                any_of = list(position.get("any_of") or [])
+                try:
+                    if position.get("at"):
+                        if not self.facts.covers(position["at"], current):
+                            missing.append(f"position:{position['at']}")
+                    elif any_of and not any(self.facts.covers(ref, current) for ref in any_of):
+                        missing.extend(f"position:{ref}" for ref in any_of)
+                except Exception as exc:
+                    missing.append(f"position:invalid:{exc}")
+        for item_key, required in (requires.get("items") or {}).items():
+            if self.state.inventory_count(item_key) < int(required):
+                missing.append(f"item:{item_key}")
+                continue
+            cd_group = ""
+            try:
+                cd_group = self.facts.items.item(item_key).cd_group or ""
+            except Exception:
+                pass
+            if any(self.state.cooldown_remaining(key) > 0 for key in cooldown_state_keys(item_key, cd_group)):
+                missing.append(f"cooldown:{item_key}")
+        return missing
+
+
+class FishingPlanningTask:
+    """钓鱼规划模式执行任务：统一窗口生命周期并调度计划执行循环。"""
+
+    def __init__(
+        self,
+        cfg: dict,
+        task_name: str = "war3.jiubing2.tasks.others.fishing_planning",
+        stop_event=None,
+        progress_callback=None,
+        dm=None,
+        ocr_client=None,
+        state_store: Optional[StateStore] = None,
+        instance_key: str = "",
+        player_key: str = "",
+    ):
+        if dm is None:
+            from GameBot.runner.driver import create_dm_client
+
+            dm = create_dm_client()
+        self.cfg = cfg
+        self.task_name = task_name
+        self.dm = dm
+        self._stop_event = stop_event
+        self._progress_callback = progress_callback or (lambda text: None)
+        self.ocr_client = ocr_client
+        self.war3_cfg = cfg.get("war3", {})
+        self.hero_cfg = cfg.get("hero", {})
+        self.task_view = get_task_view(cfg, task_name)
+        self.war3 = War3Business(self.dm, self.war3_cfg)
+        self.war3.target_player = self.task_view.get("target_player", "")
+        self.war3.task_name = task_name
+        self.planning_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("planning") or {}
+        self.execution_cfg = self.planning_cfg.get("execution") or {}
+        self.state_store = state_store or StateStore()
+        player = player_key or self.task_view.get("target_player") or "single"
+        instance = instance_key or task_name
+        self.state = self.state_store.for_instance(player, instance)
+
+    def build_state(self) -> RuntimeState:
+        if not self.state.position.value:
+            initial = self.execution_cfg.get("initial_position")
+            if initial:
+                self.state.set_position(initial, source="user", confidence=1.0)
+        for key in inventory_keys_from_cfg(self.cfg):
+            if self.state.inventory_count(key) <= 0:
+                self.state.set_inventory(key, 1, source="user", confidence=1.0)
+        return self.state
+
+    def build_plan(self) -> CandidatePlan:
+        execution_goal = self.execution_cfg.get("goal", "fishing_cast_50")
+        raw_goal = (self.planning_cfg.get("goals") or {}).get(execution_goal)
+        if raw_goal is None:
+            raise ValueError(f"规划目标不存在: {execution_goal}")
+        facts = EntityRegistry.load_all()
+        abilities = AbilityRegistry.from_config(self.planning_cfg, facts)
+        goal = Goal.from_config(execution_goal, raw_goal)
+        state = self.build_state()
+        plan = DeterministicPlanner().plan(goal, facts, state, abilities)
+        validation = validate_plan(plan, abilities, facts)
+        if not validation.valid:
+            raise ValueError("候选计划校验失败: " + "; ".join(validation.errors))
+        return plan
+
+    def _prewarm_ocr(self):
+        if self.ocr_client is None:
+            return
+        if hasattr(self.ocr_client, "load_chest"):
+            self.ocr_client.load_chest = False
+        if hasattr(self.ocr_client, "load_combat"):
+            self.ocr_client.load_combat = False
+        if hasattr(self.ocr_client, "start"):
+            self.ocr_client.start()
+        logger.info("OCR 预热完成")
+
+    def _build_handlers(self, facts):
+        game_ui = GameUI(self.dm, self.war3_cfg, self.hero_cfg, self.cfg, self.war3)
+        navigator = SceneNavigator(self.dm, self.war3_cfg, self.hero_cfg, self.cfg, self.war3, game_ui)
+        fishing = FishingCastOnceAbility.from_context(
+            self.cfg,
+            task_name=self.task_name,
+            dm=self.dm,
+            stop_event=self._stop_event,
+            progress_callback=self._progress_callback,
+            ocr_client=self.ocr_client,
+        )
+        return {
+            "fishing_cast_once": fishing,
+            "move_edge": MovementAbility(self.war3, facts),
+            "use_item": UseItemAbility(navigator, self.hero_cfg, facts.items),
+        }
+
+    def run(self) -> PlanExecutionReport:
+        plan = self.build_plan()
+        facts = EntityRegistry.load_all()
+        hwnd = self.war3.prepare_game_window()
+        if not hwnd:
+            raise RuntimeError("未找到 war3 窗口，钓鱼规划模式无法启动")
+        with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
+            self._prewarm_ocr()
+            handlers = self._build_handlers(facts)
+            loop = PlanExecutionLoop(
+                facts,
+                self.state,
+                handlers,
+                stop_event=self._stop_event,
+                progress_callback=self._progress_callback,
+                min_state_confidence=self.execution_cfg.get("min_state_confidence", 0.75),
+            )
+            report = loop.execute(plan)
+        logger.info(f"钓鱼规划执行结束: {report.status}，{report.reason}")
+        return report
