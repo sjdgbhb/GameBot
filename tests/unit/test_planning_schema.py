@@ -25,7 +25,7 @@ def _cfg(planning):
 def _valid_planning():
     return {
         "goals": {
-            "fishing_cast_50": {
+            "fishing_cast_count": {
                 "type": "count",
                 "key": "fishing.cast",
                 "target": 50,
@@ -62,8 +62,8 @@ def test_planning_schema_accepts_valid_yaml_shape():
 @pytest.mark.parametrize(
     "mutate, fragment",
     [
-        (lambda p: p["goals"]["fishing_cast_50"].update({"target": 0}), "target"),
-        (lambda p: p["goals"]["fishing_cast_50"]["params"].update({"spots": ["forest_city.missing"]}), "不存在的位置"),
+        (lambda p: p["goals"]["fishing_cast_count"].update({"target": 0}), "target"),
+        (lambda p: p["goals"]["fishing_cast_count"]["params"].update({"spots": ["forest_city.missing"]}), "不存在的位置"),
         (lambda p: p["capabilities"]["fishing_cast_once"]["requires"]["items"].update({"missing_item": 1}), "不存在的物品"),
         (lambda p: p["capabilities"]["fishing_cast_once"].pop("effects"), "effects"),
         (lambda p: p["rules"]["fishing_cast_progress"].update({"capability": "missing"}), "不存在的能力"),
@@ -79,5 +79,5 @@ def test_planning_schema_rejects_illegal_goal_capability_and_rule_refs(mutate, f
 def test_planning_config_is_loaded_in_real_task_closure():
     cfg = config.load_task("war3.jiubing2.tasks.others.fishing")
     planning = copy.deepcopy(cfg["war3"]["jiubing2"]["planning"])
-    assert planning["goals"]["fishing_cast_50"]["target"] == 50
+    assert planning["goals"]["fishing_cast_count"]["target"] == 50
     assert "fishing_cast_once" in planning["capabilities"]

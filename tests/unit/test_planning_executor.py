@@ -149,6 +149,26 @@ def test_executor_module_owns_lifecycle_but_not_dm_bridge_environment():
     assert ".venv-dm" not in source
     assert "pip install" not in source
 
+def test_manual_position_override_generates_fishing_only_plan_without_travel_steps():
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    task = FishingPlanningTask(cfg, dm=MagicMock(), ocr_client=MagicMock(), initial_position="forest_city.fishing_spot")
+
+    plan = task.build_plan()
+
+    assert plan.steps
+    assert all(step.kind == "ability" for step in plan.steps)
+    assert all(step.capability == "fishing_cast_once" for step in plan.steps)
+
+
+def test_entry_position_argument_is_separated_from_profile_args():
+    from GameBot.runner.tasks.war3.jiubing2.others.fishing_planning import split_position_arg
+
+    position, rest = split_position_arg(["--profile", "方案A", "--position", "forest_city.fishing_spot"])
+
+    assert position == "forest_city.fishing_spot"
+    assert rest == ["--profile", "方案A"]
+
+
 def test_fishing_planning_entry_builds_plan_offline_without_touching_dm():
     cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
     dm = MagicMock()

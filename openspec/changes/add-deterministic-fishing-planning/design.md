@@ -51,7 +51,7 @@ runner/planning/jiubing2/
 ```yaml
 planning:
   goals:
-    fishing_50:
+    fishing_cast_count:
       type: count
       key: fishing.cast
       target: 50
@@ -65,6 +65,11 @@ planning:
 ```
 
 具体路径以配置系统约定落地，任务参数仍用 `get_task_view` 读取，禁止硬编码。
+
+目标 key 只作引用标识，不编码次数等业务值；次数由 `target` 表达。执行层接受显式当前位置输入：
+用户已手动在鱼点时，调用方可注入该用户输入位置，计划不包含移动/旅行物品步骤；无人值守或组合任务
+未提供当前位置时，使用配置的保守默认起点，并按世界模型补齐移动前置。旅行物品是移动资源，不是钓鱼
+能力本身的硬前置。
 
 ### D3：次数型目标规划算法
 

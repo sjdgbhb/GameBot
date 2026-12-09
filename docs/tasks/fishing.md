@@ -56,7 +56,20 @@
 - **执行层**：`src/GameBot/runner/planning/executor.py`
 - **配置**：`config/data/war3/jiubing2/tasks/others/fishing_planning.yaml` + `config/data/war3/jiubing2/planning.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.fishing_planning --profile <方案名或id>`
+- **手动在鱼点启动**：追加 `--position forest_city.fishing_spot` 或 `--position menethil.fishing_spot`
 - **离线审阅**：`uv run python -m GameBot.runner.planning review --position tavern.spawn`
+
+### 规划模式两种启动方式
+
+1. **用户已手动移动到鱼点**：启动时传入 `--position <鱼点状态>`。规划器把该值当作用户输入的当前位置，
+   发现钓鱼前置已经满足后直接生成重复抛竿步骤，不消耗传送卷轴。
+2. **无人值守或作为组合任务子阶段**：不传 `--position` 时使用 `planning.execution.initial_position`
+   的默认起点（当前为 `tavern.spawn`），组合任务也可以向执行层传入更准确的当前位置。此时规划器
+   会根据世界模型补齐移动前置，需要路径所需的传送卷轴、路线和传送圈事实。
+
+钓鱼能力本身只要求鱼竿；传送卷轴只是移动资源。默认物品栏同时声明卷轴和鱼竿，是为了覆盖
+“从默认起点自动前往鱼点”的场景，并不代表每次抛竿都必须使用卷轴。若账号实际背包不同，
+仍应通过方案/补丁配置调整物品栏。
 
 规划模式不写死“移动到哪里、循环几次”的流程。系统在离线阶段读取
 `war3.jiubing2.planning` 中的次数型目标、能力契约和世界模型事实，生成候选计划；

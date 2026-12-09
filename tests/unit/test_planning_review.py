@@ -14,7 +14,7 @@ pytestmark = [pytest.mark.unit]
 def test_real_config_closure_generates_fishing_candidate_plan():
     review = generate_plan_review(
         "war3.jiubing2.tasks.others.fishing",
-        "fishing_cast_50",
+        "fishing_cast_count",
         "forest_city.diana",
     )
     assert review["ok"]
@@ -43,7 +43,7 @@ def test_review_cli_exit_zero_without_game_window_or_dm_bridge():
     )
     assert proc.returncode == 0, proc.stderr + proc.stdout
     payload = json.loads(proc.stdout)
-    assert payload["goal"] == "fishing_cast_50"
+    assert payload["goal"] == "fishing_cast_count"
     assert payload["steps"]
     assert "dm_bridge" not in proc.stderr
 

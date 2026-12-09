@@ -162,6 +162,7 @@ class FishingPlanningTask:
         state_store: Optional[StateStore] = None,
         instance_key: str = "",
         player_key: str = "",
+        initial_position: str = "",
     ):
         if dm is None:
             from GameBot.runner.driver import create_dm_client
@@ -181,13 +182,16 @@ class FishingPlanningTask:
         self.war3.task_name = task_name
         self.planning_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("planning") or {}
         self.execution_cfg = self.planning_cfg.get("execution") or {}
+        self.initial_position = str(initial_position or "")
         self.state_store = state_store or StateStore()
         player = player_key or self.task_view.get("target_player") or "single"
         instance = instance_key or task_name
         self.state = self.state_store.for_instance(player, instance)
 
     def build_state(self) -> RuntimeState:
-        if not self.state.position.value:
+        if self.initial_position:
+            self.state.set_position(self.initial_position, source="user", confidence=1.0)
+        elif not self.state.position.value:
             initial = self.execution_cfg.get("initial_position")
             if initial:
                 self.state.set_position(initial, source="user", confidence=1.0)
