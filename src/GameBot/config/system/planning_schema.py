@@ -42,6 +42,38 @@ def _factory_anchor_refs() -> set:
     return refs
 
 
+def _factory_anchor_tags() -> set:
+    """读取出厂 scenes/*.yaml 中声明过的锚点 tags。"""
+
+    scenes_dir = Path(__file__).parent.parent / "data" / "war3" / "jiubing2" / "scenes"
+    tags = set()
+    if not scenes_dir.is_dir():
+        return tags
+    for path in scenes_dir.glob("*.yaml"):
+        try:
+            raw = load_yaml(path)
+        except Exception:
+            continue
+        anchors = (raw.get("this") or {}).get("anchors") or {}
+        for anchor_cfg in anchors.values():
+            if isinstance(anchor_cfg, dict):
+                tags.update(str(tag) for tag in (anchor_cfg.get("tags") or []))
+    return tags
+
+
+def _position_tag_exists(cfg: dict, tag: str, factory_tags: set) -> bool:
+    if not isinstance(tag, str) or not tag:
+        return False
+    scenes = cfg.get("war3", {}).get("jiubing2", {}).get("scenes") or {}
+    for scene in scenes.values():
+        if not isinstance(scene, dict):
+            continue
+        for anchor_cfg in (scene.get("anchors") or {}).values():
+            if isinstance(anchor_cfg, dict) and tag in (anchor_cfg.get("tags") or []):
+                return True
+    return tag in factory_tags
+
+
 def _position_exists(cfg: dict, ref: str, factory_refs: set) -> bool:
     """按配置闭包/出厂场景目录检查 `<场景>.<锚点>` / `<场景>.*` / `<层级>` 位置引用。"""
     if not isinstance(ref, str) or not ref:
@@ -84,6 +116,7 @@ def validate_planning_config(cfg: dict) -> list:
     errors = []
     item_keys = _items_by_key(cfg)
     factory_refs = _factory_anchor_refs()
+    factory_tags = _factory_anchor_tags()
     capabilities = planning.get("capabilities") or {}
     goals = planning.get("goals") or {}
     rules = planning.get("rules") or {}
@@ -137,9 +170,13 @@ def validate_planning_config(cfg: dict) -> list:
             errors.append(f"{path}.risk: 必须是 normal/high/never")
 
         requires = raw.get("requires") if isinstance(raw.get("requires"), dict) else {}
-        for ref in _position_refs(requires.get("position")):
+        position_requires = requires.get("position") if isinstance(requires.get("position"), dict) else {}
+        for ref in _position_refs(position_requires):
             if not _position_exists(cfg, ref, factory_refs):
                 errors.append(f"{path}.requires.position: 引用不存在的位置 {ref!r}")
+        any_tag = position_requires.get("any_tag")
+        if any_tag is not None and not _position_tag_exists(cfg, any_tag, factory_tags):
+            errors.append(f"{path}.requires.position.any_tag: 引用不存在的位置标签 {any_tag!r}")
         items = requires.get("items") or {}
         if not isinstance(items, dict):
             errors.append(f"{path}.requires.items: 必须是表")

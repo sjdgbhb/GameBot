@@ -18,7 +18,8 @@
 ## 对外能力
 
 - 从 `war3.jiubing2.planning` 配置读取次数型目标、能力契约、执行默认值
-- 根据 `EntityRegistry` 的世界模型事实补齐位置/物品前置，并按代价选择移动方案
+- 根据 `EntityRegistry` 的世界模型事实补齐位置/物品前置，并按代价选择移动方案；
+  鱼点等可复用位置类型通过锚点 `tags` 表达，目标/能力按标签自动发现具体锚点
 - 通过 CLI 离线审阅候选计划：
   `uv run python -m GameBot.runner.planning review --position tavern.spawn`
 - 通过新钓鱼入口执行计划：
@@ -68,8 +69,11 @@
 规划配置位于 `config/data/war3/jiubing2/planning.yaml`，合并后路径为
 `war3.jiubing2.planning`：
 
-- `goals`：声明式目标；首期仅支持 `type=count`
-- `capabilities`：能力契约（`kind/requires/effects/cost/risk`）
+- `goals`：声明式目标；首期仅支持 `type=count`。`params.spots` 是可选显式位置白名单，
+  默认不限定具体位置
+- `capabilities`：能力契约（`kind/requires/effects/cost/risk`）。位置前置可写具体锚点
+  `at/any_of`，也可写 `requires.position.any_tag` 按锚点语义标签（如 `fishing_spot`）引用一类位置；
+  规划器先经 `EntityRegistry` 展开标签，再生成候选位置
 - `rules`：进度效果规则，供后续扩展与审计
 - `execution`：默认目标、初始位置和前置复核最低可信度
 

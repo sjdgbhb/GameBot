@@ -201,9 +201,10 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
 不包含窗口生命周期或执行脚本：
 
 - `goals.<目标>`：声明式目标。首期仅支持 `type: count`，必须有进度 `key` 与正整数 `target`；
-  `params.spots` 等位置引用会在加载期校验
+  可选 `params.spots` 用显式位置白名单进一步收窄能力候选位置，引用会在加载期校验
 - `capabilities.<能力>`：能力契约，必须包含 `kind`（`atomic/coarse`）、非空 `requires/effects/cost`
-  和 `risk`（`normal/high/never`）；位置与物品引用按实体注册表校验
+  和 `risk`（`normal/high/never`）；位置可用 `requires.position.any_tag` 按锚点标签声明，
+  也可用 `at/any_of` 写具体位置；位置、标签与物品引用按实体注册表校验
 - `rules.<规则>`：进度效果规则，当前用于审计/扩展，必须引用已声明能力
 - `execution`：执行默认值，包括默认目标、未显式指定当前位置时的保守初始位置，
   以及前置复核最低状态可信度；钓鱼入口可用 `--position` 覆盖初始位置
@@ -219,7 +220,8 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
 - **层级**：`jiubing2.yaml` 的 `this.layers.<id>`（`kk_room` KK房间、`ingame` 局内），只有 id 与显示名，不挂锚点
 - **场景**：各 `scenes/<场景id>.yaml` 的 `this` 顶层字段（`name`、`layer`、可选 `aliases`），
   场景 id = 文件名。**场景全部锚点在 `this.anchors` 统一列出**，每条目写 `name`/`desc`/
-  `aliases` 与接近数据 `mini_coords`/`coords`/`walk_offset`。**锚点即实体记录**：NPC 的交互
+  `aliases`、可选语义标签 `tags`（ASCII 小写下划线列表，如 `fishing_spot`）与接近数据
+  `mini_coords`/`coords`/`walk_offset`。**锚点即实体记录**：NPC 的交互
   数据（技能面板 `skills` 子表、`boss_rift_coords` 等）也写在锚点条目上。NPC/复活石等的
   技能面板统一为 `skills.<键>` 结构：固定格写 `grid: [行, 列]`（1-based）+ `action` 语义标签
   （`quest` 接/交任务、`teleport` 传送、`upgrade` 升级圣痕、`enter` 进入、`reset` 重置、`flip` 翻页，

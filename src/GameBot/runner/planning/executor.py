@@ -126,12 +126,18 @@ class PlanExecutionLoop:
                 if position.get("at"):
                     refs.append(position["at"])
                 any_of = list(position.get("any_of") or [])
+                any_tag = position.get("any_tag")
                 try:
                     if position.get("at"):
                         if not self.facts.covers(position["at"], current):
                             missing.append(f"position:{position['at']}")
-                    elif any_of and not any(self.facts.covers(ref, current) for ref in any_of):
-                        missing.extend(f"position:{ref}" for ref in any_of)
+                    elif any_of or any_tag:
+                        matched = any_of and any(self.facts.covers(ref, current) for ref in any_of)
+                        matched = bool(matched or (any_tag and self.facts.position_has_tag(current, str(any_tag))))
+                        if not matched:
+                            missing.extend(f"position:{ref}" for ref in any_of)
+                            if any_tag:
+                                missing.append(f"position_tag:{any_tag}")
                 except Exception as exc:
                     missing.append(f"position:invalid:{exc}")
         for item_key, required in (requires.get("items") or {}).items():

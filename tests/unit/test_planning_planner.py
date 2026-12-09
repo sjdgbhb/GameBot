@@ -23,14 +23,14 @@ def _registry():
 
 
 def _abilities(registry, positions=None):
-    positions = positions or ["forest_city.fishing_spot", "menethil.fishing_spot"]
+    position_requires = {"any_tag": "fishing_spot"} if positions is None else {"any_of": positions}
     return AbilityRegistry.from_config(
         {
             "capabilities": {
                 "fishing_cast_once": {
                     "kind": "atomic",
                     "requires": {
-                        "position": {"any_of": positions},
+                        "position": position_requires,
                         "items": {"fishing_rod": 1},
                     },
                     "effects": {"progress": {"key": "fishing.cast", "amount": 1}},
@@ -92,6 +92,19 @@ def test_scroll_route_and_teleport_circle_are_used_when_walking_is_impossible():
     assert "teleport" in movement_kinds
     assert plan.steps[0].kind == "use_item"
     assert plan.steps[0].params["edge_ref"] == "forest_entrance_scroll"
+
+
+def test_any_tag_discovers_all_fishing_spot_candidates():
+    registry = _registry()
+    abilities = _abilities(registry)
+    state = _state("tavern.spawn", "fishing_rod", "forest_entrance_scroll", "menethil_scroll")
+
+    plan = DeterministicPlanner().plan(Goal("fishing.cast", "count", 2), registry, state, abilities)
+
+    comparison_positions = {
+        item["position"] for item in plan.explanations[0]["comparisons"] if item["capability"] == "fishing_cast_once"
+    }
+    assert comparison_positions == {"forest_city.fishing_spot", "menethil.fishing_spot"}
 
 
 def test_goal_spots_filter_positions_before_cost_selection():

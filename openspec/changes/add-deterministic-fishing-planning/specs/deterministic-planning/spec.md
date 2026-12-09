@@ -21,8 +21,13 @@
 
 #### Scenario: 注册合法能力
 
-- **WHEN** `fishing_cast_once` 声明需要位于鱼点并持有鱼竿，效果为抛竿次数加一
+- **WHEN** `fishing_cast_once` 声明需要位于带 `fishing_spot` 标签的位置并持有鱼竿，效果为抛竿次数加一
 - **THEN** 能力注册表接受该能力并可供规划器查询
+
+#### Scenario: 位置标签解析为候选锚点
+
+- **WHEN** 能力位置前置声明 `any_tag: fishing_spot` 且世界模型包含多个带该标签的锚点
+- **THEN** 规划器把这些锚点都作为候选位置，而不要求能力配置重复列出具体锚点
 
 #### Scenario: 拒绝非法能力
 

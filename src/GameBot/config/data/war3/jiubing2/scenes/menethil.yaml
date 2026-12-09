@@ -46,6 +46,7 @@ this:
     fishing_spot:
       name: 米奈希尔钓鱼点
       desc: 米奈希尔钓鱼点
+      tags: [fishing_spot]  # 语义标签：规划能力可按标签发现鱼点，不再逐项写死锚点
       mini_coords: [277,951]
       coords: [829,283]
   # ── 边：传送（trigger/walk_mode/time/to；圈的位置在同键锚点上） ──

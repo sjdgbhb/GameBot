@@ -14,6 +14,7 @@ this:
     fishing_spot:
       name: 鱼点
       desc: 森之城钓鱼点
+      tags: [fishing_spot]  # 语义标签：规划能力可按标签发现鱼点，不再逐项写死锚点
       mini_coords: [138, 961]
       coords: [945, 462]
     menethil_waygate:

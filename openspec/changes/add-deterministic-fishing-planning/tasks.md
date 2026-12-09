@@ -46,3 +46,9 @@
 - [x] 7.1 更新架构/任务/配置文档中关于规划模式、能力契约和钓鱼入口的说明；验证文档路径与实现一致
 - [x] 7.2 全量离线回归：`uv run pytest`、`uv run pytest tests/integration`、`uv run ruff check src tests`、`uv run python -m GameBot.config lint` 通过
 - [ ] 7.3 实机验证钓鱼垂直切片（需游戏窗口；先获用户确认）：从森之城可用鱼点完成目标次数自动停止，记录解释日志并人工评估
+
+## 8. 锚点语义标签
+
+- [x] 8.1 为世界模型锚点增加 `tags` schema、构建校验和按标签查询接口；验证非法标签与重复标签被拒绝
+- [x] 8.2 让钓鱼能力和规划/校验/执行链路支持 `requires.position.any_tag`；验证森之城和米奈希尔鱼点自动成为候选
+- [x] 8.3 为森之城和米奈希尔鱼点声明 `fishing_spot` 标签并同步配置 schema、文档和 OpenSpec；验证离线审阅与回归通过

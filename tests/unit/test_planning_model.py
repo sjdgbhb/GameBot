@@ -34,7 +34,7 @@ def _cfg():
                     "forest_city": {
                         "name": "森之城",
                         "layer": "ingame",
-                        "anchors": {"fishing_spot": {"name": "鱼点", "coords": [945, 462]}},
+                        "anchors": {"fishing_spot": {"name": "鱼点", "tags": ["fishing_spot"], "coords": [945, 462]}},
                     }
                 },
             }
@@ -117,6 +117,18 @@ def test_ability_registry_accepts_valid_capability_with_entity_references():
     ability = registry.get("fishing_cast_once")
     assert ability.kind == "atomic"
     assert ability.progress_effect("fishing.cast") == 1
+
+
+def test_ability_registry_accepts_and_rejects_position_tags():
+    raw = _planning_cfg()["capabilities"]
+    raw["fishing_cast_once"]["requires"]["position"] = {"any_tag": "fishing_spot"}
+    registry = AbilityRegistry.from_config({"capabilities": raw}, EntityRegistry(_cfg()))
+    assert registry.get("fishing_cast_once").requires["position"]["any_tag"] == "fishing_spot"
+
+    raw = _planning_cfg()["capabilities"]
+    raw["fishing_cast_once"]["requires"]["position"] = {"any_tag": "missing_tag"}
+    with pytest.raises(AbilityRegistryError, match="位置标签"):
+        AbilityRegistry.from_config({"capabilities": raw}, EntityRegistry(_cfg()))
 
 
 @pytest.mark.parametrize(

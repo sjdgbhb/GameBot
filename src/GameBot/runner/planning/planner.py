@@ -39,9 +39,13 @@ class DeterministicPlanner(Planner):
             if missing:
                 diagnostics.append(PlanningDiagnostic(f"能力 {ability.key} 物品前置不满足", tuple(missing)))
                 continue
-            required_positions = self._required_positions(ability.requires)
+            position_requires = ability.requires.get("position") or {}
+            has_position_requirement = bool(
+                position_requires.get("at") or position_requires.get("any_of") or position_requires.get("any_tag")
+            )
+            required_positions = self._required_positions(ability.requires, facts)
             positions = self._filter_goal_positions(goal, required_positions)
-            if required_positions and not positions:
+            if has_position_requirement and not positions:
                 diagnostics.append(
                     PlanningDiagnostic(
                         f"目标 {goal.key} 的可用位置不包含能力 {ability.key} 要求的任何位置",
@@ -97,17 +101,19 @@ class DeterministicPlanner(Planner):
         raise PlanningError(message, diagnostics)
 
     @staticmethod
-    def _required_positions(requires: dict) -> list:
+    def _required_positions(requires: dict, facts=None) -> list:
         position = requires.get("position") or {}
         refs = []
         if position.get("at"):
             refs.append(position["at"])
         refs.extend(position.get("any_of") or [])
+        if position.get("any_tag") and facts is not None:
+            refs.extend(facts.position_refs_with_tag(str(position["any_tag"])))
         return list(dict.fromkeys(str(ref) for ref in refs))
 
     @staticmethod
     def _filter_goal_positions(goal: Goal, positions: list) -> list:
-        """按目标 params.spots 限定可用位置；未声明 spots 时不额外限制。"""
+        """按目标显式 spots 白名单限定可用位置；未声明时不额外限制。"""
 
         spots = [str(ref) for ref in ((goal.params or {}).get("spots") or [])]
         if not spots:

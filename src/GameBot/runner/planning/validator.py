@@ -41,6 +41,12 @@ class PlanValidator:
         if position.get("at"):
             refs.append(position["at"])
         refs.extend(position.get("any_of") or [])
+        if facts is not None and position.get("any_tag"):
+            tag_refs = facts.position_refs_with_tag(str(position["any_tag"]))
+            if not tag_refs:
+                missing.append(f"步骤 {step.index} 位置标签 {position['any_tag']!r} 无效或缺失")
+            refs.extend(tag_refs)
+        refs = list(dict.fromkeys(str(ref) for ref in refs))
         if facts is not None:
             for ref in refs:
                 try:

@@ -104,6 +104,7 @@ class Anchor:
     mini_coords: Optional[tuple] = None
     coords: Optional[tuple] = None
     walk_offset: Optional[tuple] = None
+    tags: tuple = ()  # 语义标签（如 fishing_spot），供能力/目标按类型查询位置
 
 
 @dataclass(frozen=True)
@@ -248,6 +249,19 @@ def _check_aliases(raw, what: str) -> tuple:
     if not isinstance(raw, list):
         raise EntityRegistryError(f"{what} 的 aliases 须为字符串列表，收到 {raw!r}")
     return tuple(_check_name(a, f"{what} 的别名") for a in raw)
+
+
+def _check_tags(raw, what: str) -> tuple:
+    """锚点语义标签校验：ASCII 小写下划线列表，重复标签报错。"""
+
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise EntityRegistryError(f"{what} 的 tags 须为字符串列表，收到 {raw!r}")
+    tags = tuple(_check_id(tag, f"{what} 的 tag") for tag in raw)
+    if len(set(tags)) != len(tags):
+        raise EntityRegistryError(f"{what} 的 tags 存在重复项: {raw!r}")
+    return tags
 
 
 def _check_coords(raw, what: str) -> Optional[tuple]:
@@ -536,6 +550,7 @@ class EntityRegistry:
                     fields["mini_coords"],
                     fields["coords"],
                     fields["walk_offset"],
+                    _check_tags(acfg.get("tags"), awhat),
                 )
                 index.add((anchor.id, anchor.name, *anchor.aliases), anchor, awhat)
                 anchors.append(anchor)
@@ -1158,6 +1173,25 @@ class EntityRegistry:
         if st.kind != "anchor":
             raise EntityRegistryError(f"'{state}' 不是具体位置")
         return self.scenes[st.area].anchor(st.anchor)
+
+    def position_refs_with_tag(self, tag: str) -> list:
+        """返回带指定语义标签的具体位置引用（`<场景>.<锚点>`，稳定排序）。"""
+
+        refs = []
+        for scene in self.scenes.values():
+            for anchor in scene.anchors:
+                if tag in anchor.tags:
+                    refs.append(f"{scene.id}.{anchor.id}")
+        return sorted(refs)
+
+    def position_has_tag(self, position: Union[str, State], tag: str) -> bool:
+        """具体位置是否带指定语义标签；区域/层级位置返回 False。"""
+
+        try:
+            anchor = self.anchor(position)
+        except EntityRegistryError:
+            return False
+        return tag in (anchor.tags or ())
 
     def landing(self, item_ref: Union[str, int]) -> Optional[State]:
         """物品落点状态；无 landing 返回 None，落点场景不在闭包时报错。"""

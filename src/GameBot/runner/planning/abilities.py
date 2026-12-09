@@ -109,6 +109,13 @@ class AbilityRegistry:
         refs.extend(position.get("any_of") or [])
         return [str(ref) for ref in refs]
 
+    @staticmethod
+    def _position_tags(requires: dict) -> list:
+        position = requires.get("position")
+        if not isinstance(position, dict) or not position.get("any_tag"):
+            return []
+        return [str(position["any_tag"])]
+
     @classmethod
     def _validate_position_requires(cls, key: str, requires: dict, entity_registry: Optional[object]) -> None:
         refs = cls._position_refs(requires)
@@ -118,6 +125,9 @@ class AbilityRegistry:
                     entity_registry.parse_state(ref)
                 except Exception as exc:
                     raise AbilityRegistryError(f"能力 {key} 引用不存在的位置 {ref}: {exc}") from exc
+        for tag in cls._position_tags(requires):
+            if entity_registry is not None and not entity_registry.position_refs_with_tag(tag):
+                raise AbilityRegistryError(f"能力 {key} 引用不存在的位置标签 {tag!r}")
 
     @staticmethod
     def _validate_item_requires(key: str, requires: dict, entity_registry: Optional[object]) -> None:

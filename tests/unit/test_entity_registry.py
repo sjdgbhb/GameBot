@@ -95,7 +95,7 @@ SCENES = {
         "name": "森之城",
         "layer": "ingame",
         "anchors": {
-            "fishing_spot": {"name": "鱼点", "desc": "森之城钓鱼点", "mini_coords": [138, 961], "coords": [945, 462]},
+            "fishing_spot": {"name": "鱼点", "desc": "森之城钓鱼点", "tags": ["fishing_spot"], "mini_coords": [138, 961], "coords": [945, 462]},
             "diana": {
                 "name": "狄安娜",
                 "desc": "月之女祭司狄安娜",
@@ -1170,3 +1170,25 @@ class TestWorkTracks:
         assert "作业轨迹 demo" in text
         assert "作业轨迹：点位顺序（不用于寻路）" in text
         assert all(not isinstance(edge.payload, type(reg.work_tracks["demo"])) for edge in reg.navigation_edges)
+
+
+def test_anchor_tags_are_exposed_and_queryable(reg):
+    assert reg.anchor("forest_city.fishing_spot").tags == ("fishing_spot",)
+    assert reg.position_refs_with_tag("fishing_spot") == ["forest_city.fishing_spot"]
+    assert reg.position_has_tag("forest_city.fishing_spot", "fishing_spot")
+    assert not reg.position_has_tag("forest_city.diana", "fishing_spot")
+    assert not reg.position_has_tag("forest_city.*", "fishing_spot")
+
+
+def test_anchor_tags_reject_invalid_values():
+    cfg = make_cfg()
+    cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["anchors"]["fishing_spot"]["tags"] = ["bad-tag"]
+    with pytest.raises(EntityRegistryError, match="非法"):
+        EntityRegistry.from_cfg(cfg)
+
+
+def test_anchor_tags_reject_duplicate_values():
+    cfg = make_cfg()
+    cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["anchors"]["fishing_spot"]["tags"] = ["fishing_spot", "fishing_spot"]
+    with pytest.raises(EntityRegistryError, match="重复"):
+        EntityRegistry.from_cfg(cfg)

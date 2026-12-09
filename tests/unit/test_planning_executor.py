@@ -95,6 +95,37 @@ def test_execution_loop_pauses_when_position_precondition_no_longer_matches():
     handler.execute.assert_not_called()
 
 
+def test_execution_loop_checks_position_tag_requirements():
+    facts = MagicMock()
+    facts.position_has_tag.return_value = False
+    state = _loop_state(position="forest_city.diana")
+    handler = MagicMock()
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+    step = _step(1, requires={"position": {"any_tag": "fishing_spot"}})
+
+    report = loop.execute(_plan([step]))
+
+    assert report.status == "paused"
+    assert "position_tag:fishing_spot" in report.missing
+    handler.execute.assert_not_called()
+
+
+def test_execution_loop_accepts_position_tag_match():
+    facts = MagicMock()
+    facts.position_has_tag.return_value = True
+    state = _loop_state(position="menethil.fishing_spot")
+    handler = MagicMock()
+    handler.execute.return_value = ExecutionResult(RESULT_SUCCESS, (Observation("progress", "fishing.cast", 1),))
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+    step = _step(1, requires={"position": {"any_tag": "fishing_spot"}})
+
+    report = loop.execute(_plan([step]))
+
+    assert report.status == "completed"
+    facts.position_has_tag.assert_called_once_with("menethil.fishing_spot", "fishing_spot")
+    handler.execute.assert_called_once()
+
+
 def test_execution_loop_pauses_on_uncertain_result():
     facts = MagicMock()
     state = _loop_state()

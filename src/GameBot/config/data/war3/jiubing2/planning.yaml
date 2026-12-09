@@ -19,12 +19,8 @@ this:
       # 目标次数。想改成抛竿 100 次时，直接把这里改成 100；
       # 若要同时保留多套目标，可新增另一个不带次数含义的目标 key 并修改 execution.goal。
       target: 50
-      params:
-        # 本目标允许使用的鱼点。规划器会把它与能力要求的鱼点取交集，
-        # 再从可用鱼点中选择总代价最低的位置。
-        spots:
-          - forest_city.fishing_spot
-          - menethil.fishing_spot
+      # 本目标不限定具体鱼点：候选位置完全由能力 requires.position.any_tag 按世界模型标签发现。
+      # 只有某个目标想额外缩小范围时，才可选声明 params.spots 显式白名单。
   # 能力契约
   capabilities:
     # capabilities 描述“动作契约”：执行前要满足什么、成功后推进什么、
@@ -35,10 +31,9 @@ this:
       description: 单次抛竿、等待中钩、收竿并观测结果
       requires:
         position:
-          # 英雄当前位置必须属于任一鱼点范围/锚点，能力才允许执行。
-          any_of:
-            - forest_city.fishing_spot
-            - menethil.fishing_spot
+          # 英雄当前位置必须是带 fishing_spot 语义标签的锚点，能力才允许执行。
+          # 标签事实来自各场景 anchors.<锚点>.tags，不在此重复写死鱼点列表。
+          any_tag: fishing_spot
         items:
           # 当前记账背包中至少要有 1 个鱼竿；物品 key 来自 jiubing2.yaml 的物品表。
           fishing_rod: 1
