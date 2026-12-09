@@ -94,6 +94,30 @@ def test_scroll_route_and_teleport_circle_are_used_when_walking_is_impossible():
     assert plan.steps[0].params["edge_ref"] == "forest_entrance_scroll"
 
 
+def test_goal_spots_filter_positions_before_cost_selection():
+    registry = _registry()
+    abilities = _abilities(registry)
+    state = _state("tavern.spawn", "fishing_rod", "forest_entrance_scroll", "menethil_scroll")
+    goal = Goal("fishing.cast", "count", 2, params={"spots": ["forest_city.fishing_spot"]})
+
+    plan = DeterministicPlanner().plan(goal, registry, state, abilities)
+
+    item_refs = [step.params.get("edge_ref") for step in plan.steps if step.kind == "use_item"]
+    assert "forest_entrance_scroll" in item_refs
+    assert "menethil_scroll" not in item_refs
+
+
+def test_goal_spots_without_intersection_is_explicitly_unsolvable():
+    registry = _registry()
+    abilities = _abilities(registry)
+    state = _state("tavern.spawn", "fishing_rod", "forest_entrance_scroll")
+    goal = Goal("fishing.cast", "count", 2, params={"spots": ["forest_city.diana"]})
+
+    with pytest.raises(PlanningError) as exc:
+        DeterministicPlanner().plan(goal, registry, state, abilities)
+    assert "可用位置不包含能力" in str(exc.value.diagnostics[0].message)
+
+
 def test_missing_travel_item_produces_diagnostic_instead_of_plan():
     registry = _registry()
     abilities = _abilities(registry)

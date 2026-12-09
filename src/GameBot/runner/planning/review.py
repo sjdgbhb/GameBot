@@ -35,10 +35,14 @@ def build_review_state(position: str, item_keys, player: str, instance: str) -> 
     return state
 
 
-def generate_plan_review(config_name: str, goal_name: str, position: str, extra_items=(), player="offline", instance="review") -> dict:
+def generate_plan_review(config_name: str, goal_name=None, position: str = "", extra_items=(), player="offline", instance="review") -> dict:
     """从真实配置闭包生成候选计划审阅数据；不触碰窗口或 dm_bridge。"""
     cfg = config.load_task(config_name)
     planning = cfg.get("war3", {}).get("jiubing2", {}).get("planning") or {}
+    if goal_name is None:
+        goal_name = (planning.get("execution") or {}).get("goal")
+    if not goal_name:
+        raise ValueError("未指定规划目标，且 planning.execution.goal 未配置")
     raw_goal = (planning.get("goals") or {}).get(goal_name)
     if raw_goal is None:
         raise ValueError(f"目标不存在: {goal_name}")

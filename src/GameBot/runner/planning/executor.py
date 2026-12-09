@@ -197,7 +197,9 @@ class FishingPlanningTask:
         return self.state
 
     def build_plan(self) -> CandidatePlan:
-        execution_goal = self.execution_cfg.get("goal", "fishing_cast_50")
+        execution_goal = self.execution_cfg.get("goal")
+        if not execution_goal:
+            raise ValueError("planning.execution.goal 未配置")
         raw_goal = (self.planning_cfg.get("goals") or {}).get(execution_goal)
         if raw_goal is None:
             raise ValueError(f"规划目标不存在: {execution_goal}")

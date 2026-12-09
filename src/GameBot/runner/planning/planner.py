@@ -39,7 +39,16 @@ class DeterministicPlanner(Planner):
             if missing:
                 diagnostics.append(PlanningDiagnostic(f"能力 {ability.key} 物品前置不满足", tuple(missing)))
                 continue
-            positions = self._required_positions(ability.requires)
+            required_positions = self._required_positions(ability.requires)
+            positions = self._filter_goal_positions(goal, required_positions)
+            if required_positions and not positions:
+                diagnostics.append(
+                    PlanningDiagnostic(
+                        f"目标 {goal.key} 的可用位置不包含能力 {ability.key} 要求的任何位置",
+                        tuple(f"position:{ref}" for ref in required_positions),
+                    )
+                )
+                continue
             if not positions:
                 built = self._build_for_position(goal, ability, None, [], 0.0, state)
                 comparisons.append({"capability": ability.key, "position": None, "movement_cost": 0.0, "total_cost": built.total_cost})
@@ -95,6 +104,16 @@ class DeterministicPlanner(Planner):
             refs.append(position["at"])
         refs.extend(position.get("any_of") or [])
         return list(dict.fromkeys(str(ref) for ref in refs))
+
+    @staticmethod
+    def _filter_goal_positions(goal: Goal, positions: list) -> list:
+        """按目标 params.spots 限定可用位置；未声明 spots 时不额外限制。"""
+
+        spots = [str(ref) for ref in ((goal.params or {}).get("spots") or [])]
+        if not spots:
+            return positions
+        allowed = set(spots)
+        return [position for position in positions if position in allowed]
 
     @staticmethod
     def _missing_items(requires: dict, state: RuntimeState, facts=None) -> list:
