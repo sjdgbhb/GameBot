@@ -630,7 +630,7 @@ class TestAtomicLoopTaskClosePopup(unittest.TestCase):
 
         task._close_popup(None)
 
-        task.dm.key_press_char.assert_called_once_with("Escape")
+        task.dm.key_press_char.assert_called_once_with("esc")
         task.dm.move_to.assert_not_called()
         task.dm.left_click.assert_not_called()
 
@@ -659,7 +659,7 @@ class TestAtomicLoopTaskClosePopup(unittest.TestCase):
 
         task._close_popup((0, 0))
 
-        task.dm.key_press_char.assert_called_once_with("Escape")
+        task.dm.key_press_char.assert_called_once_with("esc")
 
 
 class TestEndlessTaskDoKK(unittest.TestCase):
