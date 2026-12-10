@@ -203,19 +203,22 @@ def test_fishing_planning_task_lifecycle_order_with_mocks():
     task.build_plan = MagicMock(return_value=_plan([_step(1)]))
 
     cm = MagicMock()
-    cm.__enter__.side_effect=lambda: events.append("bind_enter")
-    cm.__exit__.side_effect=lambda *args: events.append("bind_exit")
+    cm.__enter__.side_effect = lambda: events.append("bind_enter")
+    cm.__exit__.side_effect = lambda *args: events.append("bind_exit")
 
     def bind_window(*args, **kwargs):
         events.append("bind_call")
         return cm
 
     dm.bind_window.side_effect = bind_window
-    ocr.start.side_effect=lambda: events.append("ocr_start")
+    ocr.start.side_effect = lambda: events.append("ocr_start")
     handler = MagicMock()
-    handler.execute.side_effect=lambda *args: events.append("execute") or ExecutionResult(
-        RESULT_SUCCESS,
-        (Observation("progress", "fishing.cast", 1),),
+    handler.execute.side_effect = lambda *args: (
+        events.append("execute")
+        or ExecutionResult(
+            RESULT_SUCCESS,
+            (Observation("progress", "fishing.cast", 1),),
+        )
     )
     task._build_handlers = MagicMock(
         return_value={"fishing_cast_once": handler, "use_item": handler, "move_edge": handler}
@@ -234,6 +237,7 @@ def test_executor_module_owns_lifecycle_but_not_dm_bridge_environment():
     assert "bind_window" in source
     assert ".venv-dm" not in source
     assert "pip install" not in source
+
 
 def test_manual_position_override_generates_fishing_only_plan_without_travel_steps():
     cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")

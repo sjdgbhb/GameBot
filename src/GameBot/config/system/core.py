@@ -486,11 +486,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
                 opportunity = node.get("opportunity") or {}
                 atomic_key = opportunity.get("atomic_task")
                 atomic_cfg = (
-                    config.get("war3", {})
-                    .get("jiubing2", {})
-                    .get("tasks", {})
-                    .get("atomic", {})
-                    .get(atomic_key, {})
+                    config.get("war3", {}).get("jiubing2", {}).get("tasks", {}).get("atomic", {}).get(atomic_key, {})
                 )
                 return_anchor = atomic_cfg.get("npc_anchor")
                 scene = transfer.get("scene")
@@ -513,7 +509,9 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
                         f"{path}.movement_transfer: 缺少移动事实 {outbound_ref!r}/{return_ref!r}：{e}"
                     ) from None
                 if len(outbound.points) != 1 or len(returning.points) != 1:
-                    raise ConfigurationError(f"{path}.movement_transfer: 移动事实 {outbound_ref}/{return_ref} 必须可解析为单走点")
+                    raise ConfigurationError(
+                        f"{path}.movement_transfer: 移动事实 {outbound_ref}/{return_ref} 必须可解析为单走点"
+                    )
                 node["points"] = [copy.deepcopy(outbound.points[0].data), copy.deepcopy(returning.points[0].data)]
                 self._prov_mark(prov, f"{path}.points", "<派生:movement_transfer移动事实>")
 
@@ -529,9 +527,7 @@ class Config(ConfigLoaderMixin, ConfigResolverMixin, ConfigBuilderMixin):
                 route_content = self._load_execution_route_content(route_id, path, conn=conn, user_routes=user_routes)
                 raw_points = route_content["points"]
                 uses_anchor = any(isinstance(pt, dict) and "anchor" in pt for pt in raw_points)
-                uses_inline = any(
-                    isinstance(pt, dict) and ("coords" in pt or "mini_coords" in pt) for pt in raw_points
-                )
+                uses_inline = any(isinstance(pt, dict) and ("coords" in pt or "mini_coords" in pt) for pt in raw_points)
                 if uses_anchor:
                     # 新作业轨迹格式：存储层只写 anchor/offset；注入运行节点时才由锚点派生坐标。
                     if uses_inline:

@@ -17,7 +17,9 @@ class ExplainLog:
         return event
 
     def capability_selected(self, capability: str, reason: str, comparisons=None):
-        return self.record("capability_selected", capability=capability, reason=reason, comparisons=list(comparisons or []))
+        return self.record(
+            "capability_selected", capability=capability, reason=reason, comparisons=list(comparisons or [])
+        )
 
     def missing(self, message: str, missing=None):
         return self.record("missing", message=message, missing=list(missing or []))

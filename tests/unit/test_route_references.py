@@ -206,7 +206,11 @@ class TestRouteReferences(unittest.TestCase):
                 "user_route",
                 "用户路线",
                 "execution",
-                {"scene": "test_scene", "purpose": "test", "points": [{"desc": "用户点", "anchor": "test_scene.p1", "offset": [-1, -2], "time": 1}]},
+                {
+                    "scene": "test_scene",
+                    "purpose": "test",
+                    "points": [{"desc": "用户点", "anchor": "test_scene.p1", "offset": [-1, -2], "time": 1}],
+                },
             )
             cfg, _prov, _events = load_task_with_profile(
                 "war3.jiubing2.tasks.others.t9",
@@ -229,13 +233,21 @@ class TestRouteReferences(unittest.TestCase):
             "snapshot_route",
             "快照路线",
             "execution",
-            {"scene": "test_scene", "purpose": "test", "points": [{"desc": "启动时点位", "anchor": "test_scene.p1", "offset": [-1, -2]}]},
+            {
+                "scene": "test_scene",
+                "purpose": "test",
+                "points": [{"desc": "启动时点位", "anchor": "test_scene.p1", "offset": [-1, -2]}],
+            },
         )
         self.cfg.set_user_context(conn=conn, patches=[])
         update_route(
             conn,
             "snapshot_route",
-            content={"scene": "test_scene", "purpose": "test", "points": [{"desc": "运行后改动", "anchor": "test_scene.p3", "offset": [0, 0]}]},
+            content={
+                "scene": "test_scene",
+                "purpose": "test",
+                "points": [{"desc": "运行后改动", "anchor": "test_scene.p3", "offset": [0, 0]}],
+            },
         )
         conn.close()
 
@@ -252,7 +264,11 @@ class TestRouteReferences(unittest.TestCase):
             "patched_user_route",
             "补丁用户路线",
             "execution",
-            {"scene": "test_scene", "purpose": "test", "points": [{"desc": "补丁用户点", "anchor": "test_scene.p1", "offset": [2, 3]}]},
+            {
+                "scene": "test_scene",
+                "purpose": "test",
+                "points": [{"desc": "补丁用户点", "anchor": "test_scene.p1", "offset": [2, 3]}],
+            },
         )
         self.cfg.set_user_context(
             conn=conn,

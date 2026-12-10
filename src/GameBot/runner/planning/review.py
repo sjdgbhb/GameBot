@@ -35,7 +35,9 @@ def build_review_state(position: str, item_keys, player: str, instance: str) -> 
     return state
 
 
-def generate_plan_review(config_name: str, goal_name=None, position: str = "", extra_items=(), player="offline", instance="review") -> dict:
+def generate_plan_review(
+    config_name: str, goal_name=None, position: str = "", extra_items=(), player="offline", instance="review"
+) -> dict:
     """从真实配置闭包生成候选计划审阅数据；不触碰窗口或 dm_bridge。"""
     cfg = config.load_task(config_name)
     planning = cfg.get("war3", {}).get("jiubing2", {}).get("planning") or {}
@@ -100,7 +102,11 @@ def generate_plan_review(config_name: str, goal_name=None, position: str = "", e
 
 def render_review_text(review: dict) -> str:
     """渲染人类可读审阅摘要；重复能力步骤压缩展示次数。"""
-    lines = [f"目标: {review['goal']}", f"当前位置: {review['position']}", f"持有物品: {', '.join(review.get('items') or []) or '<无>'}"]
+    lines = [
+        f"目标: {review['goal']}",
+        f"当前位置: {review['position']}",
+        f"持有物品: {', '.join(review.get('items') or []) or '<无>'}",
+    ]
     if not review.get("steps"):
         lines.append("候选计划: 无")
     else:
@@ -117,7 +123,9 @@ def render_review_text(review: dict) -> str:
         for step in grouped:
             suffix = f" × {step['count']}" if step["count"] > 1 else ""
             destination = f" → {step['params'].get('to')}" if step.get("params", {}).get("to") else ""
-            lines.append(f"  {step['index']}. [{step['kind']}] {step['capability']}{suffix}{destination}，代价 {step['cost']}s，风险 {step['risk']}")
+            lines.append(
+                f"  {step['index']}. [{step['kind']}] {step['capability']}{suffix}{destination}，代价 {step['cost']}s，风险 {step['risk']}"
+            )
     for row in review.get("diagnostics") or []:
         missing = f"（缺项: {', '.join(row.get('missing') or [])}）" if row.get("missing") else ""
         lines.append(f"诊断: {row.get('message')}{missing}")

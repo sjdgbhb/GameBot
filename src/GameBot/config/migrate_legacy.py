@@ -346,7 +346,9 @@ def _legacy_point_to_anchor_refs(route_id: str, scene: str, points: list) -> tup
             if key in point:
                 anchor_payload[key] = point[key]
         facts.append((fact_id, anchor_payload))
-        new_point = {k: v for k, v in point.items() if k not in ("mini_coords", "coords", "walk_offset", "anchor", "offset")}
+        new_point = {
+            k: v for k, v in point.items() if k not in ("mini_coords", "coords", "walk_offset", "anchor", "offset")
+        }
         new_point["anchor"] = fact_id
         new_point["offset"] = [0, 0]
         converted.append(new_point)

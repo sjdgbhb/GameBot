@@ -176,7 +176,9 @@ class PaladinWindDragonTask(WindDragonTask):
         """回到起始位置：小地图切视角 → 走到裂隙附近锚点。"""
         nearby = self._rift_nearby
         if not nearby:
-            logger.warning("未找到风神殿裂隙附近锚点（scenes.wind_god_temple.anchors.wind_phantom_rift_nearby），跳过走位")
+            logger.warning(
+                "未找到风神殿裂隙附近锚点（scenes.wind_god_temple.anchors.wind_phantom_rift_nearby），跳过走位"
+            )
             return
         self._reselect_hero()
         approach = self.cfg.get("approach", {})

@@ -32,7 +32,9 @@ class PlanValidator:
                 self._check_requires(step, step.requires or ability.requires, facts, errors, missing)
             else:
                 self._check_requires(step, step.requires, facts, errors, missing)
-        return PlanValidationResult(valid=not errors and not missing, errors=tuple(errors), missing=tuple(missing), risk=plan.max_risk)
+        return PlanValidationResult(
+            valid=not errors and not missing, errors=tuple(errors), missing=tuple(missing), risk=plan.max_risk
+        )
 
     @staticmethod
     def _check_requires(step, requires: dict, facts, errors: list, missing: list) -> None:
@@ -57,7 +59,7 @@ class PlanValidator:
                             missing.append(f"步骤 {step.index} 位置 {ref} 缺少坐标事实")
                 except Exception as exc:
                     missing.append(f"步骤 {step.index} 位置 {ref} 无效或缺失: {exc}")
-        for item_key in ((requires or {}).get("items") or {}):
+        for item_key in (requires or {}).get("items") or {}:
             if facts is not None:
                 try:
                     facts.items.item(item_key)

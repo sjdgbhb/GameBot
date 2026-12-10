@@ -68,8 +68,12 @@ def main():
     startup_trace = StartupTrace.from_env()
     startup_trace.mark("imports_done")
     if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
-        print("用法: python -m GameBot.runner.tasks.war3.jiubing2.others.fishing_planning --profile <方案名或id> [--position <位置状态> | --at-tag <位置标签>]")
-        print("示例: 已在鱼点启动时可加 --at-tag fishing_spot；若知道具体锚点，也可加 --position forest_city.fishing_spot")
+        print(
+            "用法: python -m GameBot.runner.tasks.war3.jiubing2.others.fishing_planning --profile <方案名或id> [--position <位置状态> | --at-tag <位置标签>]"
+        )
+        print(
+            "示例: 已在鱼点启动时可加 --at-tag fishing_spot；若知道具体锚点，也可加 --position forest_city.fishing_spot"
+        )
         sys.exit(0)
     try:
         initial_position, initial_position_tag, entry_argv = split_launch_position_args(sys.argv[1:])

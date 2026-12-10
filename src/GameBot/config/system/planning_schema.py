@@ -175,7 +175,11 @@ def validate_planning_config(cfg: dict) -> list:
         progress = effects.get("progress")
         if not isinstance(progress, dict) or not progress.get("key"):
             errors.append(f"{path}.effects.progress: 必须包含非空 key")
-        elif not isinstance(progress.get("amount"), int) or isinstance(progress.get("amount"), bool) or progress.get("amount") == 0:
+        elif (
+            not isinstance(progress.get("amount"), int)
+            or isinstance(progress.get("amount"), bool)
+            or progress.get("amount") == 0
+        ):
             errors.append(f"{path}.effects.progress.amount: 必须是非零整数")
 
         cost = raw.get("cost") if isinstance(raw.get("cost"), dict) else {}

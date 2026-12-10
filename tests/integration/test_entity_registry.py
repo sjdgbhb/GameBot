@@ -35,7 +35,9 @@ def test_load_all_parses_each_scene_yaml_at_most_once(monkeypatch):
     monkeypatch.setattr(yaml_io, "_load_yaml_uncached", counting_loader)
     EntityRegistry.load_all()
 
-    scenes_dir = (Path(__file__).parent.parent.parent / "src" / "GameBot" / "config" / "data" / "war3" / "jiubing2" / "scenes").resolve()
+    scenes_dir = (
+        Path(__file__).parent.parent.parent / "src" / "GameBot" / "config" / "data" / "war3" / "jiubing2" / "scenes"
+    ).resolve()
     scene_counts = {path.name: counts.get(path.resolve(), 0) for path in scenes_dir.glob("*.yaml")}
     assert scene_counts
     assert max(scene_counts.values()) <= 1

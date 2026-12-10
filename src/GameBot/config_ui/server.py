@@ -262,11 +262,7 @@ def validate_route_content(route_type: str, content) -> None:
             if not isinstance(anchor, str) or "." not in anchor:
                 raise HTTPException(422, f"作业轨迹 points[{i}].anchor 必须是 '<场景>.<锚点>' 引用")
             offset = point.get("offset", [0, 0])
-            if (
-                not isinstance(offset, list)
-                or len(offset) != 2
-                or not all(isinstance(v, (int, float)) for v in offset)
-            ):
+            if not isinstance(offset, list) or len(offset) != 2 or not all(isinstance(v, (int, float)) for v in offset):
                 raise HTTPException(422, f"作业轨迹 points[{i}].offset 必须是 [x, y] 数字偏移")
             for action in point.get("actions") or []:
                 if isinstance(action, dict) and any(k in action for k in ("coords", "mini_coords", "target_coords")):

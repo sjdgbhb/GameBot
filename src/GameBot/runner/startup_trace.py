@@ -44,7 +44,9 @@ class StartupTrace:
         self._stage_names: set[str] = set()
 
     @classmethod
-    def from_env(cls, environ: Optional[Mapping[str, str]] = None, env_var: str = "GAMEBOT_LAUNCH_TS") -> "StartupTrace":
+    def from_env(
+        cls, environ: Optional[Mapping[str, str]] = None, env_var: str = "GAMEBOT_LAUNCH_TS"
+    ) -> "StartupTrace":
         """从 launcher 注入的环境变量读取 launch 零点；缺失/非法时回退到当前时间。"""
         environ = os.environ if environ is None else environ
         raw = environ.get(env_var)

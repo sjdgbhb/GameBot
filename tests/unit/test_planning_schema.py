@@ -63,8 +63,14 @@ def test_planning_schema_accepts_valid_yaml_shape():
     "mutate, fragment",
     [
         (lambda p: p["goals"]["fishing_cast_count"].update({"target": 0}), "target"),
-        (lambda p: p["goals"]["fishing_cast_count"]["params"].update({"spots": ["forest_city.missing"]}), "不存在的位置"),
-        (lambda p: p["capabilities"]["fishing_cast_once"]["requires"]["items"].update({"missing_item": 1}), "不存在的物品"),
+        (
+            lambda p: p["goals"]["fishing_cast_count"]["params"].update({"spots": ["forest_city.missing"]}),
+            "不存在的位置",
+        ),
+        (
+            lambda p: p["capabilities"]["fishing_cast_once"]["requires"]["items"].update({"missing_item": 1}),
+            "不存在的物品",
+        ),
         (lambda p: p["capabilities"]["fishing_cast_once"].pop("effects"), "effects"),
         (lambda p: p["rules"]["fishing_cast_progress"].update({"capability": "missing"}), "不存在的能力"),
     ],

@@ -25,7 +25,9 @@ class PlanningError(ValueError):
 class Planner:
     """可替换规划器接口。"""
 
-    def plan(self, goal: Goal, facts, state: RuntimeState, abilities: AbilityRegistry) -> CandidatePlan:  # pragma: no cover
+    def plan(
+        self, goal: Goal, facts, state: RuntimeState, abilities: AbilityRegistry
+    ) -> CandidatePlan:  # pragma: no cover
         raise NotImplementedError
 
 
@@ -63,7 +65,9 @@ class DeterministicPlanner(Planner):
                 continue
             if not positions:
                 built = self._build_for_position(goal, ability, None, [], 0.0, state)
-                comparisons.append({"capability": ability.key, "position": None, "movement_cost": 0.0, "total_cost": built.total_cost})
+                comparisons.append(
+                    {"capability": ability.key, "position": None, "movement_cost": 0.0, "total_cost": built.total_cost}
+                )
                 if best is None or built.total_cost < best.total_cost:
                     best = built
                 continue
@@ -71,7 +75,11 @@ class DeterministicPlanner(Planner):
                 try:
                     path_edges, movement_cost = self._movement_to(position, facts, state, position_requires)
                 except Exception as exc:
-                    diagnostics.append(PlanningDiagnostic(f"能力 {ability.key} 无法补齐位置 {position}: {exc}", (f"position:{position}",)))
+                    diagnostics.append(
+                        PlanningDiagnostic(
+                            f"能力 {ability.key} 无法补齐位置 {position}: {exc}", (f"position:{position}",)
+                        )
+                    )
                     continue
                 built = self._build_for_position(goal, ability, position, path_edges, movement_cost, state)
                 comparisons.append(
@@ -90,7 +98,12 @@ class DeterministicPlanner(Planner):
             all_missing = []
             for diagnostic in diagnostics:
                 all_missing.extend(diagnostic.missing)
-            return self._fail(goal, "无可行候选计划", diagnostics or (PlanningDiagnostic("无可用能力方案", tuple(all_missing))), tuple(all_missing))
+            return self._fail(
+                goal,
+                "无可行候选计划",
+                diagnostics or (PlanningDiagnostic("无可用能力方案", tuple(all_missing))),
+                tuple(all_missing),
+            )
 
         explanations = [
             {
@@ -101,7 +114,13 @@ class DeterministicPlanner(Planner):
                 "reason": "选择总代价最低且前置可补齐的能力/位置组合",
             }
         ]
-        return CandidatePlan(goal=goal, steps=best.steps, total_cost=best.total_cost, explanations=tuple(explanations), diagnostics=tuple(diagnostics))
+        return CandidatePlan(
+            goal=goal,
+            steps=best.steps,
+            total_cost=best.total_cost,
+            explanations=tuple(explanations),
+            diagnostics=tuple(diagnostics),
+        )
 
     @staticmethod
     def _fail(goal: Goal, message: str, diagnostics=None, missing=()):
@@ -150,7 +169,9 @@ class DeterministicPlanner(Planner):
     def _movement_to(position: str, facts, state: RuntimeState, position_requires: Optional[dict] = None):
         current = state.position.value
         if not current:
-            raise PlanningError("当前位置未知，无法规划移动前置", (PlanningDiagnostic("当前位置未知", ("position:current",)),))
+            raise PlanningError(
+                "当前位置未知，无法规划移动前置", (PlanningDiagnostic("当前位置未知", ("position:current",)),)
+            )
         if semantic_position_satisfies(current, position_requires or {}):
             return [], 0.0
         if facts.covers(position, current):
@@ -169,7 +190,9 @@ class DeterministicPlanner(Planner):
         path = facts.find_path(current, position, allowed_items=allowed_items)
         return list(path.edges), float(path.time)
 
-    def _build_for_position(self, goal: Goal, ability, position: Optional[str], edges: list, movement_cost: float, state: RuntimeState):
+    def _build_for_position(
+        self, goal: Goal, ability, position: Optional[str], edges: list, movement_cost: float, state: RuntimeState
+    ):
         steps = []
         index = 1
         for edge in edges:

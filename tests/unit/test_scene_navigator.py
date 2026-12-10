@@ -161,7 +161,14 @@ def test_use_travel_item_selects_hero_before_item_hotkey():
     cfg = _cfg()
     ui = MagicMock()
     ui.get_skill_coords.return_value = (100, 200)
-    nav = SceneNavigator(MagicMock(), {"general_time": 0.01, "key_time": 0.01, "small_window_response_time": 0.01}, _hero(), cfg, MagicMock(), ui)
+    nav = SceneNavigator(
+        MagicMock(),
+        {"general_time": 0.01, "key_time": 0.01, "small_window_response_time": 0.01},
+        _hero(),
+        cfg,
+        MagicMock(),
+        ui,
+    )
     order = MagicMock()
     nav.dm = order.dm
     nav._war3 = order.war3
@@ -184,7 +191,12 @@ def test_use_travel_item_fast_use_sequence():
     ui = MagicMock()
     ui.get_skill_coords.return_value = (100, 200)
     nav = SceneNavigator(
-        MagicMock(), {"general_time": 0.01, "key_time": 0.01, "small_window_response_time": 0.01}, _hero(), cfg, MagicMock(), ui
+        MagicMock(),
+        {"general_time": 0.01, "key_time": 0.01, "small_window_response_time": 0.01},
+        _hero(),
+        cfg,
+        MagicMock(),
+        ui,
     )
     order = MagicMock()
     nav.dm = order.dm

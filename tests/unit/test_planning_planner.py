@@ -59,7 +59,9 @@ def test_planner_is_pure_offline_module():
             imports.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             imports.append(node.module or "")
-    assert not any(name == "pywin32" or name.startswith("win32com") or name.startswith("GameBot.runner.driver") for name in imports)
+    assert not any(
+        name == "pywin32" or name.startswith("win32com") or name.startswith("GameBot.runner.driver") for name in imports
+    )
 
 
 def test_count_goal_direct_walk_plan_contains_movement_and_50_casts():
@@ -151,7 +153,9 @@ def test_todo_or_incomplete_facts_are_excluded_and_diagnosed():
 
     with pytest.raises(PlanningError) as exc:
         DeterministicPlanner().plan(Goal("fishing.cast", "count", 50), registry, state, abilities)
-    assert "待实测" in str(exc.value.diagnostics[0].message) or any("无法补齐位置" in d.message for d in exc.value.diagnostics)
+    assert "待实测" in str(exc.value.diagnostics[0].message) or any(
+        "无法补齐位置" in d.message for d in exc.value.diagnostics
+    )
 
 
 def test_no_progress_ability_has_explicit_diagnostic():

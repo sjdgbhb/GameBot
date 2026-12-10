@@ -167,7 +167,9 @@ class RuntimeState:
         entry = self.inventory.get(item_key)
         return int(entry.value or 0) if entry is not None else 0
 
-    def set_cooldown(self, cooldown_key: str, ready_at: float, source: str = SOURCE_LEDGER, confidence: float = 1.0) -> None:
+    def set_cooldown(
+        self, cooldown_key: str, ready_at: float, source: str = SOURCE_LEDGER, confidence: float = 1.0
+    ) -> None:
         self.cooldowns[cooldown_key] = StateValue(float(ready_at), source, confidence)
 
     def cooldown_remaining(self, cooldown_key: str, now: Optional[float] = None) -> float:
@@ -244,7 +246,9 @@ def apply_execution_result(state: RuntimeState, result: ExecutionResult, capabil
             state.set_position(obs.value, SOURCE_MEASURED, obs.confidence)
         elif obs.type == "inventory_delta":
             item_key = obs.key
-            state.set_inventory(item_key, state.inventory_count(item_key) + int(obs.value), SOURCE_MEASURED, obs.confidence)
+            state.set_inventory(
+                item_key, state.inventory_count(item_key) + int(obs.value), SOURCE_MEASURED, obs.confidence
+            )
         elif obs.type == "inventory":
             state.set_inventory(obs.key, int(obs.value), SOURCE_MEASURED, obs.confidence)
         elif obs.type == "cooldown":

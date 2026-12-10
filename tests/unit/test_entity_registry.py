@@ -95,7 +95,13 @@ SCENES = {
         "name": "森之城",
         "layer": "ingame",
         "anchors": {
-            "fishing_spot": {"name": "鱼点", "desc": "森之城钓鱼点", "tags": ["fishing_spot"], "mini_coords": [138, 961], "coords": [945, 462]},
+            "fishing_spot": {
+                "name": "鱼点",
+                "desc": "森之城钓鱼点",
+                "tags": ["fishing_spot"],
+                "mini_coords": [138, 961],
+                "coords": [945, 462],
+            },
             "diana": {
                 "name": "狄安娜",
                 "desc": "月之女祭司狄安娜",
@@ -733,13 +739,17 @@ class TestNavigationGraph:
         return make_cfg(scenes=scenes)
 
     def test_bidirectional_route_expands_reverse(self):
-        reg = EntityRegistry.from_cfg(self._bidi_cfg({
-            "from": "forest_city.menethil_waygate",
-            "to": "forest_city.diana",
-            "bidirectional": True,
-            "time": 5,
-            "walk_mode": 2,
-        }))
+        reg = EntityRegistry.from_cfg(
+            self._bidi_cfg(
+                {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "bidirectional": True,
+                    "time": 5,
+                    "walk_mode": 2,
+                }
+            )
+        )
         rev = reg.movement_fact("forest_city.diana_to_menethil_waygate")
         assert str(rev.from_) == "forest_city.diana"
         assert str(rev.to) == "forest_city.menethil_waygate"
@@ -749,17 +759,21 @@ class TestNavigationGraph:
         assert any(getattr(e, "ref", None) == "forest_city.diana_to_menethil_waygate" for e in path.edges)
 
     def test_bidirectional_reverse_overrides(self):
-        reg = EntityRegistry.from_cfg(self._bidi_cfg({
-            "from": "forest_city.menethil_waygate",
-            "to": "forest_city.diana",
-            "bidirectional": True,
-            "time": 5,
-            "walk_mode": 2,
-            "to_offset": [10, 0],
-            "reverse_time": 8,
-            "reverse_walk_mode": 1,
-            "reverse_to_offset": [-20, 0],
-        }))
+        reg = EntityRegistry.from_cfg(
+            self._bidi_cfg(
+                {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "bidirectional": True,
+                    "time": 5,
+                    "walk_mode": 2,
+                    "to_offset": [10, 0],
+                    "reverse_time": 8,
+                    "reverse_walk_mode": 1,
+                    "reverse_to_offset": [-20, 0],
+                }
+            )
+        )
         rev = reg.movement_fact("forest_city.diana_to_menethil_waygate")
         assert rev.time == 8 and rev.walk_mode == 1
         # reverse_to_offset 生效：到达 menethil_waygate（coords [1326, 280]）加 x-20
@@ -769,38 +783,50 @@ class TestNavigationGraph:
         assert fwd.points[-1].data["coords"] == [946, 432]
 
     def test_bidirectional_forward_offset_not_carried_to_reverse(self):
-        reg = EntityRegistry.from_cfg(self._bidi_cfg({
-            "from": "forest_city.menethil_waygate",
-            "to": "forest_city.diana",
-            "bidirectional": True,
-            "time": 5,
-            "walk_mode": 2,
-            "to_offset": [10, 0],
-        }))
+        reg = EntityRegistry.from_cfg(
+            self._bidi_cfg(
+                {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "bidirectional": True,
+                    "time": 5,
+                    "walk_mode": 2,
+                    "to_offset": [10, 0],
+                }
+            )
+        )
         rev = reg.movement_fact("forest_city.diana_to_menethil_waygate")
         # 无 reverse_to_offset 时回落锚点本身坐标（menethil_waygate 无 walk_offset）
         assert rev.points[-1].data["coords"] == [1326, 280]
 
     def test_bidirectional_region_from_rejected(self):
         with pytest.raises(EntityRegistryError, match="区域起点"):
-            EntityRegistry.from_cfg(self._bidi_cfg({
-                "from": "forest_city.*",
-                "to": "forest_city.diana",
-                "bidirectional": True,
-                "time": 5,
-                "walk_mode": 2,
-            }))
+            EntityRegistry.from_cfg(
+                self._bidi_cfg(
+                    {
+                        "from": "forest_city.*",
+                        "to": "forest_city.diana",
+                        "bidirectional": True,
+                        "time": 5,
+                        "walk_mode": 2,
+                    }
+                )
+            )
 
     def test_bidirectional_explicit_points_rejected(self):
         with pytest.raises(EntityRegistryError, match="points"):
-            EntityRegistry.from_cfg(self._bidi_cfg({
-                "from": "forest_city.menethil_waygate",
-                "to": "forest_city.diana",
-                "bidirectional": True,
-                "time": 5,
-                "walk_mode": 2,
-                "points": [{"anchor": "forest_city.diana"}],
-            }))
+            EntityRegistry.from_cfg(
+                self._bidi_cfg(
+                    {
+                        "from": "forest_city.menethil_waygate",
+                        "to": "forest_city.diana",
+                        "bidirectional": True,
+                        "time": 5,
+                        "walk_mode": 2,
+                        "points": [{"anchor": "forest_city.diana"}],
+                    }
+                )
+            )
 
     def test_bidirectional_collision_with_explicit_reverse_rejected(self):
         scenes = copy.deepcopy(SCENES)
@@ -1189,6 +1215,9 @@ def test_anchor_tags_reject_invalid_values():
 
 def test_anchor_tags_reject_duplicate_values():
     cfg = make_cfg()
-    cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["anchors"]["fishing_spot"]["tags"] = ["fishing_spot", "fishing_spot"]
+    cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["anchors"]["fishing_spot"]["tags"] = [
+        "fishing_spot",
+        "fishing_spot",
+    ]
     with pytest.raises(EntityRegistryError, match="重复"):
         EntityRegistry.from_cfg(cfg)

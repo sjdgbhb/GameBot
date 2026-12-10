@@ -637,7 +637,6 @@ class TestRouteManagementApi:
         )
         assert r2.status_code == 422
 
-
     def test_route_list_contains_only_work_tracks(self, client):
         """5.1：路线管理列表只暴露作业轨迹；场景移动事实不混入。"""
         data = client.get("/api/routes").json()

@@ -137,7 +137,10 @@ def test_ability_registry_accepts_and_rejects_position_tags():
         (lambda raw: raw["fishing_cast_once"].pop("requires"), "缺少非空 requires"),
         (lambda raw: raw["fishing_cast_once"].update({"kind": "bad"}), "kind"),
         (lambda raw: raw["fishing_cast_once"]["requires"]["items"].update({"missing_item": 1}), "不存在的物品"),
-        (lambda raw: raw["fishing_cast_once"]["requires"].update({"position": {"at": "forest_city.missing"}}), "不存在的位置"),
+        (
+            lambda raw: raw["fishing_cast_once"]["requires"].update({"position": {"at": "forest_city.missing"}}),
+            "不存在的位置",
+        ),
     ],
 )
 def test_ability_registry_rejects_invalid_contracts(mutate, fragment):

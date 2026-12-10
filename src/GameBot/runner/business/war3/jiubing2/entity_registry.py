@@ -611,7 +611,9 @@ class EntityRegistry:
                     except EntityRegistryError as e:
                         raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 无法解析：{e}") from None
                     if st is not None and st.kind != "anchor":
-                        raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）")
+                        raise EntityRegistryError(
+                            f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）"
+                        )
 
                 reach_text = entry.get("reach")
                 if reach_text is not None:
@@ -687,8 +689,11 @@ class EntityRegistry:
             )
         frm_anchor, to_anchor = frm_text.split(".")[-1], to_text.split(".")[-1]
         rrid = f"{to_anchor}_to_{frm_anchor}"
-        rrcfg = {k: copy.deepcopy(v) for k, v in rcfg.items()
-                 if k not in ("bidirectional", "reverse_time", "reverse_walk_mode", "reverse_to_offset")}
+        rrcfg = {
+            k: copy.deepcopy(v)
+            for k, v in rcfg.items()
+            if k not in ("bidirectional", "reverse_time", "reverse_walk_mode", "reverse_to_offset")
+        }
         rrcfg["from"], rrcfg["to"] = to_text, frm_text
         if "reverse_time" in rcfg:
             rrcfg["time"] = rcfg["reverse_time"]
@@ -761,7 +766,9 @@ class EntityRegistry:
                     continue
                 points.append(point)
                 todos.extend(ref_todos)
-        return MovementFact(ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos)))
+        return MovementFact(
+            ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos))
+        )
 
     # ── 作业轨迹 ──
 
@@ -843,7 +850,9 @@ class EntityRegistry:
         for point in track.points:
             anchor = self.scenes[track.scene].anchor(point.anchor.anchor)
             if anchor.mini_coords is None or anchor.coords is None:
-                raise EntityRegistryError(f"作业轨迹 {route_id} 引用的锚点 {point.anchor} 缺少接近坐标（mini_coords/coords）")
+                raise EntityRegistryError(
+                    f"作业轨迹 {route_id} 引用的锚点 {point.anchor} 缺少接近坐标（mini_coords/coords）"
+                )
             data = copy.deepcopy(point.data)
             data["mini_coords"] = list(anchor.mini_coords)
             data["coords"] = [anchor.coords[0] + point.offset[0], anchor.coords[1] + point.offset[1]]
@@ -983,7 +992,11 @@ class EntityRegistry:
         anchor = self.scenes[sid].anchor(to.anchor)
         if anchor.mini_coords is None or anchor.coords is None:
             raise EntityRegistryError(f"路线 {ref} 未写 points，且锚点 {to} 缺少接近坐标（mini_coords/coords）")
-        off = _check_coords(to_offset, f"路线 {ref} 的 to_offset") if to_offset is not None else (anchor.walk_offset or (0, 0))
+        off = (
+            _check_coords(to_offset, f"路线 {ref} 的 to_offset")
+            if to_offset is not None
+            else (anchor.walk_offset or (0, 0))
+        )
         data = {
             "mini_coords": list(anchor.mini_coords),
             "coords": [anchor.coords[0] + off[0], anchor.coords[1] + off[1]],

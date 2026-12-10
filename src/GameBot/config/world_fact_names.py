@@ -25,12 +25,16 @@ def load_system_world_fact_index(config_dir: Optional[Path] = None) -> dict:
             continue
         node = raw.get("this") if isinstance(raw, dict) else None
         if not isinstance(node, dict):
-            node = raw.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(scene_id, {}) if isinstance(raw, dict) else {}
+            node = (
+                raw.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(scene_id, {})
+                if isinstance(raw, dict)
+                else {}
+            )
         if not isinstance(node, dict):
             continue
-        for aid in (node.get("anchors") or {}):
+        for aid in node.get("anchors") or {}:
             facts[("anchor", f"{scene_id}.{aid}")] = {"scene": scene_id, "file": str(path)}
-        for rid in ((node.get("edges") or {}).get("routes") or {}):
+        for rid in (node.get("edges") or {}).get("routes") or {}:
             facts[("movement_fact", f"{scene_id}.{rid}")] = {"scene": scene_id, "file": str(path)}
     return facts
 
@@ -50,9 +54,7 @@ def assert_world_fact_identity_available(
     已存在的 fork 副本后续编辑不需要重复传 fork。
     """
     index = load_system_world_fact_index() if system_facts is None else system_facts
-    row = conn.execute(
-        "SELECT forked_from FROM world_facts WHERE kind=? AND id=?", (kind, fact_id)
-    ).fetchone()
+    row = conn.execute("SELECT forked_from FROM world_facts WHERE kind=? AND id=?", (kind, fact_id)).fetchone()
     existing_fork = row[0] if row else None
     if (kind, fact_id) in index:
         already_forked = existing_fork == fact_id
