@@ -11,6 +11,9 @@ from .review import generate_plan_review, render_review
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(prog="python -m GameBot.runner.planning", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     review_parser = sub.add_parser("review", help="离线生成并审阅候选计划（不启动 dm_bridge）")
