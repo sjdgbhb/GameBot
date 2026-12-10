@@ -1,8 +1,11 @@
 """实体注册表集成测试 — 真实 YAML 全量校验与 spec 示例断言。"""
 
+from pathlib import Path
+
 import pytest
 
-from GameBot.config import config
+from GameBot.config import Config, config
+from GameBot.config.system import yaml_io
 from GameBot.runner.business.war3.jiubing2.entity_registry import EntityRegistry, ItemTable
 
 pytestmark = [pytest.mark.integration]
@@ -11,6 +14,34 @@ pytestmark = [pytest.mark.integration]
 @pytest.fixture(scope="module")
 def reg():
     return EntityRegistry.load_all()
+
+
+def test_load_all_parses_each_scene_yaml_at_most_once(monkeypatch):
+    """回归：全量世界模型构建不得对同一 scenes YAML 重复执行 ruamel 解析。"""
+    Config.reset()
+    # entity_registry 模块持有 reset 前创建的 config 对象；同时清空其闭包缓存，
+    # 才能模拟 fresh 进程的首次 load_all，而不是误把“零解析”当成通过。
+    config._loaded_files.clear()
+    config._task_configs.clear()
+    yaml_io.clear_yaml_cache()
+    original = yaml_io._load_yaml_uncached
+    counts = {}
+
+    def counting_loader(path):
+        key = Path(path).resolve()
+        counts[key] = counts.get(key, 0) + 1
+        return original(path)
+
+    monkeypatch.setattr(yaml_io, "_load_yaml_uncached", counting_loader)
+    EntityRegistry.load_all()
+
+    scenes_dir = (Path(__file__).parent.parent.parent / "src" / "GameBot" / "config" / "data" / "war3" / "jiubing2" / "scenes").resolve()
+    scene_counts = {path.name: counts.get(path.resolve(), 0) for path in scenes_dir.glob("*.yaml")}
+    assert scene_counts
+    assert max(scene_counts.values()) <= 1
+    assert sum(scene_counts.values()) == len(scene_counts)
+    Config.reset()
+    yaml_io.clear_yaml_cache()
 
 
 def test_load_all_passes(reg):

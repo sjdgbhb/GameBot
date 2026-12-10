@@ -20,45 +20,30 @@ def _items_by_key(cfg: dict) -> set:
     return {item.get("key") for item in items if isinstance(item, dict) and item.get("key")}
 
 
-def _factory_anchor_refs() -> set:
-    """读取出厂 scenes/*.yaml 的锚点目录。
+def _factory_anchor_catalog() -> tuple[set, set]:
+    """单遍读取出厂 scenes/*.yaml 的锚点引用目录与 tags 目录。
 
     规划配置是全局事实引用，不能要求每个任务闭包都继承全部场景；因此加载期
-    schema 除当前闭包外，还对出厂场景目录做引用存在性校验。
+    schema 除当前闭包外，还对出厂场景目录做引用存在性校验。文件读取统一走
+    load_yaml 的进程内缓存，避免每次配置校验重复 ruamel 解析。
     """
     scenes_dir = Path(__file__).parent.parent / "data" / "war3" / "jiubing2" / "scenes"
     refs = set()
-    if not scenes_dir.is_dir():
-        return refs
-    for path in scenes_dir.glob("*.yaml"):
-        try:
-            raw = load_yaml(path)
-        except Exception:
-            continue
-        anchors = (raw.get("this") or {}).get("anchors") or {}
-        for anchor_id in anchors:
-            refs.add(f"{path.stem}.{anchor_id}")
-        refs.add(f"{path.stem}.*")
-    return refs
-
-
-def _factory_anchor_tags() -> set:
-    """读取出厂 scenes/*.yaml 中声明过的锚点 tags。"""
-
-    scenes_dir = Path(__file__).parent.parent / "data" / "war3" / "jiubing2" / "scenes"
     tags = set()
     if not scenes_dir.is_dir():
-        return tags
-    for path in scenes_dir.glob("*.yaml"):
+        return refs, tags
+    for path in sorted(scenes_dir.glob("*.yaml")):
         try:
             raw = load_yaml(path)
         except Exception:
             continue
         anchors = (raw.get("this") or {}).get("anchors") or {}
-        for anchor_cfg in anchors.values():
+        for anchor_id, anchor_cfg in anchors.items():
+            refs.add(f"{path.stem}.{anchor_id}")
             if isinstance(anchor_cfg, dict):
                 tags.update(str(tag) for tag in (anchor_cfg.get("tags") or []))
-    return tags
+        refs.add(f"{path.stem}.*")
+    return refs, tags
 
 
 def _position_tag_exists(cfg: dict, tag: str, factory_tags: set) -> bool:
@@ -115,8 +100,7 @@ def validate_planning_config(cfg: dict) -> list:
 
     errors = []
     item_keys = _items_by_key(cfg)
-    factory_refs = _factory_anchor_refs()
-    factory_tags = _factory_anchor_tags()
+    factory_refs, factory_tags = _factory_anchor_catalog()
     capabilities = planning.get("capabilities") or {}
     goals = planning.get("goals") or {}
     rules = planning.get("rules") or {}

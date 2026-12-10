@@ -5,6 +5,7 @@ python exe/<组>/<任务>_exe.py --profile <方案名>。
 进程 stdout/stderr 落日志文件，句柄注册到进程表供状态查询与停止。
 """
 
+import os
 import subprocess
 import sys
 import time
@@ -68,12 +69,15 @@ class ProcessManager:
         _LOG_DIR.mkdir(parents=True, exist_ok=True)
         log_path = _LOG_DIR / f"profile{profile_id}_{int(time.time())}.log"
         log_fh = open(log_path, "w", encoding="utf-8")
+        child_env = os.environ.copy()
+        child_env["GAMEBOT_LAUNCH_TS"] = str(time.time())
         proc = subprocess.Popen(
             cmd,
             stdout=log_fh,
             stderr=subprocess.STDOUT,
             cwd=str(_PROJECT_ROOT),
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+            env=child_env,
         )
         info = {
             "proc": proc,

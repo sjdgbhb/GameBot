@@ -7,7 +7,7 @@ import pytest
 
 from GameBot.config import config
 from GameBot.runner.planning import executor as executor_module
-from GameBot.runner.planning.executor import FishingPlanningTask, PlanExecutionLoop
+from GameBot.runner.planning.executor import FishingPlanningTask, PlanExecutionLoop, PreparedFishingPlan
 from GameBot.runner.planning.model import (
     RESULT_SUCCESS,
     RESULT_UNCERTAIN,
@@ -19,6 +19,7 @@ from GameBot.runner.planning.model import (
     RuntimeState,
     semantic_position_value,
 )
+from GameBot.runner.startup_trace import StartupTrace
 
 pytestmark = [pytest.mark.unit]
 
@@ -216,7 +217,9 @@ def test_fishing_planning_task_lifecycle_order_with_mocks():
         RESULT_SUCCESS,
         (Observation("progress", "fishing.cast", 1),),
     )
-    task._build_handlers = MagicMock(return_value={"fishing_cast_once": handler})
+    task._build_handlers = MagicMock(
+        return_value={"fishing_cast_once": handler, "use_item": handler, "move_edge": handler}
+    )
 
     report = task.run()
 
@@ -293,3 +296,81 @@ def test_fishing_planning_entry_builds_plan_offline_without_touching_dm():
     assert sum(1 for step in plan.steps if step.capability == "fishing_cast_once") == 50
     assert any(step.kind in ("move_edge", "use_item") for step in plan.steps)
     assert not dm.method_calls
+
+
+def _mock_successful_window_run(task, handler):
+    cm = MagicMock()
+    task.dm.bind_window.return_value = cm
+    task.war3.prepare_game_window = MagicMock(return_value=123)
+    task.war3.center_hero = MagicMock()
+    handler.needs_ocr = False
+    handler.execute.return_value = ExecutionResult(
+        RESULT_SUCCESS,
+        (Observation("progress", "fishing.cast", 1),),
+    )
+    task._build_handlers = MagicMock(
+        return_value={"fishing_cast_once": handler, "use_item": handler, "move_edge": handler}
+    )
+
+
+def test_prepared_run_reuses_plan_and_facts_without_repeated_load_all(monkeypatch):
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    task = FishingPlanningTask(cfg, dm=MagicMock(), ocr_client=MagicMock())
+    handler = MagicMock()
+    _mock_successful_window_run(task, handler)
+    prepared = PreparedFishingPlan(plan=_plan([_step(1)]), facts=MagicMock())
+    task.build_plan = MagicMock(side_effect=AssertionError("prepared run 不得重复 build_plan"))
+    load_all = MagicMock(side_effect=AssertionError("prepared run 不得重复 load_all"))
+    monkeypatch.setattr(executor_module.EntityRegistry, "load_all", load_all)
+
+    report = task.run(prepared=prepared)
+
+    assert report.status == "completed"
+    task.build_plan.assert_not_called()
+    load_all.assert_not_called()
+    handler.execute.assert_called_once()
+
+
+def test_startup_trace_records_required_stages_in_order():
+    trace = StartupTrace()
+    trace.mark("imports_done")
+    trace.mark("warmup_started")
+    trace.mark("config_loaded")
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    task = FishingPlanningTask(cfg, dm=MagicMock(), ocr_client=MagicMock(), startup_trace=trace)
+    prepared = task.prepare()
+    prepared = PreparedFishingPlan(plan=_plan([_step(1)]), facts=prepared.facts)
+    trace.mark("countdown_done")
+    handler = MagicMock()
+    _mock_successful_window_run(task, handler)
+
+    report = task.run(prepared=prepared)
+
+    assert report.status == "completed"
+    assert [stage.name for stage in trace.stages] == [
+        "imports_done",
+        "warmup_started",
+        "config_loaded",
+        "dm_bridge_ready",
+        "facts_ready",
+        "plan_ready",
+        "countdown_done",
+        "prepare_window_done",
+        "bind_enter",
+        "first_game_action",
+    ]
+
+
+def test_run_skips_redundant_center_hero_when_first_step_is_use_item():
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    task = FishingPlanningTask(cfg, dm=MagicMock(), ocr_client=MagicMock())
+    handler = MagicMock()
+    _mock_successful_window_run(task, handler)
+    use_item_step = PlanStep(index=1, kind="use_item", capability="use_item:menethil_scroll", requires={}, cost=1)
+    prepared = PreparedFishingPlan(plan=_plan([use_item_step]), facts=MagicMock())
+
+    report = task.run(prepared=prepared)
+
+    assert report.status == "completed"
+    task.war3.center_hero.assert_not_called()
+    handler.execute.assert_called_once()

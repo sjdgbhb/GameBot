@@ -45,6 +45,14 @@ class PlanExecutionReport:
     records: Tuple[StepExecutionRecord, ...] = field(default_factory=tuple)
 
 
+@dataclass(frozen=True)
+class PreparedFishingPlan:
+    """钓鱼规划窗口无关准备结果：同一轮执行共享 facts 与候选计划。"""
+
+    plan: CandidatePlan
+    facts: object
+
+
 class PlanExecutionLoop:
     """逐步执行候选计划；不拥有窗口生命周期，便于离线 mock 测试。"""
 
@@ -56,6 +64,7 @@ class PlanExecutionLoop:
         stop_event=None,
         progress_callback: Optional[Callable[[str], None]] = None,
         min_state_confidence: float = 0.75,
+        startup_trace=None,
     ):
         self.facts = facts
         self.state = state
@@ -63,6 +72,8 @@ class PlanExecutionLoop:
         self.stop_event = stop_event
         self.progress_callback = progress_callback or (lambda text: None)
         self.min_state_confidence = float(min_state_confidence)
+        self.startup_trace = startup_trace
+        self._first_action_logged = False
 
     def execute(self, plan: CandidatePlan) -> PlanExecutionReport:
         records = []
@@ -87,6 +98,11 @@ class PlanExecutionLoop:
 
             self.progress_callback(f"执行步骤 {step.index}: {step.capability}")
             logger.info(f"执行计划步骤 {step.index}: {step.capability}")
+            if not self._first_action_logged:
+                self._first_action_logged = True
+                if self.startup_trace is not None:
+                    self.startup_trace.mark("first_game_action")
+                    self.startup_trace.log_summary(logger)
             try:
                 result = handler.execute(step, self.state, self.stop_event)
             except Exception as exc:
@@ -173,11 +189,14 @@ class FishingPlanningTask:
         player_key: str = "",
         initial_position: str = "",
         initial_position_tag: str = "",
+        startup_trace=None,
     ):
         if dm is None:
             from GameBot.runner.driver import create_dm_client
 
             dm = create_dm_client()
+        self.startup_trace = startup_trace
+        self._mark_startup("dm_bridge_ready")
         self.cfg = cfg
         self.task_name = task_name
         self.dm = dm
@@ -199,6 +218,10 @@ class FishingPlanningTask:
         instance = instance_key or task_name
         self.state = self.state_store.for_instance(player, instance)
 
+    def _mark_startup(self, name: str) -> None:
+        if self.startup_trace is not None:
+            self.startup_trace.mark(name)
+
     def build_state(self) -> RuntimeState:
         if self.initial_position:
             self.state.set_position(self.initial_position, source="user", confidence=1.0)
@@ -213,14 +236,16 @@ class FishingPlanningTask:
                 self.state.set_inventory(key, 1, source="user", confidence=1.0)
         return self.state
 
-    def build_plan(self) -> CandidatePlan:
+    def build_plan(self, facts=None) -> CandidatePlan:
         execution_goal = self.execution_cfg.get("goal")
         if not execution_goal:
             raise ValueError("planning.execution.goal 未配置")
         raw_goal = (self.planning_cfg.get("goals") or {}).get(execution_goal)
         if raw_goal is None:
             raise ValueError(f"规划目标不存在: {execution_goal}")
-        facts = EntityRegistry.load_all()
+        if facts is None:
+            facts = EntityRegistry.load_all()
+            self._mark_startup("facts_ready")
         abilities = AbilityRegistry.from_config(self.planning_cfg, facts)
         goal = Goal.from_config(execution_goal, raw_goal)
         state = self.build_state()
@@ -228,7 +253,15 @@ class FishingPlanningTask:
         validation = validate_plan(plan, abilities, facts)
         if not validation.valid:
             raise ValueError("候选计划校验失败: " + "; ".join(validation.errors))
+        self._mark_startup("plan_ready")
         return plan
+
+    def prepare(self) -> PreparedFishingPlan:
+        """执行窗口无关准备：加载世界模型并生成候选计划，供 countdown 后复用。"""
+        facts = EntityRegistry.load_all()
+        self._mark_startup("facts_ready")
+        plan = self.build_plan(facts=facts)
+        return PreparedFishingPlan(plan=plan, facts=facts)
 
     def _prewarm_ocr(self, plan, handlers):
         """仅当计划用到的能力声明关键 OCR 依赖（needs_ocr）时预热引擎。
@@ -266,18 +299,26 @@ class FishingPlanningTask:
             "use_item": UseItemAbility(navigator, self.hero_cfg, facts.items),
         }
 
-    def run(self) -> PlanExecutionReport:
-        plan = self.build_plan()
-        facts = EntityRegistry.load_all()
+    def run(self, prepared: Optional[PreparedFishingPlan] = None) -> PlanExecutionReport:
+        if prepared is None:
+            prepared = self.prepare()
+        plan = prepared.plan
+        facts = prepared.facts
         hwnd = self.war3.prepare_game_window()
         if not hwnd:
             raise RuntimeError("未找到 war3 窗口，钓鱼规划模式无法启动")
+        self._mark_startup("prepare_window_done")
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
+            self._mark_startup("bind_enter")
             handlers = self._build_handlers(facts)
             self._prewarm_ocr(plan, handlers)
-            # 移动/物品指令都要求英雄处于选中状态：执行前先 F1×2 选英雄并居中视角，
-            # 否则开局直接启动（用户从未手动点选）时首步移动/用卷轴会静默无效。
-            self.war3.center_hero()
+            # 移动/物品指令都要求英雄处于选中状态。若首步是旅行物品，UseItemAbility
+            # 内部已会确保选中；且传送前居中视角对落点后的移动没有帮助，跳过冗余 F1×2。
+            # 其他首步（尤其是直接移动）仍保持启动时 center_hero 的兼容语义。
+            if not plan.steps or plan.steps[0].kind != "use_item":
+                self.war3.center_hero()
+            else:
+                logger.info("首步为旅行物品，跳过冗余 center_hero（物品执行器内部会确保英雄选中）")
             loop = PlanExecutionLoop(
                 facts,
                 self.state,
@@ -285,6 +326,7 @@ class FishingPlanningTask:
                 stop_event=self._stop_event,
                 progress_callback=self._progress_callback,
                 min_state_confidence=self.execution_cfg.get("min_state_confidence", 0.75),
+                startup_trace=self.startup_trace,
             )
             report = loop.execute(plan)
         logger.info(f"钓鱼规划执行结束: {report.status}，{report.reason}")

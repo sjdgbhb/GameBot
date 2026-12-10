@@ -33,10 +33,85 @@ from GameBot.runner.ui.theme import (
     make_title_bar,
     set_dpi_aware,
 )
-from GameBot.utils import StopTaskError
+from GameBot.utils import StopTaskError, logger
 
 _VK_NUMPAD_SUBTRACT = 0x6D  # 小键盘减号
 _user32 = ctypes.windll.user32
+
+
+def _call_task_func(task_func, stop_event, progress_callback, progress_lines_callback, warmup_state=None):
+    """按任务函数签名调用任务；仅在其声明支持时传入 warmup_result。"""
+    sig = inspect.signature(task_func)
+    accepts_kwargs = any(p.kind == p.VAR_KEYWORD for p in sig.parameters.values())
+    kwargs = {}
+    if "progress_lines_callback" in sig.parameters or accepts_kwargs:
+        kwargs["progress_lines_callback"] = progress_lines_callback
+    if warmup_state is not None and ("warmup_result" in sig.parameters or accepts_kwargs):
+        kwargs["warmup_result"] = warmup_state.get("result")
+    task_func(stop_event, progress_callback, **kwargs)
+
+
+def _run_task_after_countdown(
+    task_func,
+    stop_event,
+    progress_callback,
+    progress_lines_callback,
+    countdown_done_event,
+    warmup_done_event=None,
+    warmup_state=None,
+    task_started=None,
+):
+    """倒计时 + warmup 完成屏障后的任务调用编排（模块级便于离线测试）。
+
+    warmup_func 的契约是只做窗口无关初始化；本函数在 countdown_done_event
+    置位前绝不调用任务函数，因此窗口认领、绑定、截图/OCR 与输入注入不会被提前。
+    """
+    while not countdown_done_event.is_set() and not stop_event.is_set():
+        time.sleep(0.05)
+    if stop_event.is_set():
+        return False
+
+    if warmup_done_event is not None:
+        while not warmup_done_event.is_set() and not stop_event.is_set():
+            time.sleep(0.05)
+        if stop_event.is_set():
+            return False
+        error = (warmup_state or {}).get("error")
+        if error is not None:
+            raise RuntimeError(f"启动预热失败: {error}") from error
+
+    if task_started is not None:
+        task_started["value"] = True
+    _call_task_func(task_func, stop_event, progress_callback, progress_lines_callback, warmup_state)
+    return True
+
+
+def _call_warmup_func(warmup_func, stop_event, progress_callback):
+    """按 warmup 函数声明传入编排上下文；默认零参数 warmup 保持简单。"""
+    sig = inspect.signature(warmup_func)
+    accepts_kwargs = any(p.kind == p.VAR_KEYWORD for p in sig.parameters.values())
+    kwargs = {}
+    if "stop_event" in sig.parameters or accepts_kwargs:
+        kwargs["stop_event"] = stop_event
+    if "progress_callback" in sig.parameters or accepts_kwargs:
+        kwargs["progress_callback"] = progress_callback
+    return warmup_func(**kwargs)
+
+
+def _cleanup_unused_warmup(warmup_thread, warmup_state, task_started, warmup_cleanup) -> bool:
+    """清理未被任务消费的 warmup 结果；返回是否执行了 cleanup。"""
+    if warmup_thread is None or task_started.get("value") or warmup_cleanup is None:
+        return False
+    if warmup_thread.is_alive():
+        warmup_thread.join(timeout=10)
+    if warmup_thread.is_alive():
+        logger.warning("启动预热线程未在超时内结束，跳过 warmup_cleanup 以避免并发清理")
+        return False
+    try:
+        warmup_cleanup((warmup_state or {}).get("result"))
+    except Exception as exc:
+        logger.warning(f"启动预热资源清理失败: {exc}")
+    return True
 
 
 def run_with_float_window(
@@ -47,6 +122,9 @@ def run_with_float_window(
     win_x: Optional[int] = None,
     win_y: Optional[int] = None,
     float_cfg: Optional[dict] = None,
+    warmup_func: Optional[Callable] = None,
+    warmup_cleanup: Optional[Callable] = None,
+    startup_trace=None,
 ):
     """启动倒计时后在线程中运行任务，显示 Tkinter 弹窗并监听小键盘减号停止。
 
@@ -57,6 +135,11 @@ def run_with_float_window(
     :param win_x: 浮窗 x 坐标（优先级高于 float_cfg）
     :param win_y: 浮窗 y 坐标（优先级高于 float_cfg）
     :param float_cfg: 浮窗配置字典（如 base.yaml 中的 float_window），从中读取 x/y
+    :param warmup_func: 可选的窗口无关预热函数，浮窗启动时立即在独立线程执行；
+                        可声明 stop_event/progress_callback 关键字参数；
+                        禁止在其中执行窗口认领/绑定/截图/OCR/输入注入
+    :param warmup_cleanup: 可选清理函数，接收 warmup_result；仅当 warmup 已启动但
+                           任务因停止/失败未消费该结果时调用
     """
     win_w_cfg = None
     if float_cfg:
@@ -92,23 +175,38 @@ def run_with_float_window(
     stop_key_thread = threading.Thread(target=_poll_stop_key, daemon=True, name="StopKeyListener")
     stop_key_thread.start()
 
-    # 倒计时阶段
+    # 倒计时阶段；countdown_done_event 是任务线程进入窗口相关路径前的硬屏障
     countdown_active = True
+    countdown_done_event = threading.Event()
+    warmup_done_event = threading.Event() if warmup_func is not None else None
+    warmup_state = {"result": None, "error": None} if warmup_func is not None else None
+    task_started = {"value": False}
+
+    def _run_warmup():
+        try:
+            warmup_state["result"] = _call_warmup_func(warmup_func, stop_event, progress_callback)
+        except Exception as exc:
+            warmup_state["error"] = exc
+        finally:
+            warmup_done_event.set()
+
+    warmup_thread = None
+    if warmup_func is not None:
+        warmup_thread = threading.Thread(target=_run_warmup, daemon=True, name="StartupWarmupThread")
+        warmup_thread.start()
 
     def _run_task():
-        # 等待倒计时结束
-        while countdown_active and not stop_event.is_set():
-            time.sleep(0.1)
-        if stop_event.is_set():
-            return
         try:
-            sig = inspect.signature(task_func)
-            if "progress_lines_callback" in sig.parameters or any(
-                p.kind == p.VAR_KEYWORD for p in sig.parameters.values()
-            ):
-                task_func(stop_event, progress_callback, progress_lines_callback=progress_lines_callback)
-            else:
-                task_func(stop_event, progress_callback)
+            _run_task_after_countdown(
+                task_func,
+                stop_event,
+                progress_callback,
+                progress_lines_callback,
+                countdown_done_event,
+                warmup_done_event=warmup_done_event,
+                warmup_state=warmup_state,
+                task_started=task_started,
+            )
         except StopTaskError:
             pass  # 任务已被用户停止
         except Exception as e:
@@ -263,8 +361,15 @@ def run_with_float_window(
     def _start_running():
         nonlocal countdown_active
         countdown_active = False
+        countdown_done_event.set()
+        if startup_trace is not None:
+            startup_trace.mark("countdown_done")
         start_time[0] = time.time()
 
+    # 窗口布局完成后立即进入 5s 倒计时；首帧倒计时仍是完整 1s，
+    # 只是不再额外空等首个 _update 的 100ms 调度延迟。
+    countdown_started[0] = True
+    root.after_idle(lambda: _do_countdown(countdown_seconds))
     root.after(100, _update)
     root.mainloop()
 
@@ -272,3 +377,7 @@ def run_with_float_window(
     stop_event.set()
     if task_thread.is_alive():
         task_thread.join(timeout=10)
+
+    # warmup 已创建但任务尚未消费（倒计时内停止或预热失败）时显式清理资源，
+    # 避免 dm_bridge 等子进程成为孤儿；warmup 仍在运行时不并发清理，等待其结束。
+    _cleanup_unused_warmup(warmup_thread, warmup_state, task_started, warmup_cleanup)
