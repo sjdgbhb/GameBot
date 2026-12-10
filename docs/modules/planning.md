@@ -24,18 +24,19 @@
   `uv run python -m GameBot.runner.planning review --position tavern.spawn`
 - 通过新钓鱼入口执行计划：
   `uv run python -m GameBot.runner.tasks.war3.jiubing2.others.fishing_planning --profile <方案名或id>`
-- 用户已手动在鱼点时可用 `--position <位置状态>` 覆盖初始位置；无人值守/组合任务则使用
-  `execution.initial_position` 或由调用方注入的当前状态，规划器只在需要移动时使用旅行物品
+- 用户已手动在鱼点时可用 `--at-tag fishing_spot` 做语义化位置担保（不知道锚点 id 也可用），或用
+  `--position <位置状态>` 精确注入锚点；无人值守/组合任务则使用 `execution.initial_position` 或由调用方注入的当前状态，
+  规划器只在需要移动时使用旅行物品
 - 逐步执行时每步复核停止键、目标进度、位置/物品/冷却前置和状态可信度
 
 ## 钓鱼垂直切片执行流
 
 以“抛竿 50 次”为例，当前实际链路是：
 
-1. **入口层**：`fishing_planning.py` 解析方案和可选 `--position`，启动浮窗/停止键包装
+1. **入口层**：`fishing_planning.py` 解析方案和可选 `--position` / `--at-tag` 启动位置担保，启动浮窗/停止键包装
 2. **配置层**：合并钓鱼底层检测参数、物品栏、`war3.jiubing2.planning` 中的目标和能力契约
-3. **状态层**：执行层建立当前实例的状态账本；优先使用 `--position` 或调用方注入的位置，
-   否则使用 `execution.initial_position`
+3. **状态层**：执行层建立当前实例的状态账本；优先使用 `--position` 精确锚点或 `--at-tag` 语义标签
+   （记为用户输入高可信事实），其次使用调用方注入的位置，否则使用 `execution.initial_position`
 4. **规划层**：读取目标 `fishing_cast_count`；发现 `fishing_cast_once` 能推进 `fishing.cast`，
    再检查“在鱼点 + 有鱼竿”前置；如果不在鱼点，则用世界模型搜索路线/传送卷轴/传送圈
 5. **校验层**：执行前静态检查计划引用的位置、物品、风险字段和缺失事实

@@ -7,21 +7,21 @@ hero:
   coords: [1109, 256]
   load_save: -load1
   # ------------------------------ 物品栏配置（背包1-6格） ------------------------------
-  # slot: 格子编号 0~5 对应第 1~6 格
+  # slot: 格子编号 1~6（与游戏内物品栏快捷键一致）
   # item: 物品名（映射表在 jiubing2.yaml 的 items 中）
   # 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots，无需在此重复配置
   inventory:
-    - slot: 0
-      item: 血瓶
     - slot: 1
-      item: 无敌
+      item: 血瓶
     - slot: 2
-      item: 米奈希尔传送卷轴
+      item: 无敌
     - slot: 3
-      item: 跳刀
+      item: 米奈希尔传送卷轴
     - slot: 4
-      item: 宠物食物
+      item: 跳刀
     - slot: 5
+      item: 宠物食物
+    - slot: 6
       item: 拾取
   # ------------------------------ 技能 ------------------------------
   # id: 技能池内序号（仅兼容旧引用）；desc 为技能名，路线点/任务用 skill = "desc" 引用

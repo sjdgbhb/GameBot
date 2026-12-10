@@ -20,6 +20,8 @@ from .model import (
     StateStore,
     apply_execution_result,
     cooldown_state_keys,
+    semantic_position_satisfies,
+    semantic_position_value,
 )
 from .planner import DeterministicPlanner
 from .review import inventory_keys_from_cfg
@@ -132,7 +134,8 @@ class PlanExecutionLoop:
                         if not self.facts.covers(position["at"], current):
                             missing.append(f"position:{position['at']}")
                     elif any_of or any_tag:
-                        matched = any_of and any(self.facts.covers(ref, current) for ref in any_of)
+                        matched = semantic_position_satisfies(current, position)
+                        matched = bool(matched or (any_of and any(self.facts.covers(ref, current) for ref in any_of)))
                         matched = bool(matched or (any_tag and self.facts.position_has_tag(current, str(any_tag))))
                         if not matched:
                             missing.extend(f"position:{ref}" for ref in any_of)
@@ -169,6 +172,7 @@ class FishingPlanningTask:
         instance_key: str = "",
         player_key: str = "",
         initial_position: str = "",
+        initial_position_tag: str = "",
     ):
         if dm is None:
             from GameBot.runner.driver import create_dm_client
@@ -189,6 +193,7 @@ class FishingPlanningTask:
         self.planning_cfg = cfg.get("war3", {}).get("jiubing2", {}).get("planning") or {}
         self.execution_cfg = self.planning_cfg.get("execution") or {}
         self.initial_position = str(initial_position or "")
+        self.initial_position_tag = str(initial_position_tag or "").strip()
         self.state_store = state_store or StateStore()
         player = player_key or self.task_view.get("target_player") or "single"
         instance = instance_key or task_name
@@ -197,6 +202,8 @@ class FishingPlanningTask:
     def build_state(self) -> RuntimeState:
         if self.initial_position:
             self.state.set_position(self.initial_position, source="user", confidence=1.0)
+        elif self.initial_position_tag:
+            self.state.set_position(semantic_position_value(self.initial_position_tag), source="user", confidence=1.0)
         elif not self.state.position.value:
             initial = self.execution_cfg.get("initial_position")
             if initial:
@@ -223,8 +230,17 @@ class FishingPlanningTask:
             raise ValueError("候选计划校验失败: " + "; ".join(validation.errors))
         return plan
 
-    def _prewarm_ocr(self):
+    def _prewarm_ocr(self, plan, handlers):
+        """仅当计划用到的能力声明关键 OCR 依赖（needs_ocr）时预热引擎。
+
+        OCR 客户端内部已懒初始化（首次调用才加载模型），无条件预热会让
+        不用 OCR 的计划白付数秒模型加载时间。
+        """
         if self.ocr_client is None:
+            return
+        used_keys = {(s.capability if s.kind == "ability" else s.kind) for s in plan.steps}
+        if not any(getattr(handlers.get(k), "needs_ocr", False) for k in used_keys):
+            logger.info("计划未涉及关键 OCR 能力，跳过预热（首次按需调用时懒加载）")
             return
         if hasattr(self.ocr_client, "load_chest"):
             self.ocr_client.load_chest = False
@@ -243,7 +259,6 @@ class FishingPlanningTask:
             dm=self.dm,
             stop_event=self._stop_event,
             progress_callback=self._progress_callback,
-            ocr_client=self.ocr_client,
         )
         return {
             "fishing_cast_once": fishing,
@@ -258,8 +273,11 @@ class FishingPlanningTask:
         if not hwnd:
             raise RuntimeError("未找到 war3 窗口，钓鱼规划模式无法启动")
         with self.dm.bind_window(hwnd, bind_cfg=resolve_bind_cfg(self.war3_cfg)):
-            self._prewarm_ocr()
             handlers = self._build_handlers(facts)
+            self._prewarm_ocr(plan, handlers)
+            # 移动/物品指令都要求英雄处于选中状态：执行前先 F1×2 选英雄并居中视角，
+            # 否则开局直接启动（用户从未手动点选）时首步移动/用卷轴会静默无效。
+            self.war3.center_hero()
             loop = PlanExecutionLoop(
                 facts,
                 self.state,

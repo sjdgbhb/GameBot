@@ -14,7 +14,7 @@ def reg():
 
 
 def test_load_all_passes(reg):
-    assert {"tavern", "menethil", "forest_city", "palace", "blackstone_city", "kami_village", "wind_dragon"} <= set(
+    assert {"tavern", "menethil", "forest_city", "palace", "blackstone_city", "kami_village", "wind_god_temple"} <= set(
         reg.scenes
     )
     assert set(reg.layers) == {"kk_room", "ingame"}

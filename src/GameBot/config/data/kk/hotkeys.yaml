@@ -2,21 +2,21 @@
 
 # 这是纯共享数据实体，不继承 base/kk；配置引擎在任务闭包含 hero 时
 # 按引用实体合并到 kk.hotkeys，再派生 hero.inventory_slots。
-# slot: 格子编号 0~5 对应第 1~6 格
+# slot: 格子编号 1~6（与游戏内物品栏快捷键一致）
 # hotkey: 该格子对应的快捷键（在 KK 平台上设置的物品栏快捷键）
 # 英雄/任务/用户补丁可用 hero.inventory_slots 覆盖最终派生值。
 extends: []
 this:
   inventory_slots:
-    - slot: 0
-      hotkey: '1'
     - slot: 1
-      hotkey: '2'
+      hotkey: '1'
     - slot: 2
-      hotkey: '3'
+      hotkey: '2'
     - slot: 3
-      hotkey: '4'
+      hotkey: '3'
     - slot: 4
-      hotkey: '5'
+      hotkey: '4'
     - slot: 5
+      hotkey: '5'
+    - slot: 6
       hotkey: '6'

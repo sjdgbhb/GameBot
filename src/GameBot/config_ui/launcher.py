@@ -19,7 +19,8 @@ _LOG_DIR = _PROJECT_ROOT / "logs" / "config_ui"
 _ENTRY_MAP = {
     "endless.endless": "endless/endless_exe.py",
     "endless.endless_single": "endless_single/endless_single_exe.py",
-    "atomic.fishing": "fishing/fishing_exe.py",
+    "others.fishing": "fishing/fishing_exe.py",
+    "others.fishing_planning": "fishing_planning/fishing_planning_exe.py",
     "others.patrol_loot": "patrol_loot/patrol_loot_exe.py",
     "others.upgrade_stigmata": "upgrade_stigmata/upgrade_stigmata_exe.py",
     "reputation.daily_reputation": "daily_reputation/daily_reputation_exe.py",
@@ -39,17 +40,31 @@ class ProcessManager:
         path = _EXE_DIR / rel
         return path if path.exists() else None
 
-    def launch(self, profile_id: int, profile_name: str, task_key: str, cmd_override: Optional[list] = None) -> dict:
+    def command_for(self, profile_name: str, task_key: str, extra_args: Optional[list] = None) -> list:
+        """构造任务启动命令；extra_args 以 argv 列表形式追加，不经过 shell 拼接。"""
+        entry = self.entry_for(task_key)
+        if entry is None:
+            raise ValueError(f"任务 {task_key} 无 exe 入口，不可启动")
+        args = list(extra_args or [])
+        if any(not isinstance(arg, str) or not arg for arg in args):
+            raise ValueError("附加启动参数必须是非空字符串列表")
+        return [sys.executable, str(entry), "--profile", profile_name, *args]
+
+    def launch(
+        self,
+        profile_id: int,
+        profile_name: str,
+        task_key: str,
+        cmd_override: Optional[list] = None,
+        extra_args: Optional[list] = None,
+    ) -> dict:
         """拉起任务进程；cmd_override 供测试注入假命令。"""
         if profile_id in self._procs and self._procs[profile_id]["proc"].poll() is None:
             raise ValueError(f"方案 {profile_name} 已在运行")
         if cmd_override is not None:
             cmd = cmd_override
         else:
-            entry = self.entry_for(task_key)
-            if entry is None:
-                raise ValueError(f"任务 {task_key} 无 exe 入口，不可启动")
-            cmd = [sys.executable, str(entry), "--profile", profile_name]
+            cmd = self.command_for(profile_name, task_key, extra_args=extra_args)
         _LOG_DIR.mkdir(parents=True, exist_ok=True)
         log_path = _LOG_DIR / f"profile{profile_id}_{int(time.time())}.log"
         log_fh = open(log_path, "w", encoding="utf-8")

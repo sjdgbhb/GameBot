@@ -395,7 +395,7 @@ this:
 # 物品栏（按需）：
 # hero:
 #   inventory:
-#     - slot: 0
+#     - slot: 1
 #       item: 物品名  # 物品名见 jiubing2.yaml 的 items
 """
     filepath.parent.mkdir(parents=True, exist_ok=True)

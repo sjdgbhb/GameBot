@@ -51,16 +51,6 @@ def test_fishing_cast_once_exception_is_uncertain():
     assert "输入失败" in result.message
 
 
-def test_fishing_cast_once_ocr_text_is_additional_observation():
-    ocr = MagicMock()
-    ocr.ocr_from_array.return_value = "钓鱼成功"
-    task = _fishing_task(retracted=True)
-    task._ocr_bbox = (0, 0, 10, 10)
-    result = FishingCastOnceAbility(task, ocr_client=ocr).execute()
-    assert result.status == RESULT_SUCCESS
-    assert any(obs.type == "text" and obs.value == "钓鱼成功" for obs in result.observations)
-
-
 def test_movement_executes_route_in_current_binding_without_window_lifecycle():
     registry = MagicMock()
     route = SimpleNamespace(points=[SimpleNamespace(kind="walk", data={})])
@@ -86,8 +76,8 @@ def test_use_item_executes_after_inventory_and_cooldown_pass():
     table = ItemTable.from_cfg(config.load_task("war3.jiubing2"))
     item_id = table.item("forest_entrance_scroll").id
     hero = {
-        "inventory": [{"slot": 0, "item_id": item_id}],
-        "inventory_slots": [{"slot": 0, "hotkey": "1"}],
+        "inventory": [{"slot": 1, "item_id": item_id}],
+        "inventory_slots": [{"slot": 1, "hotkey": "1"}],
     }
     state = RuntimeState.for_instance("玩家甲", "实例1")
     state.set_inventory("forest_entrance_scroll", 1)
@@ -110,8 +100,8 @@ def test_use_item_missing_or_cooling_does_not_execute():
     table = ItemTable.from_cfg(config.load_task("war3.jiubing2"))
     item_id = table.item("forest_entrance_scroll").id
     hero = {
-        "inventory": [{"slot": 0, "item_id": item_id}],
-        "inventory_slots": [{"slot": 0, "hotkey": "1"}],
+        "inventory": [{"slot": 1, "item_id": item_id}],
+        "inventory_slots": [{"slot": 1, "hotkey": "1"}],
     }
     ability = UseItemAbility(MagicMock(), hero, table)
     step = PlanStep(

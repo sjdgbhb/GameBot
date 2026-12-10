@@ -7,12 +7,12 @@
 extends: [war3.jiubing2]  # war3.jiubing2 传递依赖 war3，提供游戏指令和 OCR 区域配置；物品栏快捷键由 kk.hotkeys 引用实体提供
 # ------------------------------ 物品栏配置（背包1-6格） ------------------------------
 # 钓鱼不依赖特定英雄，但需要物品栏配置（鱼竿）
-# slot: 格子编号 0~5 对应第 1~6 格
+# slot: 格子编号 1~6（与游戏内物品栏快捷键一致）
 # item: 物品名（映射表在 jiubing2.yaml 的 items 中）
 # 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 hero:
   inventory:
-    - slot: 3  # 鱼竿
+    - slot: 4  # 鱼竿
       item: 鱼竿
 this:
   name: 钓鱼

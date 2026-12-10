@@ -74,7 +74,7 @@ hero:
 extends: []
 this:
   inventory_slots:
-  - slot: 0
+  - slot: 1
     hotkey: '1'
 """,
     )

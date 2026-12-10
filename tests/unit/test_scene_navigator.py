@@ -79,14 +79,15 @@ def _cfg():
     cfg["war3"]["jiubing2"].update(
         layers={"kk_room": {"name": "KK房间"}, "ingame": {"name": "局内"}},
         scenes=_SCENES,
+        game={"travel_item_fast_use": {"panel_grid": [2, 4], "confirm_key": "z", "fast_teleport_time": 0.01}},
     )
     return cfg
 
 
 def _hero(inventory=None):
     if inventory is None:
-        inventory = [{"slot": 4, "item_id": 5}]
-    return {"inventory": inventory, "inventory_slots": [{"slot": 4, "hotkey": "5"}]}
+        inventory = [{"slot": 5, "item_id": 5}]
+    return {"inventory": inventory, "inventory_slots": [{"slot": 5, "hotkey": "5"}]}
 
 
 def _navigator(hero=None):
@@ -143,7 +144,7 @@ def test_travel_to_no_usable_item_fails_before_binding():
 
 
 def test_enter_palace_uses_navigation_path_inside_existing_binding():
-    nav, order = _navigator(hero=_hero(inventory=[{"slot": 4, "item_id": 4}]))
+    nav, order = _navigator(hero=_hero(inventory=[{"slot": 5, "item_id": 4}]))
     stop = MagicMock()
 
     nav.enter_palace(stop)
@@ -153,3 +154,51 @@ def test_enter_palace_uses_navigation_path_inside_existing_binding():
     order.use_travel_item.assert_called_once_with("menethil_scroll", stop)
     order.war3.walk_points.assert_called_once()
     order.war3.interruptible_wait.assert_called_once_with(2, stop)
+
+
+def test_use_travel_item_selects_hero_before_item_hotkey():
+    """物品快捷键只在英雄选中时生效：按物品键前必须先经收口原语确保选中。"""
+    cfg = _cfg()
+    ui = MagicMock()
+    ui.get_skill_coords.return_value = (100, 200)
+    nav = SceneNavigator(MagicMock(), {"general_time": 0.01, "key_time": 0.01, "small_window_response_time": 0.01}, _hero(), cfg, MagicMock(), ui)
+    order = MagicMock()
+    nav.dm = order.dm
+    nav._war3 = order.war3
+
+    nav.use_travel_item("forest_entrance_scroll", MagicMock())
+
+    names = [c[0] for c in order.mock_calls]
+    assert "war3.ensure_hero_selected" in names
+    assert names.index("war3.ensure_hero_selected") < names.index("dm.key_press_char")
+    key_presses = [c.args[0] for c in nav.dm.key_press_char.call_args_list]
+    assert key_presses == ["5", "z", "esc"]
+
+
+def test_use_travel_item_fast_use_sequence():
+    """快速使用法：物品键 → 点面板格（行2列4）→ 按确认键 z → 按还原键 esc，跳过施法延迟。"""
+    cfg = _cfg()
+    cfg["war3"]["jiubing2"]["game"] = {
+        "travel_item_fast_use": {"panel_grid": [2, 4], "confirm_key": "z", "fast_teleport_time": 0.1}
+    }
+    ui = MagicMock()
+    ui.get_skill_coords.return_value = (100, 200)
+    nav = SceneNavigator(
+        MagicMock(), {"general_time": 0.01, "key_time": 0.01, "small_window_response_time": 0.01}, _hero(), cfg, MagicMock(), ui
+    )
+    order = MagicMock()
+    nav.dm = order.dm
+    nav._war3 = order.war3
+
+    nav.use_travel_item("forest_entrance_scroll", MagicMock())
+
+    ui.get_skill_coords.assert_called_once_with(2, 4)
+    key_presses = [c.args[0] for c in nav.dm.key_press_char.call_args_list]
+    assert key_presses == ["5", "z", "esc"]
+    names = [c[0] for c in order.mock_calls]
+    # 面板点击必须在两次按键之间，且走标脏原语
+    assert names.index("dm.key_press_char") < names.index("dm.move_to")
+    assert "war3.left_click" in names
+    # 物品键后鼠标立即定位面板格（技能面板随选中恒在，无面板出现等待）
+    first_key = names.index("dm.key_press_char")
+    assert names[first_key + 1] == "dm.move_to" or names[first_key + 1] == "war3.interruptible_wait"

@@ -10,14 +10,14 @@ extends:
   - war3.jiubing2.tasks.atomic.swift_beast
   - war3.jiubing2.scenes.menethil
 # 物品栏装备
-# slot: 格子编号 0~5 对应第 1~6 格
+# slot: 格子编号 1~6（与游戏内物品栏快捷键一致）
 # item: 物品名（映射表在 jiubing2.yaml 的 items 中）
 # 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 hero:
   inventory:
-    - slot: 0  # 米奈希尔传送卷轴：水晶矿区跨层回程导航必需品（矿区 → 卷轴回米奈希尔 → 黑石城圈 → 交任务）
+    - slot: 1  # 米奈希尔传送卷轴：水晶矿区跨层回程导航必需品（矿区 → 卷轴回米奈希尔 → 黑石城圈 → 交任务）
       item: 米奈希尔传送卷轴
-    - slot: 4  # 传送至远古森林外围入口的卷轴
+    - slot: 5  # 传送至远古森林外围入口的卷轴
       item: 远古森林外围入口传送卷轴
 this:
   name: 每日声望

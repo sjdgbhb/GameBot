@@ -60,6 +60,7 @@ class TestSnapshot:
         assert r.json()["tasks"]["wind_dragon"]["view"]["name"] == "风龙挂机"
         # 节日活动模板用户可读名：分类是“节日活动”，模板自身叫“声望钓鱼”
         assert r.json()["tasks"]["ingame_special"]["view"]["name"] == "声望钓鱼"
+        assert r.json()["tasks"]["fishing_planning"]["view"]["name"] == "钓鱼规划"
         # 原子任务目录暴露场景与默认路线，供声望/圣痕编排按城市过滤替换任务
         catalog = {a["key"]: a for a in r.json()["atomic_tasks"]}
         assert catalog["blackstone_gate_harassment"]["scene_key"] == "blackstone_city"
@@ -441,7 +442,7 @@ class TestLaunchIntegration:
         pm = server.process_manager
         orig = pm.launch
 
-        def fake_launch(profile_id, name, task, cmd_override=None):
+        def fake_launch(profile_id, name, task, cmd_override=None, extra_args=None):
             return orig(profile_id, name, task, cmd_override=self.FAKE_CMD)
 
         monkeypatch.setattr(pm, "launch", fake_launch)
@@ -456,6 +457,33 @@ class TestLaunchIntegration:
         st = client.post(f"/api/stop/{pid}").json()
         assert st["running"] is False
 
+    def test_launch_command_extra_args_only_when_requested(self):
+        """launcher 支持 argv 附加参数；未提供时命令保持原样。"""
+        pm = ProcessManager()
+        baseline = pm.command_for("测试方案", "others.fishing_planning")
+        with_extra = pm.command_for("测试方案", "others.fishing_planning", extra_args=["--at-tag", "fishing_spot"])
+        legacy_fishing = pm.command_for("旧钓鱼方案", "others.fishing")
+
+        assert legacy_fishing[-2:] == ["--profile", "旧钓鱼方案"]
+        assert baseline[-2:] == ["--profile", "测试方案"]
+        assert with_extra[-4:] == ["--profile", "测试方案", "--at-tag", "fishing_spot"]
+
+    def test_launch_api_forwards_extra_args(self, client, seeded, monkeypatch):
+        _acc, pid = seeded
+        pm = server.process_manager
+        orig = pm.launch
+        captured = {}
+
+        def fake_launch(profile_id, name, task, cmd_override=None, extra_args=None):
+            captured["extra_args"] = extra_args
+            return orig(profile_id, name, task, cmd_override=self.FAKE_CMD, extra_args=extra_args)
+
+        monkeypatch.setattr(pm, "launch", fake_launch)
+        r = client.post("/api/launch", json={"profile_id": pid, "extra_args": ["--at-tag", "fishing_spot"]})
+        assert r.status_code == 200, r.text
+        assert captured["extra_args"] == ["--at-tag", "fishing_spot"]
+        client.post(f"/api/stop/{pid}")
+
     def test_launch_unknown_profile_404(self, client):
         assert client.post("/api/launch", json={"profile_id": 9999}).status_code == 404
 
@@ -464,7 +492,7 @@ class TestLaunchIntegration:
         pm = server.process_manager
         orig = pm.launch
 
-        def fake_launch(profile_id, name, task, cmd_override=None):
+        def fake_launch(profile_id, name, task, cmd_override=None, extra_args=None):
             return orig(profile_id, name, task, cmd_override=self.FAKE_CMD)
 
         monkeypatch.setattr(pm, "launch", fake_launch)
@@ -479,7 +507,7 @@ class TestLaunchIntegration:
         pm = server.process_manager
         orig = pm.launch
 
-        def fake_launch(profile_id, name, task, cmd_override=None):
+        def fake_launch(profile_id, name, task, cmd_override=None, extra_args=None):
             return orig(profile_id, name, task, cmd_override=self.FAKE_CMD)
 
         monkeypatch.setattr(pm, "launch", fake_launch)

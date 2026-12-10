@@ -13,13 +13,15 @@
    "key": "hp_potion",
    "name": "血瓶",
    "cd": 32,
+   "cd_group": "consumable_hp",
    "need_target": false
   },
   {
    "id": 2,
    "key": "mp_potion",
    "name": "蓝瓶",
-   "cd": 32,
+   "cd": 15,
+   "cd_group": "consumable_mp",
    "need_target": false
   },
   {
@@ -34,7 +36,8 @@
    "key": "menethil_scroll",
    "name": "米奈希尔传送卷轴",
    "cd": 32,
-   "delay": 4,
+   "cd_group": "teleport_scroll",
+   "delay": 1,
    "landing": "menethil.resurrection_stone",
    "need_target": false
   },
@@ -43,7 +46,8 @@
    "key": "forest_entrance_scroll",
    "name": "远古森林外围入口传送卷轴",
    "cd": 32,
-   "delay": 4,
+   "cd_group": "teleport_scroll",
+   "delay": 1,
    "landing": "menethil.forest_entrance",
    "need_target": false
   },
@@ -66,6 +70,7 @@
    "key": "crystal",
    "name": "水晶（黄）",
    "cd": 62,
+   "cd_group": "crystal",
    "need_target": false
   },
   {
@@ -80,12 +85,9 @@
    "key": "kami_village_scroll",
    "name": "卡米村传送卷轴",
    "cd": 32,
-   "delay": 4,
+   "cd_group": "teleport_scroll",
+   "delay": 1,
    "landing": "kami_village.kami_landing",
-   "todo": [
-    "cd",
-    "delay"
-   ],
    "need_target": false
   }
  ],
@@ -116,27 +118,27 @@
    "load_save": "-load1",
    "inventory": [
     {
-     "slot": 0,
+     "slot": 1,
      "item_id": 1
     },
     {
-     "slot": 1,
+     "slot": 2,
      "item_id": 3
     },
     {
-     "slot": 2,
+     "slot": 3,
      "item_id": 4
     },
     {
-     "slot": 3,
+     "slot": 4,
      "item_id": 6
     },
     {
-     "slot": 4,
+     "slot": 5,
      "item_id": 9
     },
     {
-     "slot": 5,
+     "slot": 6,
      "item_id": 0
     }
    ],
@@ -217,15 +219,15 @@
    "load_save": "",
    "inventory": [
     {
-     "slot": 0,
+     "slot": 1,
      "item_id": 1
     },
     {
-     "slot": 1,
+     "slot": 2,
      "item_id": 2
     },
     {
-     "slot": 5,
+     "slot": 6,
      "item_id": 0
     }
    ],
@@ -806,27 +808,27 @@
    "load_save": "-load3",
    "inventory": [
     {
-     "slot": 0,
+     "slot": 1,
      "item_id": 1
     },
     {
-     "slot": 1,
+     "slot": 2,
      "item_id": 8
     },
     {
-     "slot": 2,
+     "slot": 3,
      "item_id": 4
     },
     {
-     "slot": 3,
+     "slot": 4,
      "item_id": 6
     },
     {
-     "slot": 4,
+     "slot": 5,
      "item_id": 9
     },
     {
-     "slot": 5,
+     "slot": 6,
      "item_id": 0
     }
    ],
@@ -1018,27 +1020,27 @@
    "load_save": "",
    "inventory": [
     {
-     "slot": 0,
-     "item_id": 1
-    },
-    {
      "slot": 1,
      "item_id": 1
     },
     {
      "slot": 2,
-     "item_id": 4
-    },
-    {
-     "slot": 3,
      "item_id": 1
     },
     {
+     "slot": 3,
+     "item_id": 4
+    },
+    {
      "slot": 4,
-     "item_id": 9
+     "item_id": 1
     },
     {
      "slot": 5,
+     "item_id": 9
+    },
+    {
+     "slot": 6,
      "item_id": 0
     }
    ],
@@ -1053,27 +1055,27 @@
    "load_save": "-load1",
    "inventory": [
     {
-     "slot": 0,
+     "slot": 1,
      "item_id": 1
     },
     {
-     "slot": 1,
+     "slot": 2,
      "item_id": 3
     },
     {
-     "slot": 2,
+     "slot": 3,
      "item_id": 4
     },
     {
-     "slot": 3,
+     "slot": 4,
      "item_id": 6
     },
     {
-     "slot": 4,
+     "slot": 5,
      "item_id": 9
     },
     {
-     "slot": 5,
+     "slot": 6,
      "item_id": 0
     }
    ],
@@ -1119,23 +1121,23 @@
    "load_save": "",
    "inventory": [
     {
-     "slot": 0,
+     "slot": 1,
      "item_id": 1
     },
     {
-     "slot": 1,
+     "slot": 2,
      "item_id": 5
     },
     {
-     "slot": 2,
+     "slot": 3,
      "item_id": 4
     },
     {
-     "slot": 3,
+     "slot": 4,
      "item_id": 3
     },
     {
-     "slot": 4,
+     "slot": 5,
      "item_id": 9
     }
    ],
@@ -1174,7 +1176,7 @@
    "load_save": "-load2",
    "inventory": [
     {
-     "slot": 4,
+     "slot": 5,
      "item_id": 5
     }
    ],
@@ -1308,27 +1310,27 @@
    "load_save": "-load1",
    "inventory": [
     {
-     "slot": 0,
+     "slot": 1,
      "item_id": 1
     },
     {
-     "slot": 1,
+     "slot": 2,
      "item_id": 3
     },
     {
-     "slot": 2,
+     "slot": 3,
      "item_id": 4
     },
     {
-     "slot": 3,
+     "slot": 4,
      "item_id": 6
     },
     {
-     "slot": 4,
+     "slot": 5,
      "item_id": 9
     },
     {
-     "slot": 5,
+     "slot": 6,
      "item_id": 0
     }
    ],
@@ -1350,12 +1352,40 @@
  },
  "scenes": [
   {
+   "key": "ancient_forest_depths",
+   "name": "远古森林深处"
+  },
+  {
+   "key": "ancient_forest_outskirts",
+   "name": "远古森林外围"
+  },
+  {
    "key": "blackstone_city",
    "name": "黑石城"
   },
   {
+   "key": "blackstone_crystal_cave",
+   "name": "黑石水晶矿场深处天然洞穴"
+  },
+  {
+   "key": "endless",
+   "name": "无尽地图"
+  },
+  {
+   "key": "fire_god_temple",
+   "name": "远古圣地★火神殿"
+  },
+  {
    "key": "forest_city",
    "name": "森之城"
+  },
+  {
+   "key": "forgotten_god_temple",
+   "name": "远古圣地★遗忘之神的神殿"
+  },
+  {
+   "key": "former_temple",
+   "name": "远古圣地★昔日的神殿"
   },
   {
    "key": "kami_village",
@@ -1370,22 +1400,39 @@
    "name": "皇宫"
   },
   {
+   "key": "shattered_desert",
+   "name": "破碎荒漠"
+  },
+  {
+   "key": "sky_island",
+   "name": "天空岛"
+  },
+  {
+   "key": "strange_land",
+   "name": "奇异之地"
+  },
+  {
    "key": "tavern",
    "name": "酒馆"
   },
   {
-   "key": "wind_dragon",
-   "name": "风龙"
+   "key": "undersea",
+   "name": "海底"
+  },
+  {
+   "key": "water_god_temple",
+   "name": "远古圣地★水神殿"
+  },
+  {
+   "key": "wind_god_domain",
+   "name": "远古圣地★风神的领域"
+  },
+  {
+   "key": "wind_god_temple",
+   "name": "远古圣地★风神殿"
   }
  ],
  "atomic_tasks": [
-  {
-   "key": "black_magic",
-   "name": "黑魔",
-   "scene_key": "forest_city",
-   "route": "black_magic",
-   "npc_anchor": "druid_high_priest"
-  },
   {
    "key": "blackstone_gate_harassment",
    "name": "城门骚扰",
@@ -1488,6 +1535,15 @@
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
+      "walk_mode": 0,
+      "time": 3,
+      "entrance_to_start_time": 30,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ],
       "mini_coords": [
        302,
        897
@@ -1495,19 +1551,12 @@
       "coords": [
        1482,
        439
-      ],
-      "time": 3,
-      "entrance_to_start_time": 30,
-      "walk_mode": 0,
-      "actions": [
-       {
-        "type": "skill",
-        "skill": "相位作战服"
-       }
       ]
      },
      {
       "desc": "4点位置",
+      "walk_mode": 2,
+      "time": 8,
       "mini_coords": [
        272,
        962
@@ -1515,12 +1564,12 @@
       "coords": [
        1802,
        291
-      ],
-      "time": 8,
-      "walk_mode": 2
+      ]
      },
      {
       "desc": "5点",
+      "walk_mode": 1,
+      "time": 8,
       "mini_coords": [
        272,
        962
@@ -1528,12 +1577,12 @@
       "coords": [
        1401,
        684
-      ],
-      "time": 8,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "5点坡道附近",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        239,
        920
@@ -1541,12 +1590,18 @@
       "coords": [
        1357,
        641
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "5点坡道下方靠地图中间墙边",
+      "walk_mode": 1,
+      "time": 8,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ],
       "mini_coords": [
        239,
        920
@@ -1554,28 +1609,12 @@
       "coords": [
        827,
        534
-      ],
-      "time": 8,
-      "walk_mode": 1,
-      "actions": [
-       {
-        "type": "item",
-        "item_id": 1
-       }
       ]
      },
      {
       "desc": "5点坡道下方靠地图中间高台",
-      "mini_coords": [
-       239,
-       920
-      ],
-      "coords": [
-       833,
-       243
-      ],
-      "time": 4,
       "walk_mode": 0,
+      "time": 4,
       "actions": [
        {
         "type": "skill",
@@ -1589,10 +1628,26 @@
         "type": "skill",
         "skill": "相位作战服"
        }
+      ],
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       833,
+       243
       ]
      },
      {
       "desc": "5点坡道下方靠地图下方",
+      "walk_mode": 1,
+      "time": 9,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ],
       "mini_coords": [
        272,
        962
@@ -1600,18 +1655,12 @@
       "coords": [
        435,
        422
-      ],
-      "time": 9,
-      "walk_mode": 1,
-      "actions": [
-       {
-        "type": "item",
-        "item_id": 1
-       }
       ]
      },
      {
       "desc": "6点",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        103,
        941
@@ -1619,22 +1668,12 @@
       "coords": [
        1700,
        716
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "6点（向上移动到地图中间坡道下）",
-      "mini_coords": [
-       103,
-       941
-      ],
-      "coords": [
-       1244,
-       336
-      ],
-      "time": 15,
       "walk_mode": 2,
+      "time": 15,
       "actions": [
        {
         "type": "skill",
@@ -1648,10 +1687,20 @@
         "type": "skill",
         "skill": "相位作战服"
        }
+      ],
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1244,
+       336
       ]
      },
      {
       "desc": "6点半（坡道下）",
+      "walk_mode": 0,
+      "time": 3,
       "mini_coords": [
        103,
        941
@@ -1659,12 +1708,18 @@
       "coords": [
        1340,
        763
-      ],
-      "time": 3,
-      "walk_mode": 0
+      ]
      },
      {
       "desc": "8点",
+      "walk_mode": 2,
+      "time": 12,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ],
       "mini_coords": [
        103,
        941
@@ -1672,37 +1727,18 @@
       "coords": [
        20,
        582
-      ],
-      "time": 12,
-      "walk_mode": 2,
-      "actions": [
-       {
-        "type": "item",
-        "item_id": 1
-       }
       ]
      },
      {
       "desc": "10点（石笋下坡处）的中途，大概还在高台上",
-      "mini_coords": [
-       93,
-       874
-      ],
-      "coords": [
-       696,
-       196
-      ],
-      "time": 9,
       "walk_mode": 2,
+      "time": 9,
       "actions": [
        {
         "type": "skill",
         "skill": "相位作战服"
        }
-      ]
-     },
-     {
-      "desc": "10点（石笋下坡处）",
+      ],
       "mini_coords": [
        93,
        874
@@ -1710,28 +1746,31 @@
       "coords": [
        696,
        196
-      ],
-      "time": 12,
+      ]
+     },
+     {
+      "desc": "10点（石笋下坡处）",
       "walk_mode": 2,
+      "time": 12,
       "actions": [
        {
         "type": "item",
         "item_id": 1
        }
-      ]
-     },
-     {
-      "desc": "中间上方台阶处（去往12点位置方向）",
+      ],
       "mini_coords": [
        93,
        874
       ],
       "coords": [
-       1450,
-       450
-      ],
-      "time": 8,
+       696,
+       196
+      ]
+     },
+     {
+      "desc": "中间上方台阶处（去往12点位置方向）",
       "walk_mode": 2,
+      "time": 8,
       "actions": [
        {
         "type": "skill",
@@ -1741,10 +1780,26 @@
          595
         ]
        }
+      ],
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       1450,
+       450
       ]
      },
      {
       "desc": "12点石笋",
+      "walk_mode": 2,
+      "time": 12,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ],
       "mini_coords": [
        281,
        845
@@ -1752,18 +1807,12 @@
       "coords": [
        718,
        459
-      ],
-      "time": 12,
-      "walk_mode": 2,
-      "actions": [
-       {
-        "type": "skill",
-        "skill": "相位作战服"
-       }
       ]
      },
      {
       "desc": "12点门",
+      "walk_mode": 2,
+      "time": 5,
       "mini_coords": [
        281,
        845
@@ -1771,12 +1820,12 @@
       "coords": [
        479,
        111
-      ],
-      "time": 5,
-      "walk_mode": 2
+      ]
      },
      {
       "desc": "1点",
+      "walk_mode": 2,
+      "time": 6,
       "mini_coords": [
        281,
        845
@@ -1784,12 +1833,12 @@
       "coords": [
        1548,
        202
-      ],
-      "time": 6,
-      "walk_mode": 2
+      ]
      },
      {
       "desc": "1点下方桥上",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        281,
        845
@@ -1797,22 +1846,12 @@
       "coords": [
        1210,
        534
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "boss右侧第一台阶平台附近",
-      "mini_coords": [
-       150,
-       897
-      ],
-      "coords": [
-       1656,
-       370
-      ],
-      "time": 14,
       "walk_mode": 2,
+      "time": 14,
       "actions": [
        {
         "type": "item",
@@ -1822,20 +1861,20 @@
         "type": "msg",
         "content": "-del"
        }
-      ]
-     },
-     {
-      "desc": "技能施放位置（下台阶，boss右侧）",
+      ],
       "mini_coords": [
        150,
        897
       ],
       "coords": [
-       1340,
+       1656,
        370
-      ],
-      "time": 1.5,
+      ]
+     },
+     {
+      "desc": "技能施放位置（下台阶，boss右侧）",
       "walk_mode": 0,
+      "time": 1.5,
       "actions": [
        {
         "type": "skill",
@@ -1865,10 +1904,21 @@
         ],
         "item_id": 6
        }
+      ],
+      "mini_coords": [
+       150,
+       897
+      ],
+      "coords": [
+       1340,
+       370
       ]
      },
      {
       "desc": "3点（无尽刷怪循环起点）",
+      "walk_mode": 0,
+      "time": 8,
+      "entrance_to_start_time": 30,
       "mini_coords": [
        302,
        897
@@ -1876,10 +1926,7 @@
       "coords": [
        1482,
        439
-      ],
-      "time": 8,
-      "entrance_to_start_time": 30,
-      "walk_mode": 0
+      ]
      }
     ],
     "difficulty": "普通",
@@ -1895,27 +1942,27 @@
     "load_save": "-load3",
     "inventory": [
      {
-      "slot": 0,
+      "slot": 1,
       "item_id": 1
      },
      {
-      "slot": 1,
+      "slot": 2,
       "item_id": 8
      },
      {
-      "slot": 2,
+      "slot": 3,
       "item_id": 4
      },
      {
-      "slot": 3,
+      "slot": 4,
       "item_id": 6
      },
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 9
      },
      {
-      "slot": 5,
+      "slot": 6,
       "item_id": 0
      }
     ],
@@ -2132,6 +2179,15 @@
     "points": [
      {
       "desc": "3点（地图入口或初始位置到无尽刷怪循环起点）",
+      "walk_mode": 0,
+      "time": 3,
+      "entrance_to_start_time": 30,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ],
       "mini_coords": [
        302,
        897
@@ -2139,19 +2195,12 @@
       "coords": [
        1482,
        439
-      ],
-      "time": 3,
-      "entrance_to_start_time": 30,
-      "walk_mode": 0,
-      "actions": [
-       {
-        "type": "skill",
-        "skill": "相位作战服"
-       }
       ]
      },
      {
       "desc": "4点位置",
+      "walk_mode": 2,
+      "time": 8,
       "mini_coords": [
        272,
        962
@@ -2159,12 +2208,12 @@
       "coords": [
        1802,
        291
-      ],
-      "time": 8,
-      "walk_mode": 2
+      ]
      },
      {
       "desc": "5点",
+      "walk_mode": 1,
+      "time": 8,
       "mini_coords": [
        272,
        962
@@ -2172,12 +2221,12 @@
       "coords": [
        1401,
        684
-      ],
-      "time": 8,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "5点坡道附近",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        239,
        920
@@ -2185,12 +2234,18 @@
       "coords": [
        1357,
        641
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "5点坡道下方靠地图中间墙边",
+      "walk_mode": 1,
+      "time": 8,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ],
       "mini_coords": [
        239,
        920
@@ -2198,28 +2253,12 @@
       "coords": [
        827,
        534
-      ],
-      "time": 8,
-      "walk_mode": 1,
-      "actions": [
-       {
-        "type": "item",
-        "item_id": 1
-       }
       ]
      },
      {
       "desc": "5点坡道下方靠地图中间高台",
-      "mini_coords": [
-       239,
-       920
-      ],
-      "coords": [
-       833,
-       243
-      ],
-      "time": 4,
       "walk_mode": 0,
+      "time": 4,
       "actions": [
        {
         "type": "skill",
@@ -2233,10 +2272,26 @@
         "type": "skill",
         "skill": "相位作战服"
        }
+      ],
+      "mini_coords": [
+       239,
+       920
+      ],
+      "coords": [
+       833,
+       243
       ]
      },
      {
       "desc": "5点坡道下方靠地图下方",
+      "walk_mode": 1,
+      "time": 9,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ],
       "mini_coords": [
        272,
        962
@@ -2244,18 +2299,12 @@
       "coords": [
        435,
        422
-      ],
-      "time": 9,
-      "walk_mode": 1,
-      "actions": [
-       {
-        "type": "item",
-        "item_id": 1
-       }
       ]
      },
      {
       "desc": "6点",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        103,
        941
@@ -2263,22 +2312,12 @@
       "coords": [
        1700,
        716
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "6点（向上移动到地图中间坡道下）",
-      "mini_coords": [
-       103,
-       941
-      ],
-      "coords": [
-       1244,
-       336
-      ],
-      "time": 15,
       "walk_mode": 2,
+      "time": 15,
       "actions": [
        {
         "type": "skill",
@@ -2292,10 +2331,20 @@
         "type": "skill",
         "skill": "相位作战服"
        }
+      ],
+      "mini_coords": [
+       103,
+       941
+      ],
+      "coords": [
+       1244,
+       336
       ]
      },
      {
       "desc": "6点半（坡道下）",
+      "walk_mode": 0,
+      "time": 3,
       "mini_coords": [
        103,
        941
@@ -2303,12 +2352,18 @@
       "coords": [
        1340,
        763
-      ],
-      "time": 3,
-      "walk_mode": 0
+      ]
      },
      {
       "desc": "8点",
+      "walk_mode": 2,
+      "time": 12,
+      "actions": [
+       {
+        "type": "item",
+        "item_id": 1
+       }
+      ],
       "mini_coords": [
        103,
        941
@@ -2316,37 +2371,18 @@
       "coords": [
        20,
        582
-      ],
-      "time": 12,
-      "walk_mode": 2,
-      "actions": [
-       {
-        "type": "item",
-        "item_id": 1
-       }
       ]
      },
      {
       "desc": "10点（石笋下坡处）的中途，大概还在高台上",
-      "mini_coords": [
-       93,
-       874
-      ],
-      "coords": [
-       696,
-       196
-      ],
-      "time": 9,
       "walk_mode": 2,
+      "time": 9,
       "actions": [
        {
         "type": "skill",
         "skill": "相位作战服"
        }
-      ]
-     },
-     {
-      "desc": "10点（石笋下坡处）",
+      ],
       "mini_coords": [
        93,
        874
@@ -2354,28 +2390,31 @@
       "coords": [
        696,
        196
-      ],
-      "time": 12,
+      ]
+     },
+     {
+      "desc": "10点（石笋下坡处）",
       "walk_mode": 2,
+      "time": 12,
       "actions": [
        {
         "type": "item",
         "item_id": 1
        }
-      ]
-     },
-     {
-      "desc": "中间上方台阶处（去往12点位置方向）",
+      ],
       "mini_coords": [
        93,
        874
       ],
       "coords": [
-       1450,
-       450
-      ],
-      "time": 8,
+       696,
+       196
+      ]
+     },
+     {
+      "desc": "中间上方台阶处（去往12点位置方向）",
       "walk_mode": 2,
+      "time": 8,
       "actions": [
        {
         "type": "skill",
@@ -2385,10 +2424,26 @@
          595
         ]
        }
+      ],
+      "mini_coords": [
+       93,
+       874
+      ],
+      "coords": [
+       1450,
+       450
       ]
      },
      {
       "desc": "12点石笋",
+      "walk_mode": 2,
+      "time": 12,
+      "actions": [
+       {
+        "type": "skill",
+        "skill": "相位作战服"
+       }
+      ],
       "mini_coords": [
        281,
        845
@@ -2396,18 +2451,12 @@
       "coords": [
        718,
        459
-      ],
-      "time": 12,
-      "walk_mode": 2,
-      "actions": [
-       {
-        "type": "skill",
-        "skill": "相位作战服"
-       }
       ]
      },
      {
       "desc": "12点门",
+      "walk_mode": 2,
+      "time": 5,
       "mini_coords": [
        281,
        845
@@ -2415,12 +2464,12 @@
       "coords": [
        479,
        111
-      ],
-      "time": 5,
-      "walk_mode": 2
+      ]
      },
      {
       "desc": "1点",
+      "walk_mode": 2,
+      "time": 6,
       "mini_coords": [
        281,
        845
@@ -2428,12 +2477,12 @@
       "coords": [
        1548,
        202
-      ],
-      "time": 6,
-      "walk_mode": 2
+      ]
      },
      {
       "desc": "1点下方桥上",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        281,
        845
@@ -2441,22 +2490,12 @@
       "coords": [
        1210,
        534
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "boss右侧第一台阶平台附近",
-      "mini_coords": [
-       150,
-       897
-      ],
-      "coords": [
-       1656,
-       370
-      ],
-      "time": 14,
       "walk_mode": 2,
+      "time": 14,
       "actions": [
        {
         "type": "item",
@@ -2466,20 +2505,20 @@
         "type": "msg",
         "content": "-del"
        }
-      ]
-     },
-     {
-      "desc": "技能施放位置（下台阶，boss右侧）",
+      ],
       "mini_coords": [
        150,
        897
       ],
       "coords": [
-       1340,
+       1656,
        370
-      ],
-      "time": 1.5,
+      ]
+     },
+     {
+      "desc": "技能施放位置（下台阶，boss右侧）",
       "walk_mode": 0,
+      "time": 1.5,
       "actions": [
        {
         "type": "skill",
@@ -2509,10 +2548,21 @@
         ],
         "item_id": 6
        }
+      ],
+      "mini_coords": [
+       150,
+       897
+      ],
+      "coords": [
+       1340,
+       370
       ]
      },
      {
       "desc": "3点（无尽刷怪循环起点）",
+      "walk_mode": 0,
+      "time": 8,
+      "entrance_to_start_time": 30,
       "mini_coords": [
        302,
        897
@@ -2520,10 +2570,7 @@
       "coords": [
        1482,
        439
-      ],
-      "time": 8,
-      "entrance_to_start_time": 30,
-      "walk_mode": 0
+      ]
      }
     ]
    },
@@ -2537,27 +2584,27 @@
     "load_save": "-load3",
     "inventory": [
      {
-      "slot": 0,
+      "slot": 1,
       "item_id": 1
      },
      {
-      "slot": 1,
+      "slot": 2,
       "item_id": 8
      },
      {
-      "slot": 2,
+      "slot": 3,
       "item_id": 4
      },
      {
-      "slot": 3,
+      "slot": 4,
       "item_id": 6
      },
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 9
      },
      {
-      "slot": 5,
+      "slot": 6,
       "item_id": 0
      }
     ],
@@ -2786,6 +2833,9 @@
     "points": [
      {
       "desc": "裂隙上方第一个鱼人",
+      "walk_mode": 1,
+      "time": 3,
+      "first_kill": true,
       "mini_coords": [
        121,
        928
@@ -2793,13 +2843,12 @@
       "coords": [
        1459,
        396
-      ],
-      "time": 3,
-      "walk_mode": 1,
-      "first_kill": true
+      ]
      },
      {
       "desc": "鱼人沙滩右侧房子",
+      "walk_mode": 1,
+      "time": 5,
       "mini_coords": [
        136,
        920
@@ -2807,12 +2856,12 @@
       "coords": [
        693,
        606
-      ],
-      "time": 5,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "鱼人沙滩下方房子右侧",
+      "walk_mode": 1,
+      "time": 4,
       "mini_coords": [
        114,
        925
@@ -2820,12 +2869,12 @@
       "coords": [
        1274,
        495
-      ],
-      "time": 4,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "鱼人沙滩下方房子左侧",
+      "walk_mode": 1,
+      "time": 3,
       "mini_coords": [
        114,
        922
@@ -2833,12 +2882,12 @@
       "coords": [
        993,
        617
-      ],
-      "time": 3,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "鱼人沙滩中间房子",
+      "walk_mode": 1,
+      "time": 6,
       "mini_coords": [
        114,
        922
@@ -2846,12 +2895,12 @@
       "coords": [
        999,
        301
-      ],
-      "time": 6,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "鱼人沙滩左边房子",
+      "walk_mode": 1,
+      "time": 5,
       "mini_coords": [
        114,
        922
@@ -2859,12 +2908,12 @@
       "coords": [
        677,
        441
-      ],
-      "time": 5,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "中间走廊上方树人",
+      "walk_mode": 1,
+      "time": 8,
       "mini_coords": [
        114,
        933
@@ -2872,12 +2921,12 @@
       "coords": [
        580,
        455
-      ],
-      "time": 8,
-      "walk_mode": 1
+      ]
      },
      {
       "desc": "回到走廊（避免引怪）",
+      "walk_mode": 0,
+      "time": 5,
       "mini_coords": [
        114,
        933
@@ -2885,12 +2934,12 @@
       "coords": [
        1112,
        629
-      ],
-      "time": 5,
-      "walk_mode": 0
+      ]
      },
      {
       "desc": "裂隙旁石笋",
+      "walk_mode": 0,
+      "time": 7,
       "mini_coords": [
        114,
        933
@@ -2898,9 +2947,7 @@
       "coords": [
        1733,
        458
-      ],
-      "time": 7,
-      "walk_mode": 0
+      ]
      }
     ]
    },
@@ -2914,15 +2961,15 @@
     "load_save": "",
     "inventory": [
      {
-      "slot": 3,
+      "slot": 4,
       "item_id": 6
      },
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 9
      },
      {
-      "slot": 5,
+      "slot": 6,
       "item_id": 0
      }
     ],
@@ -2975,7 +3022,68 @@
     "load_save": "",
     "inventory": [
      {
+      "slot": 4,
+      "item_id": 7
+     }
+    ],
+    "skills": [],
+    "stigmata": {},
+    "card": {},
+    "shard": {}
+   }
+  },
+  "fishing_planning": {
+   "task": "war3.jiubing2.tasks.others.fishing_planning",
+   "name": "钓鱼规划",
+   "hero_key": null,
+   "hero_name": "",
+   "view": {
+    "name": "钓鱼规划",
+    "clear_nearby_probability": 0,
+    "hook_coords": [
+     943,
+     520
+    ],
+    "is_test_check": false,
+    "description": "由确定性规划生成移动与单次钓鱼步骤，逐步复核并达到目标次数后自动停止。",
+    "check": {
+     "red_period": 3.0,
+     "hook_count_jump": 20,
+     "status_area_coords": [
+      850,
+      350,
+      1200,
+      450
+     ],
+     "hook_delta_color": "202020",
+     "hook_color": "ff0000",
+     "hook_check_interval": 0.005,
+     "hook_timeout": 8
+    },
+    "loop": {
+     "count": 50,
+     "interval": 0.1
+    }
+   },
+   "bind_mode": {
+    "war3": "background",
+    "kk": "foreground"
+   },
+   "hero": {
+    "name": "",
+    "floor_key": "",
+    "load_save": "",
+    "inventory": [
+     {
       "slot": 3,
+      "item_id": 4
+     },
+     {
+      "slot": 5,
+      "item_id": 5
+     },
+     {
+      "slot": 4,
       "item_id": 7
      }
     ],
@@ -2992,8 +3100,8 @@
    "hero_name": "",
    "view": {
     "name": "升级圣痕",
-    "route": "upgrade_stigmata",
     "respawn_type": "normal",
+    "reputation_per_run": 10,
     "npc_anchor": "crystal_mining_leader",
     "description": "循环前往圣痕升级点执行升级，并根据结果文本判定成败。",
     "approach": {
@@ -3002,7 +3110,6 @@
     },
     "points": [
      {
-      "desc": "走到圣痕NPC",
       "mini_coords": [
        209,
        887
@@ -3015,7 +3122,6 @@
       "time": 5
      },
      {
-      "desc": "返回守卫队长（本路线的任务NPC）",
       "mini_coords": [
        254,
        867
@@ -3028,6 +3134,11 @@
       "time": 5
      }
     ],
+    "return_mode": "navigate",
+    "movement_transfer": {
+     "scene": "blackstone_city",
+     "target_anchor": "stigmata"
+    },
     "success_text": "成功",
     "fail_text": "失败",
     "result_timeout": 8,
@@ -3039,6 +3150,9 @@
      "points": [
       {
        "desc": "小道入口附近",
+       "walk_mode": 1,
+       "time": 12,
+       "first_kill": true,
        "mini_coords": [
         173,
         828
@@ -3046,13 +3160,12 @@
        "coords": [
         1158,
         314
-       ],
-       "walk_mode": 1,
-       "time": 12,
-       "first_kill": true
+       ]
       },
       {
        "desc": "石拱门",
+       "walk_mode": 1,
+       "time": 4,
        "mini_coords": [
         173,
         828
@@ -3060,12 +3173,12 @@
        "coords": [
         767,
         140
-       ],
-       "walk_mode": 1,
-       "time": 4
+       ]
       },
       {
        "desc": "石拱门（避免怪物睡着无法自动攻击）",
+       "walk_mode": 1,
+       "time": 2,
        "mini_coords": [
         173,
         828
@@ -3073,12 +3186,12 @@
        "coords": [
         600,
         249
-       ],
-       "walk_mode": 1,
-       "time": 2
+       ]
       },
       {
        "desc": "小道出口内",
+       "walk_mode": 1,
+       "time": 9,
        "mini_coords": [
         105,
         813
@@ -3086,12 +3199,12 @@
        "coords": [
         1010,
         341
-       ],
-       "walk_mode": 1,
-       "time": 9
+       ]
       },
       {
        "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+       "walk_mode": 1,
+       "time": 3,
        "mini_coords": [
         105,
         813
@@ -3099,12 +3212,12 @@
        "coords": [
         1081,
         503
-       ],
-       "walk_mode": 1,
-       "time": 3
+       ]
       },
       {
        "desc": "小道出口外",
+       "walk_mode": 1,
+       "time": 5,
        "mini_coords": [
         105,
         813
@@ -3112,12 +3225,12 @@
        "coords": [
         690,
         383
-       ],
-       "walk_mode": 1,
-       "time": 5
+       ]
       },
       {
        "desc": "裂隙传送口左方",
+       "walk_mode": 1,
+       "time": 6,
        "mini_coords": [
         105,
         813
@@ -3125,12 +3238,12 @@
        "coords": [
         191,
         234
-       ],
-       "walk_mode": 1,
-       "time": 6
+       ]
       },
       {
        "desc": "裂隙传送口下方",
+       "walk_mode": 1,
+       "time": 5,
        "mini_coords": [
         105,
         813
@@ -3138,12 +3251,12 @@
        "coords": [
         476,
         519
-       ],
-       "walk_mode": 1,
-       "time": 5
+       ]
       },
       {
        "desc": "裂隙上方叉口",
+       "walk_mode": 1,
+       "time": 6,
        "mini_coords": [
         137,
         807
@@ -3151,22 +3264,20 @@
        "coords": [
         910,
         336
-       ],
-       "walk_mode": 1,
-       "time": 6
+       ]
       },
       {
        "desc": "黑石城守卫队长附近（交/接任务）",
+       "walk_mode": 0,
+       "time": 24,
        "mini_coords": [
-        252,
-        866
+        254,
+        867
        ],
        "coords": [
         969,
         406
-       ],
-       "walk_mode": 0,
-       "time": 24
+       ]
       }
      ]
     },
@@ -3235,7 +3346,6 @@
     "gray_confirm_delay": 0.06,
     "cast_watch_interval": 0.05,
     "cast_confirm_time": 3,
-    "f1_min_interval": 1,
     "reselect_idle_time": 10,
     "icon_sim": 0.95,
     "icon_delta_color": "101010",
@@ -3276,7 +3386,7 @@
     "load_save": "-load2",
     "inventory": [
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 9
      }
     ],
@@ -3394,7 +3504,7 @@
     "load_save": "-load1",
     "inventory": [
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 9
      }
     ],
@@ -3488,9 +3598,10 @@
    "hero_name": "",
    "view": {
     "name": "每日声望",
-    "route": "black_magic",
-    "respawn_type": "normal",
-    "npc_anchor": "druid_high_priest",
+    "route": "swift_beast",
+    "respawn_type": "elite",
+    "reputation_per_run": 10,
+    "npc_anchor": "diana",
     "description": "依次完成黑石城与森之城每日声望，直到达到各城目标声望。",
     "approach": {
      "walk_mode": 0,
@@ -3498,7 +3609,10 @@
     },
     "points": [
      {
-      "desc": "黑魔所在位置（TODO 未实测）",
+      "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+      "walk_mode": 1,
+      "time": 60,
+      "first_kill": true,
       "mini_coords": [
        252,
        818
@@ -3506,13 +3620,12 @@
       "coords": [
        948,
        387
-      ],
-      "walk_mode": 1,
-      "time": 45,
-      "first_kill": true
+      ]
      },
      {
       "desc": "月之女祭司狄安娜附近（交/接任务）",
+      "walk_mode": 0,
+      "time": 30,
       "mini_coords": [
        230,
        986
@@ -3520,17 +3633,16 @@
       "coords": [
        936,
        532
-      ],
-      "walk_mode": 0,
-      "time": 20
+      ]
      }
     ],
+    "return_mode": "navigate",
     "clear_nearby_probability": 0.3,
     "skills": [],
     "orchestration": {
      "transfer_to_forest": {
       "enabled": true,
-      "destination": "forest_city.*"
+      "destination": "forest_city.diana"
      },
      "blackstone": {
       "enabled": true,
@@ -3539,9 +3651,6 @@
       "progress_label": "黑石城",
       "target_reputation": 150,
       "reputation_per_run": 5,
-      "loop": {
-       "interval": 1.5
-      },
       "variants": [
        {
         "key": "gate_harassment",
@@ -3562,6 +3671,9 @@
           "points": [
            {
             "desc": "小道入口附近",
+            "walk_mode": 1,
+            "time": 12,
+            "first_kill": true,
             "mini_coords": [
              173,
              828
@@ -3569,13 +3681,12 @@
             "coords": [
              1158,
              314
-            ],
-            "walk_mode": 1,
-            "time": 12,
-            "first_kill": true
+            ]
            },
            {
             "desc": "石拱门",
+            "walk_mode": 1,
+            "time": 4,
             "mini_coords": [
              173,
              828
@@ -3583,12 +3694,12 @@
             "coords": [
              767,
              140
-            ],
-            "walk_mode": 1,
-            "time": 4
+            ]
            },
            {
             "desc": "石拱门（避免怪物睡着无法自动攻击）",
+            "walk_mode": 1,
+            "time": 2,
             "mini_coords": [
              173,
              828
@@ -3596,12 +3707,12 @@
             "coords": [
              600,
              249
-            ],
-            "walk_mode": 1,
-            "time": 2
+            ]
            },
            {
             "desc": "小道出口内",
+            "walk_mode": 1,
+            "time": 9,
             "mini_coords": [
              105,
              813
@@ -3609,12 +3720,12 @@
             "coords": [
              1010,
              341
-            ],
-            "walk_mode": 1,
-            "time": 9
+            ]
            },
            {
             "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+            "walk_mode": 1,
+            "time": 3,
             "mini_coords": [
              105,
              813
@@ -3622,12 +3733,12 @@
             "coords": [
              1081,
              503
-            ],
-            "walk_mode": 1,
-            "time": 3
+            ]
            },
            {
             "desc": "小道出口外",
+            "walk_mode": 1,
+            "time": 5,
             "mini_coords": [
              105,
              813
@@ -3635,12 +3746,12 @@
             "coords": [
              690,
              383
-            ],
-            "walk_mode": 1,
-            "time": 5
+            ]
            },
            {
             "desc": "裂隙传送口左方",
+            "walk_mode": 1,
+            "time": 6,
             "mini_coords": [
              105,
              813
@@ -3648,12 +3759,12 @@
             "coords": [
              191,
              234
-            ],
-            "walk_mode": 1,
-            "time": 6
+            ]
            },
            {
             "desc": "裂隙传送口下方",
+            "walk_mode": 1,
+            "time": 5,
             "mini_coords": [
              105,
              813
@@ -3661,12 +3772,12 @@
             "coords": [
              476,
              519
-            ],
-            "walk_mode": 1,
-            "time": 5
+            ]
            },
            {
             "desc": "裂隙上方叉口",
+            "walk_mode": 1,
+            "time": 6,
             "mini_coords": [
              137,
              807
@@ -3674,22 +3785,20 @@
             "coords": [
              910,
              336
-            ],
-            "walk_mode": 1,
-            "time": 6
+            ]
            },
            {
             "desc": "黑石城守卫队长附近（交/接任务）",
+            "walk_mode": 0,
+            "time": 24,
             "mini_coords": [
-             252,
-             866
+             254,
+             867
             ],
             "coords": [
              969,
              406
-            ],
-            "walk_mode": 0,
-            "time": 24
+            ]
            }
           ]
          }
@@ -3719,37 +3828,183 @@
           ],
           "points": [
            {
-            "desc": "水晶矿区杀怪区域（TODO 未实测）",
+            "desc": "一层桥出口偏上（杀怪起点）",
+            "walk_mode": 1,
+            "time": 15,
+            "first_kill": true,
             "mini_coords": [
-             173,
-             828
+             70,
+             914
             ],
             "coords": [
-             1158,
-             314
-            ],
-            "walk_mode": 1,
-            "time": 20,
-            "first_kill": true
+             1023,
+             264
+            ]
            },
            {
-            "desc": "水晶矿区负责人附近（交/接任务）",
+            "desc": "一层桥出口偏下",
+            "walk_mode": 1,
+            "time": 6,
             "mini_coords": [
-             123,
-             920
+             70,
+             914
             ],
             "coords": [
-             972,
-             404
+             1087,
+             544
+            ]
+           },
+           {
+            "desc": "一层坡上方",
+            "walk_mode": 1,
+            "time": 6,
+            "mini_coords": [
+             70,
+             914
             ],
-            "walk_mode": 0,
-            "time": 10
+            "coords": [
+             1023,
+             264
+            ]
+           },
+           {
+            "desc": "一层坡下方左侧",
+            "walk_mode": 1,
+            "time": 8,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             440,
+             223
+            ]
+           },
+           {
+            "desc": "一层坡下方左下侧",
+            "walk_mode": 1,
+            "time": 5,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             355,
+             476
+            ]
+           },
+           {
+            "desc": "一层坡下方右侧",
+            "walk_mode": 1,
+            "time": 10,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             1055,
+             280
+            ]
+           },
+           {
+            "desc": "一层通往二层的传送圈（踩圈转场，time 含转场等待）",
+            "walk_mode": 1,
+            "time": 8,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             440,
+             223
+            ]
+           },
+           {
+            "desc": "二层通往一层的传送圈（上二层落点区域）",
+            "walk_mode": 1,
+            "time": 3,
+            "mini_coords": [
+             75,
+             816
+            ],
+            "coords": [
+             848,
+             635
+            ]
+           },
+           {
+            "desc": "二层传送圈左侧",
+            "walk_mode": 1,
+            "time": 3,
+            "mini_coords": [
+             75,
+             816
+            ],
+            "coords": [
+             805,
+             637
+            ]
+           },
+           {
+            "desc": "二层桥出口附近",
+            "walk_mode": 1,
+            "time": 8,
+            "mini_coords": [
+             206,
+             860
+            ],
+            "coords": [
+             1233,
+             685
+            ]
+           },
+           {
+            "desc": "二层桥出口上方",
+            "walk_mode": 1,
+            "time": 6,
+            "mini_coords": [
+             206,
+             860
+            ],
+            "coords": [
+             1692,
+             218
+            ]
+           },
+           {
+            "desc": "二层石头人传送圈附近",
+            "walk_mode": 1,
+            "time": 10,
+            "mini_coords": [
+             293,
+             905
+            ],
+            "coords": [
+             1064,
+             446
+            ]
+           },
+           {
+            "desc": "二层石头人传送圈（杀怪终点）",
+            "walk_mode": 1,
+            "time": 5,
+            "mini_coords": [
+             293,
+             905
+            ],
+            "coords": [
+             1138,
+             662
+            ]
            }
           ]
          }
         ]
        }
-      ]
+      ],
+      "loop": {
+       "interval": 1.5
+      }
      },
      "forest": {
       "enabled": true,
@@ -3758,9 +4013,6 @@
       "progress_label": "森之城",
       "target_reputation": 150,
       "reputation_per_run": 10,
-      "loop": {
-       "interval": 1.5
-      },
       "variants": [
        {
         "key": "swift_beast",
@@ -3781,6 +4033,9 @@
           "points": [
            {
             "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+            "walk_mode": 1,
+            "time": 60,
+            "first_kill": true,
             "mini_coords": [
              252,
              818
@@ -3788,13 +4043,12 @@
             "coords": [
              948,
              387
-            ],
-            "walk_mode": 1,
-            "time": 60,
-            "first_kill": true
+            ]
            },
            {
             "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "walk_mode": 0,
+            "time": 30,
             "mini_coords": [
              230,
              986
@@ -3802,132 +4056,17 @@
             "coords": [
              936,
              532
-            ],
-            "walk_mode": 0,
-            "time": 30
+            ]
            }
           ]
          }
         ],
         "name": "迅猛野兽"
-       },
-       {
-        "key": "black_magic",
-        "label": "黑魔",
-        "atomic_tasks": [
-         {
-          "key": "black_magic",
-          "walk_time": 1,
-          "name": "黑魔"
-         }
-        ],
-        "route_segments": [
-         {
-          "route": "black_magic",
-          "tasks": [
-           "black_magic"
-          ],
-          "points": [
-           {
-            "desc": "黑魔所在位置（TODO 未实测）",
-            "mini_coords": [
-             252,
-             818
-            ],
-            "coords": [
-             948,
-             387
-            ],
-            "walk_mode": 1,
-            "time": 45,
-            "first_kill": true
-           },
-           {
-            "desc": "月之女祭司狄安娜附近（交/接任务）",
-            "mini_coords": [
-             230,
-             986
-            ],
-            "coords": [
-             936,
-             532
-            ],
-            "walk_mode": 0,
-            "time": 20
-           }
-          ]
-         }
-        ],
-        "name": "黑魔"
-       },
-       {
-        "key": "swift_beast_black_magic",
-        "label": "迅猛野兽+黑魔",
-        "atomic_tasks": [
-         {
-          "key": "swift_beast",
-          "walk_time": 1,
-          "name": "迅猛野兽"
-         },
-         {
-          "key": "black_magic",
-          "walk_time": 1,
-          "name": "黑魔"
-         }
-        ],
-        "route_segments": [
-         {
-          "route": "swift_beast_black_magic",
-          "tasks": [
-           "swift_beast",
-           "black_magic"
-          ],
-          "points": [
-           {
-            "desc": "迅猛野兽区域（组合路线，TODO 未实测）",
-            "mini_coords": [
-             252,
-             818
-            ],
-            "coords": [
-             948,
-             387
-            ],
-            "walk_mode": 1,
-            "time": 40,
-            "first_kill": true
-           },
-           {
-            "desc": "黑魔区域（组合路线，TODO 未实测）",
-            "mini_coords": [
-             252,
-             818
-            ],
-            "coords": [
-             900,
-             420
-            ],
-            "walk_mode": 1,
-            "time": 30
-           },
-           {
-            "desc": "月之女祭司狄安娜附近（交/接任务）",
-            "mini_coords": [
-             230,
-             986
-            ],
-            "coords": [
-             936,
-             532
-            ],
-            "walk_mode": 0,
-            "time": 25
-           }
-          ]
-         }
-        ]
        }
-      ]
+      ],
+      "loop": {
+       "interval": 1.5
+      }
      }
     }
    },
@@ -3941,7 +4080,11 @@
     "load_save": "",
     "inventory": [
      {
-      "slot": 4,
+      "slot": 1,
+      "item_id": 4
+     },
+     {
+      "slot": 5,
       "item_id": 5
      }
     ],
@@ -3958,9 +4101,10 @@
    "hero_name": "",
    "view": {
     "name": "声望钓鱼",
-    "route": "black_magic",
-    "respawn_type": "normal",
-    "npc_anchor": "druid_high_priest",
+    "route": "swift_beast",
+    "respawn_type": "elite",
+    "reputation_per_run": 10,
+    "npc_anchor": "diana",
     "description": "每日声望（黑石城、森之城）→ 所选钓鱼点钓鱼",
     "approach": {
      "walk_mode": 0,
@@ -3968,7 +4112,10 @@
     },
     "points": [
      {
-      "desc": "黑魔所在位置（TODO 未实测）",
+      "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+      "walk_mode": 1,
+      "time": 60,
+      "first_kill": true,
       "mini_coords": [
        252,
        818
@@ -3976,13 +4123,12 @@
       "coords": [
        948,
        387
-      ],
-      "walk_mode": 1,
-      "time": 45,
-      "first_kill": true
+      ]
      },
      {
       "desc": "月之女祭司狄安娜附近（交/接任务）",
+      "walk_mode": 0,
+      "time": 30,
       "mini_coords": [
        230,
        986
@@ -3990,17 +4136,16 @@
       "coords": [
        936,
        532
-      ],
-      "walk_mode": 0,
-      "time": 20
+      ]
      }
     ],
+    "return_mode": "navigate",
     "clear_nearby_probability": 0,
     "skills": [],
     "orchestration": {
      "transfer_to_forest": {
       "enabled": true,
-      "destination": "forest_city.*"
+      "destination": "forest_city.diana"
      },
      "blackstone": {
       "enabled": true,
@@ -4009,9 +4154,6 @@
       "progress_label": "黑石城",
       "target_reputation": 150,
       "reputation_per_run": 5,
-      "loop": {
-       "interval": 1.5
-      },
       "variants": [
        {
         "key": "gate_harassment",
@@ -4032,6 +4174,9 @@
           "points": [
            {
             "desc": "小道入口附近",
+            "walk_mode": 1,
+            "time": 12,
+            "first_kill": true,
             "mini_coords": [
              173,
              828
@@ -4039,13 +4184,12 @@
             "coords": [
              1158,
              314
-            ],
-            "walk_mode": 1,
-            "time": 12,
-            "first_kill": true
+            ]
            },
            {
             "desc": "石拱门",
+            "walk_mode": 1,
+            "time": 4,
             "mini_coords": [
              173,
              828
@@ -4053,12 +4197,12 @@
             "coords": [
              767,
              140
-            ],
-            "walk_mode": 1,
-            "time": 4
+            ]
            },
            {
             "desc": "石拱门（避免怪物睡着无法自动攻击）",
+            "walk_mode": 1,
+            "time": 2,
             "mini_coords": [
              173,
              828
@@ -4066,12 +4210,12 @@
             "coords": [
              600,
              249
-            ],
-            "walk_mode": 1,
-            "time": 2
+            ]
            },
            {
             "desc": "小道出口内",
+            "walk_mode": 1,
+            "time": 9,
             "mini_coords": [
              105,
              813
@@ -4079,12 +4223,12 @@
             "coords": [
              1010,
              341
-            ],
-            "walk_mode": 1,
-            "time": 9
+            ]
            },
            {
             "desc": "小道出口内（避免怪物睡着无法自动攻击）",
+            "walk_mode": 1,
+            "time": 3,
             "mini_coords": [
              105,
              813
@@ -4092,12 +4236,12 @@
             "coords": [
              1081,
              503
-            ],
-            "walk_mode": 1,
-            "time": 3
+            ]
            },
            {
             "desc": "小道出口外",
+            "walk_mode": 1,
+            "time": 5,
             "mini_coords": [
              105,
              813
@@ -4105,12 +4249,12 @@
             "coords": [
              690,
              383
-            ],
-            "walk_mode": 1,
-            "time": 5
+            ]
            },
            {
             "desc": "裂隙传送口左方",
+            "walk_mode": 1,
+            "time": 6,
             "mini_coords": [
              105,
              813
@@ -4118,12 +4262,12 @@
             "coords": [
              191,
              234
-            ],
-            "walk_mode": 1,
-            "time": 6
+            ]
            },
            {
             "desc": "裂隙传送口下方",
+            "walk_mode": 1,
+            "time": 5,
             "mini_coords": [
              105,
              813
@@ -4131,12 +4275,12 @@
             "coords": [
              476,
              519
-            ],
-            "walk_mode": 1,
-            "time": 5
+            ]
            },
            {
             "desc": "裂隙上方叉口",
+            "walk_mode": 1,
+            "time": 6,
             "mini_coords": [
              137,
              807
@@ -4144,22 +4288,20 @@
             "coords": [
              910,
              336
-            ],
-            "walk_mode": 1,
-            "time": 6
+            ]
            },
            {
             "desc": "黑石城守卫队长附近（交/接任务）",
+            "walk_mode": 0,
+            "time": 24,
             "mini_coords": [
-             252,
-             866
+             254,
+             867
             ],
             "coords": [
              969,
              406
-            ],
-            "walk_mode": 0,
-            "time": 24
+            ]
            }
           ]
          }
@@ -4189,37 +4331,183 @@
           ],
           "points": [
            {
-            "desc": "水晶矿区杀怪区域（TODO 未实测）",
+            "desc": "一层桥出口偏上（杀怪起点）",
+            "walk_mode": 1,
+            "time": 15,
+            "first_kill": true,
             "mini_coords": [
-             173,
-             828
+             70,
+             914
             ],
             "coords": [
-             1158,
-             314
-            ],
-            "walk_mode": 1,
-            "time": 20,
-            "first_kill": true
+             1023,
+             264
+            ]
            },
            {
-            "desc": "水晶矿区负责人附近（交/接任务）",
+            "desc": "一层桥出口偏下",
+            "walk_mode": 1,
+            "time": 6,
             "mini_coords": [
-             123,
-             920
+             70,
+             914
             ],
             "coords": [
-             972,
-             404
+             1087,
+             544
+            ]
+           },
+           {
+            "desc": "一层坡上方",
+            "walk_mode": 1,
+            "time": 6,
+            "mini_coords": [
+             70,
+             914
             ],
-            "walk_mode": 0,
-            "time": 10
+            "coords": [
+             1023,
+             264
+            ]
+           },
+           {
+            "desc": "一层坡下方左侧",
+            "walk_mode": 1,
+            "time": 8,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             440,
+             223
+            ]
+           },
+           {
+            "desc": "一层坡下方左下侧",
+            "walk_mode": 1,
+            "time": 5,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             355,
+             476
+            ]
+           },
+           {
+            "desc": "一层坡下方右侧",
+            "walk_mode": 1,
+            "time": 10,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             1055,
+             280
+            ]
+           },
+           {
+            "desc": "一层通往二层的传送圈（踩圈转场，time 含转场等待）",
+            "walk_mode": 1,
+            "time": 8,
+            "mini_coords": [
+             70,
+             941
+            ],
+            "coords": [
+             440,
+             223
+            ]
+           },
+           {
+            "desc": "二层通往一层的传送圈（上二层落点区域）",
+            "walk_mode": 1,
+            "time": 3,
+            "mini_coords": [
+             75,
+             816
+            ],
+            "coords": [
+             848,
+             635
+            ]
+           },
+           {
+            "desc": "二层传送圈左侧",
+            "walk_mode": 1,
+            "time": 3,
+            "mini_coords": [
+             75,
+             816
+            ],
+            "coords": [
+             805,
+             637
+            ]
+           },
+           {
+            "desc": "二层桥出口附近",
+            "walk_mode": 1,
+            "time": 8,
+            "mini_coords": [
+             206,
+             860
+            ],
+            "coords": [
+             1233,
+             685
+            ]
+           },
+           {
+            "desc": "二层桥出口上方",
+            "walk_mode": 1,
+            "time": 6,
+            "mini_coords": [
+             206,
+             860
+            ],
+            "coords": [
+             1692,
+             218
+            ]
+           },
+           {
+            "desc": "二层石头人传送圈附近",
+            "walk_mode": 1,
+            "time": 10,
+            "mini_coords": [
+             293,
+             905
+            ],
+            "coords": [
+             1064,
+             446
+            ]
+           },
+           {
+            "desc": "二层石头人传送圈（杀怪终点）",
+            "walk_mode": 1,
+            "time": 5,
+            "mini_coords": [
+             293,
+             905
+            ],
+            "coords": [
+             1138,
+             662
+            ]
            }
           ]
          }
         ]
        }
-      ]
+      ],
+      "loop": {
+       "interval": 1.5
+      }
      },
      "forest": {
       "enabled": true,
@@ -4228,9 +4516,6 @@
       "progress_label": "森之城",
       "target_reputation": 150,
       "reputation_per_run": 10,
-      "loop": {
-       "interval": 1.5
-      },
       "variants": [
        {
         "key": "swift_beast",
@@ -4251,6 +4536,9 @@
           "points": [
            {
             "desc": "迅猛野兽所在位置（远古森林外围，即森之城所在区域）",
+            "walk_mode": 1,
+            "time": 60,
+            "first_kill": true,
             "mini_coords": [
              252,
              818
@@ -4258,13 +4546,12 @@
             "coords": [
              948,
              387
-            ],
-            "walk_mode": 1,
-            "time": 60,
-            "first_kill": true
+            ]
            },
            {
             "desc": "月之女祭司狄安娜附近（交/接任务）",
+            "walk_mode": 0,
+            "time": 30,
             "mini_coords": [
              230,
              986
@@ -4272,132 +4559,17 @@
             "coords": [
              936,
              532
-            ],
-            "walk_mode": 0,
-            "time": 30
+            ]
            }
           ]
          }
         ],
         "name": "迅猛野兽"
-       },
-       {
-        "key": "black_magic",
-        "label": "黑魔",
-        "atomic_tasks": [
-         {
-          "key": "black_magic",
-          "walk_time": 1,
-          "name": "黑魔"
-         }
-        ],
-        "route_segments": [
-         {
-          "route": "black_magic",
-          "tasks": [
-           "black_magic"
-          ],
-          "points": [
-           {
-            "desc": "黑魔所在位置（TODO 未实测）",
-            "mini_coords": [
-             252,
-             818
-            ],
-            "coords": [
-             948,
-             387
-            ],
-            "walk_mode": 1,
-            "time": 45,
-            "first_kill": true
-           },
-           {
-            "desc": "月之女祭司狄安娜附近（交/接任务）",
-            "mini_coords": [
-             230,
-             986
-            ],
-            "coords": [
-             936,
-             532
-            ],
-            "walk_mode": 0,
-            "time": 20
-           }
-          ]
-         }
-        ],
-        "name": "黑魔"
-       },
-       {
-        "key": "swift_beast_black_magic",
-        "label": "迅猛野兽+黑魔",
-        "atomic_tasks": [
-         {
-          "key": "swift_beast",
-          "walk_time": 1,
-          "name": "迅猛野兽"
-         },
-         {
-          "key": "black_magic",
-          "walk_time": 1,
-          "name": "黑魔"
-         }
-        ],
-        "route_segments": [
-         {
-          "route": "swift_beast_black_magic",
-          "tasks": [
-           "swift_beast",
-           "black_magic"
-          ],
-          "points": [
-           {
-            "desc": "迅猛野兽区域（组合路线，TODO 未实测）",
-            "mini_coords": [
-             252,
-             818
-            ],
-            "coords": [
-             948,
-             387
-            ],
-            "walk_mode": 1,
-            "time": 40,
-            "first_kill": true
-           },
-           {
-            "desc": "黑魔区域（组合路线，TODO 未实测）",
-            "mini_coords": [
-             252,
-             818
-            ],
-            "coords": [
-             900,
-             420
-            ],
-            "walk_mode": 1,
-            "time": 30
-           },
-           {
-            "desc": "月之女祭司狄安娜附近（交/接任务）",
-            "mini_coords": [
-             230,
-             986
-            ],
-            "coords": [
-             936,
-             532
-            ],
-            "walk_mode": 0,
-            "time": 25
-           }
-          ]
-         }
-        ]
        }
-      ]
+      ],
+      "loop": {
+       "interval": 1.5
+      }
      },
      "reputation": {
       "enabled": true
@@ -4415,11 +4587,6 @@
         "key": "forest_city",
         "label": "森之城钓鱼点",
         "destination": "forest_city.fishing_spot"
-       },
-       {
-        "key": "kami_village",
-        "label": "卡米村钓鱼点",
-        "destination": "kami_village.fishing_spot"
        }
       ]
      }
@@ -4458,19 +4625,15 @@
     "load_save": "",
     "inventory": [
      {
-      "slot": 0,
+      "slot": 1,
       "item_id": 4
      },
      {
-      "slot": 1,
-      "item_id": 10
-     },
-     {
-      "slot": 3,
+      "slot": 4,
       "item_id": 7
      },
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 5
      }
     ],
@@ -4527,6 +4690,8 @@
        "points": [
         {
          "desc": "农场上部",
+         "walk_mode": 0,
+         "time": 3,
          "mini_coords": [
           332,
           845
@@ -4534,12 +4699,13 @@
          "coords": [
           1302,
           244
-         ],
-         "walk_mode": 0,
-         "time": 3
+         ]
         },
         {
          "desc": "毒蛇1",
+         "walk_mode": 1,
+         "time": 1,
+         "first_kill": true,
          "mini_coords": [
           332,
           845
@@ -4547,13 +4713,12 @@
          "coords": [
           1400,
           210
-         ],
-         "walk_mode": 1,
-         "time": 1,
-         "first_kill": true
+         ]
         },
         {
          "desc": "毒蛇2",
+         "walk_mode": 1,
+         "time": 1,
          "mini_coords": [
           332,
           845
@@ -4561,12 +4726,12 @@
          "coords": [
           1261,
           337
-         ],
-         "walk_mode": 1,
-         "time": 1
+         ]
         },
         {
          "desc": "毒蛇3",
+         "walk_mode": 1,
+         "time": 1,
          "mini_coords": [
           332,
           845
@@ -4574,12 +4739,12 @@
          "coords": [
           1443,
           373
-         ],
-         "walk_mode": 1,
-         "time": 1
+         ]
         },
         {
          "desc": "农场下部",
+         "walk_mode": 1,
+         "time": 3,
          "mini_coords": [
           332,
           845
@@ -4587,12 +4752,12 @@
          "coords": [
           1299,
           502
-         ],
-         "walk_mode": 1,
-         "time": 3
+         ]
         },
         {
          "desc": "毒蛇4",
+         "walk_mode": 1,
+         "time": 1,
          "mini_coords": [
           332,
           845
@@ -4600,12 +4765,12 @@
          "coords": [
           1156,
           483
-         ],
-         "walk_mode": 1,
-         "time": 1
+         ]
         },
         {
          "desc": "毒蛇5",
+         "walk_mode": 1,
+         "time": 1,
          "mini_coords": [
           332,
           845
@@ -4613,12 +4778,12 @@
          "coords": [
           1400,
           560
-         ],
-         "walk_mode": 1,
-         "time": 1
+         ]
         },
         {
          "desc": "毒蛇6",
+         "walk_mode": 1,
+         "time": 1,
          "mini_coords": [
           332,
           845
@@ -4626,12 +4791,12 @@
          "coords": [
           1394,
           704
-         ],
-         "walk_mode": 1,
-         "time": 1
+         ]
         },
         {
          "desc": "农场下部入口小道",
+         "walk_mode": 1,
+         "time": 2,
          "mini_coords": [
           332,
           845
@@ -4639,12 +4804,12 @@
          "coords": [
           875,
           658
-         ],
-         "walk_mode": 1,
-         "time": 2
+         ]
         },
         {
          "desc": "村民杰菲特附近",
+         "walk_mode": 2,
+         "time": 2,
          "mini_coords": [
           332,
           845
@@ -4652,9 +4817,7 @@
          "coords": [
           1046,
           245
-         ],
-         "walk_mode": 2,
-         "time": 2
+         ]
         }
        ]
       },
@@ -4666,6 +4829,8 @@
        "points": [
         {
          "desc": "农场下部入口小道",
+         "walk_mode": 1,
+         "time": 3,
          "mini_coords": [
           332,
           845
@@ -4673,12 +4838,13 @@
          "coords": [
           875,
           658
-         ],
-         "walk_mode": 1,
-         "time": 3
+         ]
         },
         {
          "desc": "小炎蛇",
+         "walk_mode": 1,
+         "time": 10,
+         "first_kill": true,
          "mini_coords": [
           332,
           845
@@ -4686,13 +4852,12 @@
          "coords": [
           537,
           630
-         ],
-         "walk_mode": 1,
-         "time": 10,
-         "first_kill": true
+         ]
         },
         {
          "desc": "村民杰菲特附近",
+         "walk_mode": 1,
+         "time": 10,
          "mini_coords": [
           332,
           845
@@ -4700,9 +4865,7 @@
          "coords": [
           1046,
           245
-         ],
-         "walk_mode": 1,
-         "time": 10
+         ]
         }
        ]
       }
@@ -4719,27 +4882,27 @@
     "load_save": "-load3",
     "inventory": [
      {
-      "slot": 0,
+      "slot": 1,
       "item_id": 1
      },
      {
-      "slot": 1,
+      "slot": 2,
       "item_id": 8
      },
      {
-      "slot": 2,
+      "slot": 3,
       "item_id": 4
      },
      {
-      "slot": 3,
+      "slot": 4,
       "item_id": 6
      },
      {
-      "slot": 4,
+      "slot": 5,
       "item_id": 9
      },
      {
-      "slot": 5,
+      "slot": 6,
       "item_id": 0
      }
     ],

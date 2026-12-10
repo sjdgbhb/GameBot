@@ -3,7 +3,15 @@
 from typing import Optional
 
 from .abilities import AbilityRegistry
-from .model import CandidatePlan, Goal, PlanningDiagnostic, PlanStep, RuntimeState, cooldown_state_keys
+from .model import (
+    CandidatePlan,
+    Goal,
+    PlanningDiagnostic,
+    PlanStep,
+    RuntimeState,
+    cooldown_state_keys,
+    semantic_position_satisfies,
+)
 
 
 class PlanningError(ValueError):
@@ -61,7 +69,7 @@ class DeterministicPlanner(Planner):
                 continue
             for position in positions:
                 try:
-                    path_edges, movement_cost = self._movement_to(position, facts, state)
+                    path_edges, movement_cost = self._movement_to(position, facts, state, position_requires)
                 except Exception as exc:
                     diagnostics.append(PlanningDiagnostic(f"能力 {ability.key} 无法补齐位置 {position}: {exc}", (f"position:{position}",)))
                     continue
@@ -139,10 +147,12 @@ class DeterministicPlanner(Planner):
         return missing
 
     @staticmethod
-    def _movement_to(position: str, facts, state: RuntimeState):
+    def _movement_to(position: str, facts, state: RuntimeState, position_requires: Optional[dict] = None):
         current = state.position.value
         if not current:
             raise PlanningError("当前位置未知，无法规划移动前置", (PlanningDiagnostic("当前位置未知", ("position:current",)),))
+        if semantic_position_satisfies(current, position_requires or {}):
+            return [], 0.0
         if facts.covers(position, current):
             return [], 0.0
         allowed_items = []

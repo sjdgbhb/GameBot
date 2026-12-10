@@ -128,10 +128,10 @@ class TaskPopupInspector:
         if close_coords is not None and close_coords[0] > 0 and close_coords[1] > 0:
             self.dm.move_to(*close_coords)
             time.sleep(gt)
-            self.dm.left_click()
+            self.war3.left_click()
             time.sleep(gt)
         else:
-            self.dm.key_press_char("Escape")
+            self.dm.key_press_char("esc")
             time.sleep(gt)
 
     def status_for(self, task_lines: list[str], task_label: str) -> str:

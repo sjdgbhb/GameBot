@@ -6,10 +6,10 @@
 # 因此运行时强制对齐客户区尺寸（war3.client_size，默认 1902x1033）。
 # uv run python -m GameBot.runner.tasks.war3.jiubing2.wind_dragon.paladin_wind_dragon
 # =============================================================================
-extends: [war3.jiubing2.heroes.paladin, war3.jiubing2.scenes.wind_dragon]
+extends: [war3.jiubing2.heroes.paladin, war3.jiubing2.scenes.wind_god_temple]
 hero:
   inventory:
-    - slot: 4
+    - slot: 5
       item: 宠物食物
 this:
   name: 圣骑士风龙
@@ -41,7 +41,6 @@ this:
   # 注意：窗口必须大于技能最大"变灰延迟"（施法动画/UI 延迟，实测 ~2s），
   # 窗口内图标仍就绪不会重按（防误按冷却中技能）；
   # 超时仍未变灰才判按键被吞（提前于冷却结束/被控制），重按
-  f1_min_interval: 1 # 两次 F1 最小间隔（秒），防止被判定双击 F1 镜头跳英雄
   reselect_idle_time: 10 # 连续无技能就绪超过该秒数时按一次 F1（防选中丢失卡死）
   # 技能图标检测参数（冷却时图标变灰，与就绪态图片不匹配）
   icon_sim: 0.95 # 找图相似度

@@ -152,8 +152,6 @@ class AtomicTaskBase:
         """走到 NPC 并点击任务格子；是否接取成功由 -rw 弹窗最终判定。"""
         gt = self.combat.war3_cfg["general_time"]
         npc = self._npc
-        self.dm.key_press_char("F1")
-        self._interruptible_wait(gt)
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
         # 先走到 NPC 附近，再点击接任务（走法/等待是任务自身的接近参数 approach.*）
@@ -169,7 +167,7 @@ class AtomicTaskBase:
         # 点击任务 NPC
         self.dm.move_to(*coords)
         self._interruptible_wait(gt)
-        self.dm.left_click()
+        self.war3.left_click()
         self._interruptible_wait(self.combat.war3_cfg["small_window_response_time"])
         # 点击任务技能格
         entry = (npc.get("skills") or {}).get(self._skill_key) or {}
@@ -177,7 +175,7 @@ class AtomicTaskBase:
         sx, sy = self.ui.get_skill_coords(grid[0], grid[1])
         self.dm.move_to(sx, sy)
         self._interruptible_wait(gt)
-        self.dm.left_click()
+        self.war3.left_click()
         self._interruptible_wait(gt)
 
     # ── 路线清怪 ──────────────────────────────────────────
@@ -211,7 +209,6 @@ class AtomicTaskBase:
         # 组合事件：complete_event 或用户 stop_event 任一触发即中断行走
         combined_event = _CombinedEvent(complete_event, self._stop_event)
         points = self.cfg.get("points", [])
-        gt = self.combat.war3_cfg["general_time"]
 
         try:
             # 沿路线推进，检测到完成即中断后续路线点
@@ -222,8 +219,6 @@ class AtomicTaskBase:
                 if self.nearby_cleaner is not None:
                     self.nearby_cleaner.tick()
                 logger.info(f"走到：{pt.get('desc')}，预计 {pt.get('time', 5)}s")
-                self.dm.key_press_char("F1")
-                self._interruptible_wait(gt)
                 try:
                     first_kill = bool(pt.get("first_kill"))
                     self.war3.move_to_minimap_point(
@@ -260,8 +255,6 @@ class AtomicTaskBase:
             elif points:
                 last_pt = points[-1]
                 logger.info(f"任务完成，返回NPC附近提交：{last_pt.get('desc')}")
-                self.dm.key_press_char("F1")
-                self._interruptible_wait(gt)
                 self.war3.move_to_minimap_point(
                     last_pt.get("mini_coords"),
                     last_pt.get("coords"),
@@ -300,9 +293,6 @@ class AtomicTaskBase:
         npc = self._npc
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
-        gt = self.combat.war3_cfg["general_time"]
-        self.dm.key_press_char("F1")
-        self._interruptible_wait(gt)
         approach = self.cfg.get("approach", {})
         wait_time = self.walk_time if self.walk_time is not None else approach.get("walk_time", 5)
         self.war3.move_to_minimap_point(

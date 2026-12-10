@@ -34,14 +34,14 @@ this:
       name: 米奈希尔传送卷轴
       cd: 32
       cd_group: teleport_scroll  # 所有传送卷轴共享冷却
-      delay: 4
+      delay: 1  # 快速使用法（travel_item_fast_use）下传送约 1 秒完成
       landing: menethil.resurrection_stone
     - id: 5
       key: forest_entrance_scroll
       name: 远古森林外围入口传送卷轴
       cd: 32
       cd_group: teleport_scroll
-      delay: 4
+      delay: 1  # 快速使用法（travel_item_fast_use）下传送约 1 秒完成
       landing: menethil.forest_entrance
     - id: 6
       key: blink_dagger
@@ -66,7 +66,7 @@ this:
       name: 卡米村传送卷轴
       cd: 32
       cd_group: teleport_scroll
-      delay: 4
+      delay: 1  # 快速使用法（travel_item_fast_use）下传送约 1 秒完成
       landing: kami_village.kami_landing
   # ------------------------------ 层级（位置状态的顶层区域，不挂锚点） ------------------------------
   layers:
@@ -97,6 +97,15 @@ this:
     enter_game_time: 3 # 按 Enter 后进入游戏的时间（秒）
     init_game_time: 15 # 游戏初始化时间（秒）
     teleport_time: 5 # 传送时间
+    # 传送卷轴快速使用法：按物品快捷键 → 点击英雄技能面板指定格（出现新面板）→ 按确认键，
+    # 可取消卷轴施法延迟，约 1 秒传送完毕（慢速法则需等满物品 delay）
+    travel_item_fast_use:
+      panel_grid: [2, 4]  # 英雄技能面板中点击的格子 [行, 列]（1-based），点击后出现新面板
+      confirm_key: z  # 点击格子后按此键取消传送施法延迟
+      reset_key: esc  # confirm_key 之后按此键把英雄技能面板还原到最初面板
+      pre_click_time: 0.3  # 使用tp后到点击面板格的间隔（秒），过密易丢操作
+      pre_reset_time: 0.3  # confirm_key 后到 reset_key 的间隔（秒）
+      fast_teleport_time: 1  # 快速法传送完成等待时间（秒）
     load_save_time: 8 # 读取存档的时间
     combat_timeout: 120 # 等待脱离战斗的最大秒数，超时强制继续
   # 难度选择界面配置（OCR 识别难度选项并点击）
@@ -256,9 +265,11 @@ this:
     retry_interval: 3 # 不可点击时重试间隔（秒）
     max_retries: 3 # 不可点击最大重试次数
   # ------------------------------ 裂隙boss（通用开 boss 机制） ------------------------------
-  # 所有裂隙 boss 开启方式一致：在场景 npc 的 boss_rift_coords 区域内找裂隙图，右击命中点
+  # 所有裂隙 boss 开启方式一致：以场景裂隙锚点 coords 为中心按 search_half 推导检测区域，
+  # 在区域内找裂隙图，右击命中点
   boss_rift:
     image: rift.bmp  # 裂隙图
+    search_half: [8, 8] # 以裂隙锚点 coords 为中心推导找图区域的半径 [半宽, 半高]
     click_offset: [3, 2] # find_pic 返回命中图左上角，右击点 = 命中点 + 偏移（约图中心）
     sim: 0.9 # 找图相似度
     delta_color: '101010' # 找图每通道颜色容差（WGC 帧与模板存在细微色差，零容差实测只有 0.886 会漏检）

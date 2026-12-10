@@ -16,7 +16,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from GameBot.config import get_task_view, has_full_kk_platform
 from GameBot.config.profiles import load_task_with_profile, task_key_of
@@ -1132,6 +1132,7 @@ def api_import(body: ImportIn):
 
 class LaunchIn(BaseModel):
     profile_id: int
+    extra_args: list[str] = Field(default_factory=list)
 
 
 @app.post("/api/launch")
@@ -1143,7 +1144,7 @@ def api_launch(body: LaunchIn):
     assert_profile_editable(profile)
     task_key = profile.get("task", "")
     try:
-        return process_manager.launch(body.profile_id, profile["name"], task_key)
+        return process_manager.launch(body.profile_id, profile["name"], task_key, extra_args=body.extra_args)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

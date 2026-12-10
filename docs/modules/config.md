@@ -222,7 +222,7 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
   场景 id = 文件名。**场景全部锚点在 `this.anchors` 统一列出**，每条目写 `name`/`desc`/
   `aliases`、可选语义标签 `tags`（ASCII 小写下划线列表，如 `fishing_spot`）与接近数据
   `mini_coords`/`coords`/`walk_offset`。**锚点即实体记录**：NPC 的交互
-  数据（技能面板 `skills` 子表、`boss_rift_coords` 等）也写在锚点条目上。NPC/复活石等的
+  数据（技能面板 `skills` 子表等）也写在锚点条目上。NPC/复活石等的
   技能面板统一为 `skills.<键>` 结构：固定格写 `grid: [行, 列]`（1-based）+ `action` 语义标签
   （`quest` 接/交任务、`teleport` 传送、`upgrade` 升级圣痕、`enter` 进入、`reset` 重置、`flip` 翻页，
   以及 `shop` 买东西/`craft` 铸造/`boss` 开 boss 等开放词汇）；圣痕词条格等列号运行时计算的分页

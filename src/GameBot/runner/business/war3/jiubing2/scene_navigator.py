@@ -64,17 +64,32 @@ class SceneNavigator:
         )
 
     def use_travel_item(self, item_ref: str, stop_event: Optional["threading.Event"] = None):
-        """使用背包中的旅行物品（通常为传送卷轴），等待落点转场并居中英雄。"""
+        """使用背包中的旅行物品（通常为传送卷轴），快速法取消施法延迟并等待落点转场。"""
         item = self.items.item(item_ref)
         hotkey = get_inventory_hotkey(self.hero_cfg, item.id)
         if not hotkey:
             raise RuntimeError(f"英雄物品栏未配置旅行物品「{item.name}」（{item.key}）")
         logger.info(f"使用旅行物品：{item.name}")
+        # 物品快捷键只在英雄选中时生效：经输入层收口原语确保选中，
+        # 否则英雄未选中（如开局直接启动任务）时物品键静默无效。
+        self._war3.ensure_hero_selected(stop_event)
         self.dm.key_press_char(hotkey)
-        wait = max(item.delay or 0, self.game_cfg.get("teleport_time", 0))
-        self._war3.interruptible_wait(wait, stop_event)
-        self._war3.center_hero()
-        self._war3.interruptible_wait(self.war3_cfg["general_time"], stop_event)
+        # 快速使用法（game.travel_item_fast_use）：物品键按下即进入传送施法（带延迟），
+        # 与英雄技能面板无关；点击面板格 → 按确认键是取消施法延迟的技巧，
+        # 约 1 秒传送完毕。确认键后须按还原键，否则英雄技能面板回不到最初面板。
+        fast = self.game_cfg["travel_item_fast_use"]
+        grid = fast["panel_grid"]
+        swt = self.war3_cfg["small_window_response_time"]
+        sx, sy = self._ui.get_skill_coords(grid[0], grid[1])
+        self.dm.move_to(sx, sy)
+        self._war3.interruptible_wait(fast.get("pre_click_time", self.war3_cfg["key_time"]), stop_event)
+        self._war3.left_click()
+        # 点击后出现新面板，留小窗响应时间再按确认键
+        self._war3.interruptible_wait(swt, stop_event)
+        self.dm.key_press_char(fast.get("confirm_key", "z"))
+        self._war3.interruptible_wait(fast.get("pre_reset_time", self.war3_cfg["key_time"]), stop_event)
+        self.dm.key_press_char(fast.get("reset_key", "esc"))
+        self._war3.interruptible_wait(fast.get("fast_teleport_time", 1), stop_event)
 
     def _plan_travel(self, destination: str, start: str):
         """按当前背包旅行物品搜索导航路径，返回注册表与路径。"""
@@ -174,14 +189,10 @@ class SceneNavigator:
         :param stop_event: 停止事件
         """
         logger.info(f"传送至巡逻区域：{route_scheme}")
-        # 1. 使用米奈希尔传送卷轴（key=menethil_scroll）传送至米奈希尔
-        hotkey = get_inventory_hotkey(self.hero_cfg, self._menethil_scroll_id)
-        if hotkey:
-            self.dm.key_press_char(hotkey)
-        self._war3.interruptible_wait(self.game_cfg["teleport_time"], stop_event)
+        # 1. 使用米奈希尔传送卷轴（key=menethil_scroll）传送至米奈希尔，
+        #    统一走 use_travel_item（含快速使用法与居中）
+        self.use_travel_item("menethil_scroll", stop_event)
         gt = self.war3_cfg["general_time"]
-        self._war3.center_hero()
-        self._war3.interruptible_wait(gt, stop_event)
 
         # 2. 走到复活石 NPC 并点击（位置在 anchors.resurrection_stone，走法在同键 edges.walk）
         stone_cfg = scene_anchor_view(self.menethil_cfg, "resurrection_stone")
@@ -195,7 +206,7 @@ class SceneNavigator:
         )
         self.dm.move_to(*coords)
         self._war3.interruptible_wait(gt, stop_event)
-        self.dm.left_click()
+        self._war3.left_click()
         self._war3.interruptible_wait(self.war3_cfg["small_window_response_time"], stop_event)
 
         # 3. 点击对应技能格传送（技能格由 menethil.yaml 中 anchors.resurrection_stone.skills 映射配置）
@@ -208,14 +219,14 @@ class SceneNavigator:
         target_coords = self._ui.get_skill_coords(*grid)
         self.dm.move_to(*target_coords)
         self._war3.interruptible_wait(gt, stop_event)
-        self.dm.left_click()
+        self._war3.left_click()
         self._war3.interruptible_wait(gt, stop_event)
         logger.info(f"已传送至{route_scheme}")
 
     def enter_endless(self, task, endless_cfg: dict, stop_event: Optional["threading.Event"] = None):
         """从皇宫走到无尽 NPC → 重置层数 → 进入无尽地图。
 
-        流程：F1 居中 → 小地图走到 NPC 附近 → 点击 NPC →
+        流程：小地图走到 NPC 附近 → 点击 NPC →
         点击重置技能格 → 点击进入技能格。
 
         重置类型由 min_level 自动判断：< 15 重置为 1 层，>= 15 重置为 15 层。
@@ -226,8 +237,6 @@ class SceneNavigator:
         """
         logger.info("进入无尽")
         gt = self.war3_cfg["general_time"]
-        self.dm.key_press_char("F1")
-        self._war3.interruptible_wait(gt, stop_event)
 
         npc = scene_anchor_view(self.palace_cfg, "endless_npc")
         coords = npc["coords"]
@@ -240,7 +249,7 @@ class SceneNavigator:
         )
         self.dm.move_to(*coords)
         self._war3.interruptible_wait(gt, stop_event)
-        self.dm.left_click()
+        self._war3.left_click()
         self._war3.interruptible_wait(self.war3_cfg["small_window_response_time"], stop_event)
 
         npc_skills = npc["skills"]
@@ -260,11 +269,11 @@ class SceneNavigator:
                 self._war3.interruptible_wait(wait_time, stop_event)
                 self.dm.move_to(*reset_coords)
                 self._war3.interruptible_wait(gt, stop_event)
-                self.dm.left_click()
+                self._war3.left_click()
                 self._war3.interruptible_wait(gt, stop_event)
 
         enter_coords = self._ui.get_skill_coords(*npc_skills["enter"]["grid"])
         self.dm.move_to(*enter_coords)
         self._war3.interruptible_wait(gt, stop_event)
-        self.dm.left_click()
+        self._war3.left_click()
         self._war3.interruptible_wait(gt, stop_event)

@@ -11,6 +11,7 @@ this:
   quit_war3_time: 2 # 退出 war3 的时间
   interface_switch_time: 0.5 # war3 界面切换时间（秒）
   general_time: 0.3 # 普通延迟（秒）
+  hero_select_ttl: 30  # 英雄选中状态记账有效时长（秒）；超过后下一个英雄指令前重按 F1 保险重选
   key_time: 0.1 # 按键、点击间法
   cast_move_time: 0.05 # 鼠标移动都某区域施法所需移动时间
   fast_skill_time: 0.3 # 需要快速施法的时候，设置此操作间隔

@@ -144,7 +144,7 @@ class TestProfileLoad:
         hero = result["hero"]
         assert hero.get("name") == "圣骑士"
         assert hero.get("skills")  # 路线动作可按英雄池解析技能
-        assert {x["slot"]: x["item_id"] for x in hero.get("inventory", [])} == {3: 6, 4: 9, 5: 0}
+        assert {x["slot"]: x["item_id"] for x in hero.get("inventory", [])} == {4: 6, 5: 9, 6: 0}
 
     def test_leaf_provenance_exists(self):
         """深层叶子路径也有 provenance（builder._prov_mark_tree 增强）。"""
@@ -193,17 +193,17 @@ class TestMigrationFramework:
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
 
-        def v6_add_column(conn):
-            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v6'")
+        def v7_add_column(conn):
+            conn.execute("ALTER TABLE accounts ADD COLUMN test_col TEXT DEFAULT 'v7'")
 
-        ran = migrate_if_needed(c, db_file, migrations={6: v6_add_column}, target_version=6)
+        ran = migrate_if_needed(c, db_file, migrations={7: v7_add_column}, target_version=7)
         assert ran is True
-        assert c.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert c.execute("PRAGMA user_version").fetchone()[0] == 7
         row = c.execute("SELECT nickname, test_col FROM accounts WHERE nickname='迁移号'").fetchone()
-        assert row is not None and row["test_col"] == "v6"  # 数据保留
+        assert row is not None and row["test_col"] == "v7"  # 数据保留
         c.close()
         # 备份文件已生成（迁移前版本为 v5）
-        assert list(tmp_path.glob("mig.db.bak-v5-*"))
+        assert list(tmp_path.glob("mig.db.bak-v6-*"))
 
     def test_migration_failure_restores_backup(self, tmp_path):
         """迁移失败：原库恢复、抛 MigrationError 且消息含备份位置。"""
@@ -219,11 +219,11 @@ class TestMigrationFramework:
             conn.execute("THIS IS NOT SQL")
 
         with _pytest.raises(MigrationError) as exc:
-            migrate_if_needed(c, db_file, migrations={6: bad_migration}, target_version=6)
-        assert ".bak-v5-" in str(exc.value)  # 消息含备份位置
-        # 原库恢复：数据在、版本号仍是 5
+            migrate_if_needed(c, db_file, migrations={7: bad_migration}, target_version=7)
+        assert ".bak-v6-" in str(exc.value)  # 消息含备份位置
+        # 原库恢复：数据在、版本号仍是 6
         c2 = sqlite3.connect(str(db_file))
-        assert c2.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert c2.execute("PRAGMA user_version").fetchone()[0] == 6
         assert c2.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 1
         c2.close()
 
@@ -920,7 +920,7 @@ class TestRouteStore:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "routes" in tables
         assert "world_facts" in tables
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
 
     def test_v2_to_current_migration_adds_routes_and_preserves_data(self, tmp_path):
         """既有 v2 用户库升级到当前版本：routes/float_x 新增，原账号数据保留。"""
@@ -934,7 +934,7 @@ class TestRouteStore:
         c.close()
 
         upgraded = connect(db_file)
-        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 6
         tables = {r[0] for r in upgraded.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "routes" in tables
         row = dict(

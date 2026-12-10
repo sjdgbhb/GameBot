@@ -94,7 +94,6 @@ class WindDragonTask:
         self.cast_confirm_time = self.cfg.get("cast_confirm_time", 2.0)
         self.gray_confirm_delay = self.cfg.get("gray_confirm_delay", 0.06)
         self.cast_watch_interval = self.cfg.get("cast_watch_interval", 0.05)
-        self.f1_min_interval = self.cfg.get("f1_min_interval", 0.6)
         self.reselect_idle_time = self.cfg.get("reselect_idle_time", 5)
         self.icon_sim = self.cfg.get("icon_sim", 0.9)
         self.icon_delta_color = self.cfg.get("icon_delta_color", "202020")
@@ -113,7 +112,6 @@ class WindDragonTask:
         self._feed_count = 0
         self._next_feed_check = 0.0  # 下次喂宠检测时刻（monotonic）
 
-        self._last_f1 = 0.0  # 上次按 F1 时刻（防双击跳镜头）
         self._last_cast = 0.0  # 上次施放成功时刻
         self._last_idle_f1 = 0.0  # 上次空闲 F1 重选时刻
         self._cast_counts = {}  # key -> 按键次数
@@ -180,15 +178,9 @@ class WindDragonTask:
         return skills
 
     def _reselect_hero(self):
-        """按 F1 重选英雄（施放前必调）；距上次 F1 不足 f1_min_interval 时直接跳过——
-        英雄仍处于选中状态，无需等待重按，既省 ~1s 又避免双击 F1 跳镜头。"""
-        elapsed = time.monotonic() - self._last_f1
-        if elapsed < self.f1_min_interval:
-            return
-        self.dm.key_press_char("F1")
-        self._last_f1 = time.monotonic()
-        # F1 与后续技能键之间用 general_time，间隔太短游戏可能丢键
-        self._interruptible_wait(self.war3_cfg.get("general_time", 0.3))
+        """确保英雄选中（施放前必调）。委托输入层收口原语：按记账+TTL 节流，
+        选中新鲜时零成本跳过；标脏/过期时重按 F1 并留 general_time 防丢键。"""
+        self.war3.ensure_hero_selected(self._stop_event)
 
     # ── 技能检测与施放 ────────────────────────────────────
 
@@ -245,7 +237,7 @@ class WindDragonTask:
                 self._interruptible_wait(key_time)
                 self.dm.move_to(*self._target_coords(skill))
                 self._interruptible_wait(key_time)
-                self.dm.left_click()
+                self.war3.left_click()
         self._cast_counts[key] = self._cast_counts.get(key, 0) + 1
         now = time.monotonic()
         self._last_cast = now

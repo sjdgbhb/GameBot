@@ -16,6 +16,12 @@ class AbilityInterface:
     绑定、浮窗与停止键生命周期都属于执行层，不属于能力。
     """
 
+    # 关键路径是否依赖 OCR：True 时执行层在计划启动前预热 OCR 引擎，
+    # 避免首次调用的模型加载延迟落入时序敏感段。
+    # 非关键用法（结果附加观测、可降级跳过）必须保持 False——
+    # OCR 客户端内部已懒初始化，按需调用即可，不值得为它预热全计划。
+    needs_ocr = False
+
     def execute(self, step=None, state=None, stop_event=None):  # pragma: no cover - 抽象边界
         raise NotImplementedError
 

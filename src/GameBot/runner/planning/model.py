@@ -97,6 +97,37 @@ def cooldown_state_keys(item_key: str, cd_group: str = "") -> tuple:
     return tuple(dict.fromkeys(keys))
 
 
+SEMANTIC_POSITION_PREFIX = "tag:"
+
+
+def semantic_position_value(tag: str) -> str:
+    """语义化位置事实值：用户只知道位置类型，不知道具体锚点 id。"""
+
+    tag = str(tag or "").strip()
+    if not tag:
+        raise ValueError("语义位置标签不能为空")
+    return SEMANTIC_POSITION_PREFIX + tag
+
+
+def semantic_position_tag(value) -> str:
+    """从状态值中取出语义位置标签；普通锚点状态返回空串。"""
+
+    text = str(value or "")
+    return text[len(SEMANTIC_POSITION_PREFIX) :] if text.startswith(SEMANTIC_POSITION_PREFIX) else ""
+
+
+def semantic_position_satisfies(value, position_requires: dict) -> bool:
+    """语义化位置是否满足 `requires.position.any_tag`。
+
+    该机制只匹配语义标签前置，不把“在某类位置”扩张解释成某个具体锚点；
+    因此 `at/any_of` 精确位置前置仍必须由具体锚点状态满足。
+    """
+
+    tag = semantic_position_tag(value)
+    required_tag = str((position_requires or {}).get("any_tag") or "")
+    return bool(tag and required_tag and tag == required_tag)
+
+
 def instance_namespace(target_player: str, target_instance: str) -> str:
     """多开状态命名空间：目标玩家 + 目标实例。"""
 

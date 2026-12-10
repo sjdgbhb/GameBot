@@ -56,16 +56,22 @@
 - **执行层**：`src/GameBot/runner/planning/executor.py`
 - **配置**：`config/data/war3/jiubing2/tasks/others/fishing_planning.yaml` + `config/data/war3/jiubing2/planning.yaml`
 - **运行命令**：`uv run python -m GameBot.runner.tasks.war3.jiubing2.others.fishing_planning --profile <方案名或id>`
-- **手动在鱼点启动**：追加 `--position forest_city.fishing_spot` 或 `--position menethil.fishing_spot`
+- **手动在鱼点启动**：追加 `--at-tag fishing_spot`（无需知道锚点 id）；也可精确注入 `--position forest_city.fishing_spot` 或 `--position menethil.fishing_spot`
 - **离线审阅**：`uv run python -m GameBot.runner.planning review --position tavern.spawn`
 
-### 规划模式两种启动方式
+### 规划模式启动位置担保
 
-1. **用户已手动移动到鱼点**：启动时传入 `--position <鱼点状态>`。规划器把该值当作用户输入的当前位置，
-   发现钓鱼前置已经满足后直接生成重复抛竿步骤，不消耗传送卷轴。
-2. **无人值守或作为组合任务子阶段**：不传 `--position` 时使用 `planning.execution.initial_position`
+1. **用户已手动移动到鱼点，但不知道锚点 id**：启动时传入 `--at-tag fishing_spot`，或在 Web 启动确认框勾选
+   “英雄已经在鱼点”。系统把当前位置记为 `tag:fishing_spot` 形式的用户输入高可信语义事实；规划器发现钓鱼前置
+   已经满足后直接生成重复抛竿步骤，不消耗传送卷轴，执行层也不再查询具体锚点来复核该位置前置。
+2. **用户愿意提供精确锚点**：仍可传入 `--position <鱼点状态>`。它与 `--at-tag` 互斥，适合调试或脚本调用方
+   已经明确知道当前位置的场景。
+3. **无人值守或作为组合任务子阶段**：不传位置担保时使用 `planning.execution.initial_position`
    的默认起点（当前为 `tavern.spawn`），组合任务也可以向执行层传入更准确的当前位置。此时规划器
    会根据世界模型补齐移动前置，需要路径所需的传送卷轴、路线和传送圈事实。
+
+`--at-tag` 是通用机制：后续其他任务也可以用位置语义标签担保“已在任务要求的起始位置”，不要求用户理解
+世界模型锚点命名；Web 启动页会把该机制翻译成面向具体任务的确认文案。运行过程中不做任何交互式位置询问。
 
 钓鱼能力本身只要求鱼竿；传送卷轴只是移动资源。默认物品栏同时声明卷轴和鱼竿，是为了覆盖
 “从默认起点自动前往鱼点”的场景，并不代表每次抛竿都必须使用卷轴。若账号实际背包不同，

@@ -17,6 +17,7 @@ from GameBot.runner.planning.model import (
     Observation,
     PlanStep,
     RuntimeState,
+    semantic_position_value,
 )
 
 pytestmark = [pytest.mark.unit]
@@ -64,6 +65,41 @@ def test_execution_loop_stops_after_goal_and_skips_remaining_steps():
     assert report.completed_steps == 1
     assert handler.execute.call_count == 1
     assert state.progress_value("fishing.cast") == 1
+
+
+def _ocr_prewarm_task():
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    return FishingPlanningTask(cfg, dm=MagicMock(), ocr_client=MagicMock())
+
+
+def test_ocr_prewarm_skipped_when_no_needs_ocr_ability():
+    """计划内能力均未声明关键 OCR 依赖时不预热（懒加载留给首次实际调用）。"""
+    task = _ocr_prewarm_task()
+    handlers = {"fishing_cast_once": MagicMock(needs_ocr=False), "use_item": MagicMock(needs_ocr=False)}
+
+    task._prewarm_ocr(_plan([_step(1)]), handlers)
+
+    task.ocr_client.start.assert_not_called()
+
+
+def test_ocr_prewarm_runs_when_plan_uses_needs_ocr_ability():
+    """计划用到声明 needs_ocr 的能力时预热引擎。"""
+    task = _ocr_prewarm_task()
+    handlers = {"fishing_cast_once": MagicMock(needs_ocr=True)}
+
+    task._prewarm_ocr(_plan([_step(1)]), handlers)
+
+    task.ocr_client.start.assert_called_once_with()
+
+
+def test_ocr_prewarm_skipped_when_needs_ocr_ability_not_in_plan():
+    """needs_ocr 能力不在本计划步骤内同样不预热。"""
+    task = _ocr_prewarm_task()
+    handlers = {"fishing_cast_once": MagicMock(needs_ocr=False), "other": MagicMock(needs_ocr=True)}
+
+    task._prewarm_ocr(_plan([_step(1)]), handlers)
+
+    task.ocr_client.start.assert_not_called()
 
 
 def test_execution_loop_pauses_when_item_precondition_missing():
@@ -123,6 +159,22 @@ def test_execution_loop_accepts_position_tag_match():
 
     assert report.status == "completed"
     facts.position_has_tag.assert_called_once_with("menethil.fishing_spot", "fishing_spot")
+    handler.execute.assert_called_once()
+
+
+def test_execution_loop_accepts_semantic_position_tag_without_anchor_lookup():
+    facts = MagicMock()
+    facts.position_has_tag.return_value = False
+    state = _loop_state(position=semantic_position_value("fishing_spot"))
+    handler = MagicMock()
+    handler.execute.return_value = ExecutionResult(RESULT_SUCCESS, (Observation("progress", "fishing.cast", 1),))
+    loop = PlanExecutionLoop(facts, state, {"fishing_cast_once": handler})
+    step = _step(1, requires={"position": {"any_tag": "fishing_spot"}})
+
+    report = loop.execute(_plan([step]))
+
+    assert report.status == "completed"
+    facts.position_has_tag.assert_not_called()
     handler.execute.assert_called_once()
 
 
@@ -191,6 +243,20 @@ def test_manual_position_override_generates_fishing_only_plan_without_travel_ste
     assert all(step.capability == "fishing_cast_once" for step in plan.steps)
 
 
+def test_semantic_position_tag_generates_fishing_only_plan_as_user_fact():
+    cfg = config.load_task("war3.jiubing2.tasks.others.fishing_planning")
+    task = FishingPlanningTask(cfg, dm=MagicMock(), ocr_client=MagicMock(), initial_position_tag="fishing_spot")
+
+    plan = task.build_plan()
+
+    assert task.state.position.value == semantic_position_value("fishing_spot")
+    assert task.state.position.source == "user"
+    assert task.state.position.confidence == 1.0
+    assert plan.steps
+    assert all(step.kind == "ability" for step in plan.steps)
+    assert all(step.capability == "fishing_cast_once" for step in plan.steps)
+
+
 def test_entry_position_argument_is_separated_from_profile_args():
     from GameBot.runner.tasks.war3.jiubing2.others.fishing_planning import split_position_arg
 
@@ -198,6 +264,23 @@ def test_entry_position_argument_is_separated_from_profile_args():
 
     assert position == "forest_city.fishing_spot"
     assert rest == ["--profile", "方案A"]
+
+
+def test_entry_at_tag_argument_is_separated_from_profile_args():
+    from GameBot.runner.tasks.war3.jiubing2.others.fishing_planning import split_launch_position_args
+
+    position, position_tag, rest = split_launch_position_args(["--profile", "方案A", "--at-tag", "fishing_spot"])
+
+    assert position is None
+    assert position_tag == "fishing_spot"
+    assert rest == ["--profile", "方案A"]
+
+
+def test_entry_position_anchor_and_tag_are_mutually_exclusive():
+    from GameBot.runner.tasks.war3.jiubing2.others.fishing_planning import split_launch_position_args
+
+    with pytest.raises(ValueError, match="只能二选一"):
+        split_launch_position_args(["--position", "forest_city.fishing_spot", "--at-tag", "fishing_spot"])
 
 
 def test_fishing_planning_entry_builds_plan_offline_without_touching_dm():

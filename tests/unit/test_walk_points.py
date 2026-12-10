@@ -26,13 +26,16 @@ def test_walk_then_teleport_order_and_args():
     ]
     ctl.walk_points(points)
     assert ctl.dm.mock_calls == [
-        # walk：小地图切视角 → M + 左键移动到目标
+        # walk：F1 选英雄（ensure 在切视角前，避免 F1 居中镜头打乱屏幕坐标）→ 小地图切视角 → M + 左键移动
+        call.key_press_char("F1"),
         call.move_to(1, 2),
         call.left_click(),
         call.move_to(3, 4),
         call.key_press_char("M"),
         call.left_click(),
-        # teleport：小地图切视角 → 右键移动（walk_mode=0）→ trigger=click 再右键物体
+        # M+左键 confirm 已标脏（M 键丢失时该点击是普通模式）：teleport 段前重按 F1
+        call.key_press_char("F1"),
+        # teleport：小地图切视角 → 右键移动（walk_mode=0，右键不标脏）→ trigger=click 右键物体（TTL 内免重按）
         call.move_to(5, 6),
         call.left_click(),
         call.move_to(7, 8),
@@ -57,23 +60,31 @@ def test_click_teleport_uses_approach_before_clicking_target():
         }
     )
     assert ctl.dm.mock_calls == [
-        # 先用接近点切视角并 M + 左键走到传送门附近
+        # 先 F1 选英雄 → 用接近点切视角 → M + 左键走到传送门附近
+        call.key_press_char("F1"),
         call.move_to(333, 872),
         call.left_click(),
         call.move_to(1130, 407),
         call.key_press_char("M"),
         call.left_click(),
-        # 再右键传送门本体
+        # M+左键 confirm 已标脏：右键传送门本体前重新确保选中（单击 F1 不居中，无需恢复镜头）
+        call.key_press_char("F1"),
         call.move_to(993, 451),
         call.right_click(),
     ]
 
 
-def test_no_f1_and_no_bind():
-    """walk_points 不按 F1、不绑定窗口（由调用方在 bind_window 上下文内调用）。"""
+def test_right_click_move_keeps_selection_ledger_fresh():
+    """右键移动（mode 0）不涉左键、不标脏：连续右键移动序列只在首次按一次 F1；不绑定窗口。"""
     ctl = _Ctl()
-    ctl.walk_points([RoutePoint("walk", {"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 0, "time": 0})])
-    assert call.key_press_char("F1") not in ctl.dm.mock_calls
+    ctl.walk_points(
+        [
+            RoutePoint("walk", {"mini_coords": [1, 2], "coords": [3, 4], "walk_mode": 0, "time": 0}),
+            RoutePoint("walk", {"mini_coords": [5, 6], "coords": [7, 8], "walk_mode": 0, "time": 0}),
+        ]
+    )
+    f1_presses = [c for c in ctl.dm.mock_calls if c == call.key_press_char("F1")]
+    assert len(f1_presses) == 1
     ctl.dm.bind_window.assert_not_called()
 
 

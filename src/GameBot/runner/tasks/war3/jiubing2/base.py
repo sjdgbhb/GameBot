@@ -734,8 +734,6 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         offset = npc.get("walk_offset", [0, 0])
         walk_time = group[0][1]
 
-        self.dm.key_press_char("F1")
-        time.sleep(gt)
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
@@ -746,7 +744,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
 
         self.dm.move_to(*coords)
         time.sleep(gt)
-        self.dm.left_click()
+        self.war3.left_click()
         time.sleep(self.war3_cfg["small_window_response_time"])
 
         for task, _ in group:
@@ -755,7 +753,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
             sx, sy = self.ui.get_skill_coords(grid[0], grid[1])
             self.dm.move_to(sx, sy)
             time.sleep(gt)
-            self.dm.left_click()
+            self.war3.left_click()
             time.sleep(gt)
 
     # ── 组合路线阶段 ──────────────────────────────────────
@@ -793,7 +791,6 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         final_is_npc_return = single_key is not None and return_mode != "navigate"
         complete_event = self._completion_watch_for_single_route_task(route_keys, monitor)
         combined_event = _AnyEvent(complete_event, self._stop_event) if complete_event is not None else self._stop_event
-        gt = self.war3_cfg["general_time"]
         final_return_executed = False
         last_index = len(points) - 1
         try:
@@ -805,8 +802,6 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                     self.nearby_cleaner.tick()
 
                 logger.info(f"走到：{pt['desc']}，预计 {pt['time']}s")
-                self.dm.key_press_char("F1")
-                time.sleep(gt)
                 interval_start = pt.get("interval_start") or []
                 # 同场景路线的末点是回 NPC 提交走段，不用完成事件中断；
                 # 否则完成提示在回程中出现时会打断回程，反而到不了 NPC。
@@ -852,8 +847,6 @@ class MultiAtomicLoopTask(AtomicLoopTask):
     def _walk_final_return_point(self, pt: dict):
         """完成事件提前中断杀怪后，按路线末点完整走回 NPC 附近。"""
         logger.info(f"任务完成，按路线末点返回 NPC 附近提交：{pt.get('desc')}")
-        self.dm.key_press_char("F1")
-        time.sleep(self.war3_cfg["general_time"])
         self.war3.move_to_minimap_point(
             pt["mini_coords"],
             pt["coords"],
@@ -959,8 +952,6 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         npc = atomic_task._npc
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
-        self.dm.key_press_char("F1")
-        time.sleep(self.war3_cfg["general_time"])
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],

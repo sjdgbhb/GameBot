@@ -45,7 +45,7 @@ this:
           amount: 1
       cost:
         # 只用于规划比较的估时，不是强制等待时间；实机测得更准确成本后可调整。
-        time: 11  # 单次抛竿+等待+收竿的规划估时（秒）
+        time: 5  # 单次抛竿+等待+收竿的规划估时（秒）；实机实测约 4s，留 1s 余量
       # normal 表示允许执行；high/never 用于后续更严格的风险控制。
       risk: normal
   # 进度规则
@@ -63,8 +63,8 @@ this:
     # 次数仍由被引用目标里的 target 决定。
     goal: fishing_cast_count
     # 未显式指定当前位置时的默认人工输入假设，适用于无人值守/组合任务从酒馆出发的场景。
-    # 如果用户已手动站在鱼点，启动入口可用 --position forest_city.fishing_spot 等值覆盖；
-    # 覆盖后规划器会直接抛竿，不消耗传送卷轴。执行观测会继续更新位置账本。
+    # 如果用户已手动站在鱼点，启动入口可用 --at-tag fishing_spot 做语义担保，
+    # 或用 --position forest_city.fishing_spot 等值精确覆盖；担保后规划器会直接抛竿，不消耗传送卷轴。
     initial_position: tavern.spawn
     # 步骤执行前复核状态时的最低可信度。不确定结果会降低位置可信度，
     # 低于该阈值时执行层暂停并输出诊断，而不是继续盲目点击。

@@ -27,9 +27,9 @@ this:
     count: 0
 hero:
   inventory:
-    - slot: 3
-      item: 跳刀
     - slot: 4
-      item: 宠物食物
+      item: 跳刀
     - slot: 5
+      item: 宠物食物
+    - slot: 6
       item: 拾取

@@ -38,6 +38,7 @@
 - 键盘：按键、按下/弹起、发送字符串
 - 鼠标：移动、左/右键点击、双击
 - 支持前台和后台模式（后台模式不抢占前台）
+- **`KeyPressChar` 键名必须使用 dm 键名表原词**：特殊键是小写简写 `esc`/`tab`/`enter`/`space`/`back`/`up`/`down`/`left`/`right`/`delete`/`home`/`end`/`pgup`/`pgdn`/`f1`~`f12` 等——**没有 `"Escape"`/`"Enter"` 这类全单词拼写**。键名不在表内时调用静默失败（返回 0，wrapper 不报错、游戏内无效果），排查极隐蔽（2026-12-10 实机事故：`key_press_char("Escape")` 无任何效果，正确拼写 `"esc"`）
 
 ### OCR
 - 项目统一用 RapidOCR（ONNXRuntime 后端），不用大漠自带 OCR

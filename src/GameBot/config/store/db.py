@@ -24,7 +24,7 @@ from GameBot.utils.process_lock import NamedMutex
 from ..route_names import validate_user_route_name_conflicts
 from .path_migrations import apply_path_migrations, has_pending_path_migrations
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 _SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS accounts (
@@ -81,6 +81,48 @@ def _migrate_v4_float_x(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE accounts SET float_x=? WHERE float_x IS NULL", (_default_float_x(),))
 
 
+def _migrate_v6_inventory_slot_base(conn: sqlite3.Connection) -> None:
+    """v6：物品栏格子编号从 0-based（0~5）改为 1-based（1~6），与游戏内快捷键一致。
+
+    重写 overrides 中携带格子编号的补丁值：
+    - hero.inventory：list[{slot, ...}]，各项 slot +1
+    - hero.inventory_slots / kk.hotkeys.inventory_slots：list[{slot, hotkey}]，slot +1；
+      旧版 dict 形式 {"<slot>": <hotkey>} 的十进制数字键同样 +1
+    迁移按版本门槛只执行一次且在事务内完成（失败整体回滚），不依赖脚本幂等。
+    """
+    paths = ("hero.inventory", "hero.inventory_slots", "kk.hotkeys.inventory_slots")
+    rows = conn.execute(
+        f"SELECT id, path, value FROM overrides WHERE path IN ({','.join('?' * len(paths))})",
+        paths,
+    ).fetchall()
+    for row in rows:
+        try:
+            value = json.loads(row["value"])
+        except (json.JSONDecodeError, TypeError):
+            continue
+        changed = False
+        if isinstance(value, list):
+            for entry in value:
+                if isinstance(entry, dict) and isinstance(entry.get("slot"), int) and 0 <= entry["slot"] <= 5:
+                    entry["slot"] += 1
+                    changed = True
+        elif isinstance(value, dict):
+            bumped = {}
+            for k, v in value.items():
+                if isinstance(k, str) and k.isdigit() and 0 <= int(k) <= 5:
+                    bumped[str(int(k) + 1)] = v
+                    changed = True
+                else:
+                    bumped[k] = v
+            if changed:
+                value = bumped
+        if changed:
+            conn.execute(
+                "UPDATE overrides SET value=? WHERE id=?",
+                (json.dumps(value, ensure_ascii=False), row["id"]),
+            )
+
+
 # 迁移脚本表：目标版本号 → 迁移函数(conn) 或 SQL 脚本字符串。
 # 启动时按 user_version 差量顺序执行。迁移脚本须幂等（崩溃重入安全）。
 _MIGRATIONS: Dict[int, "str | Callable[[sqlite3.Connection], None]"] = {
@@ -124,6 +166,8 @@ CREATE TABLE IF NOT EXISTS world_facts (
 
 CREATE INDEX IF NOT EXISTS idx_world_facts_namespace ON world_facts(namespace);
 """,
+    # v6：物品栏格子编号 0-based → 1-based（与游戏内快捷键一致），重写补丁值
+    6: _migrate_v6_inventory_slot_base,
 }
 
 

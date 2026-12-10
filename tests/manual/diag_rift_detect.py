@@ -4,7 +4,7 @@
     uv run python tests/manual/diag_rift_detect.py
 
 输出：
-- boss_rift_coords 区域截图 + 周边更大范围截图（存到 %TEMP%/rift_diag/）
+- 推导裂隙检测区域截图 + 周边更大范围截图（存到 %TEMP%/rift_diag/）
 - rift.bmp 在区域内的最高匹配分数及多档 delta_color 结果
 """
 
@@ -18,6 +18,7 @@ from PIL import Image
 from GameBot.config import config
 from GameBot.runner.driver.visual import VisualMixin, _parse_rgb
 from GameBot.runner.driver.wgc_capture import WgcCapture
+from GameBot.runner.tasks.war3.jiubing2.wind_dragon.paladin_wind_dragon import derive_rift_region
 
 
 def find_war3_hwnd() -> int:
@@ -33,9 +34,10 @@ def find_war3_hwnd() -> int:
 
 def main():
     cfg = config.load_task("war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon")
-    npc = cfg["war3"]["jiubing2"]["scenes"]["wind_dragon"]["anchors"]["wind_dragon"]
-    region = npc["boss_rift_coords"]
-    image = cfg["war3"]["jiubing2"]["boss_rift"]["image"]
+    rift = cfg["war3"]["jiubing2"]["scenes"]["wind_god_temple"]["anchors"]["wind_phantom_rift"]
+    boss_rift = cfg["war3"]["jiubing2"]["boss_rift"]
+    region = derive_rift_region(rift["coords"], boss_rift["search_half"])
+    image = boss_rift["image"]
 
     hwnd = find_war3_hwnd()
     if not hwnd:

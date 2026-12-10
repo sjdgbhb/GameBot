@@ -25,6 +25,9 @@ class SkillControllerMixin:
         :param stop_event: 停止事件，设置时中断等待
         """
         cast_move_time = self.war3_cfg["cast_move_time"]
+        # 技能键只在英雄选中时可用（能力面板随选中切换），所有 target_type 均需确保选中；
+        # ensure 内部按记账+TTL 节流，连招等高频调用在 TTL 内是零成本 no-op。
+        self.ensure_hero_selected(stop_event)
         target_type = skill_cfg["target_type"]
         key = skill_cfg["key"]
         # 优先使用传入的 target_coords，其次使用技能配置中的 target_coords，最后用英雄坐标
@@ -36,7 +39,9 @@ class SkillControllerMixin:
                 self.interruptible_wait(cast_move_time, stop_event)
             self.dm.key_press_char(key)
             self.interruptible_wait(cast_move_time, stop_event)
-            self.dm.left_click()
+            # 确认点击走标脏原语：若技能键未生效（丢键/冷却）游戏未进 targeting，
+            # 这一击就是普通模式点击，点中施法目标会把选中切走
+            self.left_click()
         elif target_type == "self":
             self.dm.key_press_char(key)
             # 按键后等待游戏处理输入，避免立即执行下一个动作打断施法前摇

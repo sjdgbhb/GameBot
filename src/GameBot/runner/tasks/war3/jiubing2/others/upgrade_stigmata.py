@@ -83,9 +83,6 @@ class UpgradeStigmataTask(AtomicLoopTask):
         desc = pt.get("desc", "未知路线点")
         wait_time = pt.get("time", 5)
         logger.info(f"走到：{desc}，预计 {wait_time} 秒）")
-        gt = self.war3_cfg["general_time"]
-        self.dm.key_press_char("F1")
-        self._interruptible_wait(gt)
         self.war3.move_to_minimap_point(
             pt["mini_coords"],
             pt["coords"],
@@ -231,7 +228,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
         # 点击圣痕NPC选中（选中后技能板翻页重置为第1页）
         self.dm.move_to(*coords)
         self._interruptible_wait(gt)
-        self.dm.left_click()
+        self.war3.left_click()
         self._interruptible_wait(swt)
 
         # 下位在第2页，需先点翻页按钮
@@ -241,7 +238,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
             fx, fy = self.ui.get_skill_coords(*self._flip_grid)
             self.dm.move_to(fx, fy)
             self._interruptible_wait(gt)
-            self.dm.left_click()
+            self.war3.left_click()
             self._interruptible_wait(swt)
 
         # 点击对应词条的技能格（列 = idx + 1）
@@ -249,7 +246,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
         sx, sy = self.ui.get_skill_coords(row, col)
         self.dm.move_to(sx, sy)
         self._interruptible_wait(gt)
-        self.dm.left_click()
+        self.war3.left_click()
 
         # 检测成功/失败提示（与接任务文本提示同区域、同方式）；
         # 优先用持续 monitor（实时性更好），无则回退到 war3 阻塞轮询。

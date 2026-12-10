@@ -9,13 +9,13 @@ extends: [war3.jiubing2.tasks.others.fishing]
 hero:
   inventory:
     # 钓鱼能力本身只要求鱼竿；卷轴只是“未手动到鱼点/组合任务自动转移”时的移动资源。
-    # 若启动时用 --position 明确当前已在鱼点，规划器不会使用卷轴。slot 是背包格子编号 0~5；
+    # 若启动时用 --at-tag fishing_spot 或 --position 明确当前已在鱼点，规划器不会使用卷轴。slot 是背包格子编号 1~6（与游戏内快捷键一致）；
     # 快捷键仍由 kk.hotkeys.inventory_slots 派生，实际账号背包差异应通过方案/补丁调整。
-    - slot: 0  # 米奈希尔传送卷轴：用于从酒馆/出生区域前往米奈希尔相关区域
+    - slot: 3  # 米奈希尔传送卷轴：用于从酒馆/出生区域前往米奈希尔相关区域（槽位按实机背包：1血瓶 2无敌 3米奈希尔 4鱼竿 5森林 6拾取）
       item: 米奈希尔传送卷轴
-    - slot: 1  # 远古森林外围入口传送卷轴：用于前往森之城可用鱼点路线
+    - slot: 5  # 远古森林外围入口传送卷轴：用于前往森之城可用鱼点路线（槽位沿用 ingame_special/daily_reputation 生产布局）
       item: 远古森林外围入口传送卷轴
-    - slot: 3  # 鱼竿：fishing_cast_once 能力的必需物品
+    - slot: 4  # 鱼竿：fishing_cast_once 能力的必需物品
       item: 鱼竿
 this:
   name: 钓鱼规划
