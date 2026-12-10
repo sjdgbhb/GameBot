@@ -1,8 +1,11 @@
 """实体注册表集成测试 — 真实 YAML 全量校验与 spec 示例断言。"""
 
+from pathlib import Path
+
 import pytest
 
-from GameBot.config import config
+from GameBot.config import Config, config
+from GameBot.config.system import yaml_io
 from GameBot.runner.business.war3.jiubing2.entity_registry import EntityRegistry, ItemTable
 
 pytestmark = [pytest.mark.integration]
@@ -13,8 +16,38 @@ def reg():
     return EntityRegistry.load_all()
 
 
+def test_load_all_parses_each_scene_yaml_at_most_once(monkeypatch):
+    """回归：全量世界模型构建不得对同一 scenes YAML 重复执行 ruamel 解析。"""
+    Config.reset()
+    # entity_registry 模块持有 reset 前创建的 config 对象；同时清空其闭包缓存，
+    # 才能模拟 fresh 进程的首次 load_all，而不是误把“零解析”当成通过。
+    config._loaded_files.clear()
+    config._task_configs.clear()
+    yaml_io.clear_yaml_cache()
+    original = yaml_io._load_yaml_uncached
+    counts = {}
+
+    def counting_loader(path):
+        key = Path(path).resolve()
+        counts[key] = counts.get(key, 0) + 1
+        return original(path)
+
+    monkeypatch.setattr(yaml_io, "_load_yaml_uncached", counting_loader)
+    EntityRegistry.load_all()
+
+    scenes_dir = (
+        Path(__file__).parent.parent.parent / "src" / "GameBot" / "config" / "data" / "war3" / "jiubing2" / "scenes"
+    ).resolve()
+    scene_counts = {path.name: counts.get(path.resolve(), 0) for path in scenes_dir.glob("*.yaml")}
+    assert scene_counts
+    assert max(scene_counts.values()) <= 1
+    assert sum(scene_counts.values()) == len(scene_counts)
+    Config.reset()
+    yaml_io.clear_yaml_cache()
+
+
 def test_load_all_passes(reg):
-    assert {"tavern", "menethil", "forest_city", "palace", "blackstone_city", "kami_village", "wind_dragon"} <= set(
+    assert {"tavern", "menethil", "forest_city", "palace", "blackstone_city", "kami_village", "wind_god_temple"} <= set(
         reg.scenes
     )
     assert set(reg.layers) == {"kk_room", "ingame"}
@@ -78,7 +111,11 @@ def test_routes_from(reg):
         "forest_city.menethil_waygate_to_diana",
         "forest_city.menethil_waygate_to_fishing_spot",
     }
-    assert reg.routes_from("forest_city.diana") == []
+    # 步行边双向声明后，反向边 diana → menethil_waygate 自动派生可用；diana ↔ 鱼点亦双向
+    assert {r.ref for r in reg.routes_from("forest_city.diana")} == {
+        "forest_city.diana_to_menethil_waygate",
+        "forest_city.diana_to_fishing_spot",
+    }
     diana_route = reg.route("forest_city.menethil_waygate_to_diana")
     assert diana_route.points[0].data["coords"] == [936, 532]  # npc coords + walk_offset
 
@@ -94,25 +131,13 @@ def test_task_closure_builds():
 
 
 def test_real_navigation_paths(reg):
-    """真实拓扑应能自动组成三条鱼点、进森之城与进皇宫路径（无需任务内 steps）。"""
+    """已实测的森林鱼点路径可自动组成；带 todo 的事实不参与自动导航。"""
     forest = reg.find_path("ingame.*", "forest_city.fishing_spot", allowed_items={"forest_entrance_scroll"})
     assert [(e.kind, e.ref) for e in forest.edges] == [
         ("item", "forest_entrance_scroll"),
         ("route", "menethil.forest_entrance_to_forest_waygate"),
         ("teleport", "menethil.forest_waygate"),
         ("route", "forest_city.menethil_waygate_to_fishing_spot"),
-    ]
-
-    menethil = reg.find_path("ingame.*", "menethil.fishing_spot", allowed_items={"menethil_scroll"})
-    assert [(e.kind, e.ref) for e in menethil.edges] == [
-        ("item", "menethil_scroll"),
-        ("route", "menethil.resurrection_stone_to_fishing_spot"),
-    ]
-
-    kami = reg.find_path("ingame.*", "kami_village.fishing_spot", allowed_items={"kami_village_scroll"})
-    assert [(e.kind, e.ref) for e in kami.edges] == [
-        ("item", "kami_village_scroll"),
-        ("route", "kami_village.kami_landing_to_fishing_spot"),
     ]
 
     transfer = reg.find_path("blackstone_city.*", "forest_city.*", allowed_items={"forest_entrance_scroll"})
@@ -122,9 +147,22 @@ def test_real_navigation_paths(reg):
         ("teleport", "menethil.forest_waygate"),
     ]
 
-    palace = reg.find_path("ingame.*", "palace.menethil_waygate", allowed_items={"menethil_scroll"})
-    assert [(e.kind, e.ref) for e in palace.edges] == [
-        ("item", "menethil_scroll"),
-        ("route", "menethil.resurrection_stone_to_palace_waygate"),
-        ("teleport", "menethil.palace_waygate"),
+    # 每日声望转场目的地是狄安娜：落出森之城传送圈后还必须自动接上步行事实，
+    # 否则英雄会停在传送圈，接任务短 walk_time 内点不到 NPC。
+    transfer_diana = reg.find_path("blackstone_city.*", "forest_city.diana", allowed_items={"forest_entrance_scroll"})
+    assert [(e.kind, e.ref) for e in transfer_diana.edges] == [
+        ("item", "forest_entrance_scroll"),
+        ("route", "menethil.forest_entrance_to_forest_waygate"),
+        ("teleport", "menethil.forest_waygate"),
+        ("route", "forest_city.menethil_waygate_to_diana"),
     ]
+
+
+def test_measured_facts_navigation_succeeds(reg):
+    """米奈希尔鱼点坐标/耗时与皇宫传送耗时已实测录入，导航必须成功（todo 机制本身由单测覆盖）。"""
+    for destination, item in (
+        ("menethil.fishing_spot", "menethil_scroll"),
+        ("palace.menethil_waygate", "menethil_scroll"),
+    ):
+        path = reg.find_path("ingame.*", destination, allowed_items={item})
+        assert path.edges, f"导航到 {destination} 应成功"

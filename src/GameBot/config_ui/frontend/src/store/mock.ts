@@ -69,7 +69,7 @@ export interface CatalogItem {
   needTarget: boolean
 }
 
-// 物品栏格位：slot 0-5 对应游戏内 2列×3行（1/2 第一行、3/4 第二行、5/6 第三行）
+// 物品栏格位：slot 1-6 即游戏内格子编号/快捷键（2列×3行：1/2 第一行、3/4 第二行、5/6 第三行）
 // item 存 item key（UI 内部表示；真实配置存 item_id，key↔id 双射无损）
 export interface InvSlot {
   slot: number
@@ -192,9 +192,9 @@ for (const [key, h] of Object.entries(snap.heroes as Record<string, any>)) {
   heroNames[key] = h.name || key
   heroPools[key] = (h.skills ?? []).map(adaptSkill)
   const filled = new Map<number, string | null>((h.inventory ?? []).map((e: any) => [e.slot, itemKeyById[e.item_id] ?? null]))
-  // 第6格（slot 5）恒为拾取：游戏内固定分配不可配置，未写入 YAML 的英雄（stub/缺省）同样补足
-  filled.set(5, 'pickup')
-  heroInventories[key] = [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: filled.get(slot) ?? null }))
+  // 第6格（slot 6）恒为拾取：游戏内固定分配不可配置，未写入 YAML 的英雄（stub/缺省）同样补足
+  filled.set(6, 'pickup')
+  heroInventories[key] = [1, 2, 3, 4, 5, 6].map(slot => ({ slot, item: filled.get(slot) ?? null }))
 }
 
 // 路线动作适配：真实 item_id → UI item key
@@ -231,6 +231,7 @@ function adaptPoints(raw: any[] | undefined): RoutePoint[] {
 const endlessTask = snap.tasks.endless
 const patrolTask = snap.tasks.patrol_loot
 const fishingTask = snap.tasks.fishing
+const fishingPlanningTask = snap.tasks.fishing_planning
 const stigmataTask = snap.tasks.upgrade_stigmata
 const windDragonTask = snap.tasks.paladin_wind_dragon
 const endlessSingleTask = snap.tasks.endless_single
@@ -315,10 +316,11 @@ function snapOf(s: any): string {
 function adaptInventory(rawList: any[]): { slot: number; item: string | null }[] {
   // 补齐六格：未配置的槽位为空（第6格默认拾取），物品栏完整镜像war3背包UI
   const items = new Map((rawList ?? []).map(e => [e.slot, itemKeyById[e.item_id] ?? null]))
-  return [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: items.has(slot) ? items.get(slot)! : slot === 5 ? 'pickup' : null }))
+  return [1, 2, 3, 4, 5, 6].map(slot => ({ slot, item: items.has(slot) ? items.get(slot)! : slot === 6 ? 'pickup' : null }))
 }
 const TASK_INVENTORY: Record<string, { slot: number; item: string | null }[]> = {
   fishing: adaptInventory((fishingTask as any).hero?.inventory),
+  fishing_planning: adaptInventory((fishingPlanningTask as any).hero?.inventory),
   patrol: adaptInventory((patrolTask as any).hero?.inventory),
   reputation: adaptInventory((reputationTask as any).hero?.inventory),
   ingame_special: adaptInventory((specialTask as any).hero?.inventory),
@@ -327,7 +329,7 @@ const TASK_INVENTORY: Record<string, { slot: number; item: string | null }[]> = 
 // 方案类型 → 基线英雄（新建/首访方案的初始英雄）
 const TYPE_HERO: Record<string, string> = {
   endless: endlessHeroKey, endless_single: endlessHeroKey,
-  patrol: '', fishing: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
+  patrol: '', fishing: endlessHeroKey, fishing_planning: endlessHeroKey, stigmata: 'shaman', wind_dragon: 'paladin',
   game_count: endlessHeroKey, timed_quit: endlessHeroKey,
   ingame_special: endlessHeroKey, reputation: endlessHeroKey, personal: endlessHeroKey
 }
@@ -494,7 +496,7 @@ function buildBaselineDraft(heroKey: string, type = 'endless'): Record<string, a
     patrolTargets: (patrolTask.view.desired_items ?? []).map((d: any) => ({ name: d.name, count: d.count })),
     invSlots: (TASK_INVENTORY[type]?.length ? deepClone(TASK_INVENTORY[type])
       : (heroKey && heroInventories[heroKey]) ? heroInventories[heroKey].map(s => ({ ...s }))
-      : [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))),
+      : [1, 2, 3, 4, 5, 6].map(slot => ({ slot, item: slot === 6 ? 'pickup' : null }))),
     stigmataSet: endlessTask.hero.stigmata?.is_open ? endlessTask.hero.stigmata.use_index : null,
     shardPages: {
       use_index: (endlessTask.hero.shard?.use_index ?? []).map((p: number[]) => [...p]),
@@ -520,6 +522,7 @@ const TYPE_DEFS: { type: string; taskKey: string; snapKey: string }[] = [
   { type: 'endless', taskKey: 'endless.endless', snapKey: 'endless' },
   { type: 'endless_single', taskKey: 'endless.endless_single', snapKey: 'endless_single' },
   { type: 'fishing', taskKey: 'others.fishing', snapKey: 'fishing' },
+  { type: 'fishing_planning', taskKey: 'others.fishing_planning', snapKey: 'fishing_planning' },
   { type: 'patrol', taskKey: 'others.patrol_loot', snapKey: 'patrol_loot' },
   { type: 'stigmata', taskKey: 'others.upgrade_stigmata', snapKey: 'upgrade_stigmata' },
   { type: 'game_count', taskKey: 'others.game_count', snapKey: 'game_count' },
@@ -544,7 +547,7 @@ function labelOfTypeDef(d: { type: string; snapKey: string }): string {
 // 节日活动是分类，里面的模板名仍取任务 YAML（声望+钓鱼）。
 // 顺序为 2026-12-05 与用户确认的使用频率顺序。
 const GROUP_DEFS: { id: string; name: string; taskKeys: string[] }[] = [
-  { id: 'fishing', name: '钓鱼', taskKeys: ['others.fishing'] },
+  { id: 'fishing', name: '钓鱼', taskKeys: ['others.fishing', 'others.fishing_planning'] },
   { id: 'game_count', name: '刷局数', taskKeys: ['others.game_count'] },
   { id: 'endless', name: '多局无尽', taskKeys: ['endless.endless'] },
   { id: 'endless_single', name: '局内无尽', taskKeys: ['endless.endless_single'] },
@@ -703,6 +706,11 @@ function draftFromPlanData(type: string, pv: any): Record<string, any> {
     Object.assign(d.fishingForm, {
       account,
       loop: deepClone(view.loop ?? {}),
+      clear_nearby_probability: view.clear_nearby_probability
+    })
+  } else if (type === 'fishing_planning') {
+    Object.assign(d.fishingForm, {
+      account,
       clear_nearby_probability: view.clear_nearby_probability
     })
   } else if (type === 'stigmata') {
@@ -885,6 +893,10 @@ function serializeDraft(type: string, d: any, ctx: any): { view: any; hero: any;
       loop: deepClone(f.loop),
       clear_nearby_probability: f.clear_nearby_probability
     })
+  } else if (type === 'fishing_planning') {
+    // 规划模式的次数目标在 war3.jiubing2.planning 中，不写回继承来的旧钓鱼 loop.count。
+    Object.assign(view, { clear_nearby_probability: d.fishingForm.clear_nearby_probability })
+    delete view.loop
   } else if (type === 'stigmata') {
     const f = d.stigmataForm
     Object.assign(view, {
@@ -1225,7 +1237,7 @@ export const useMockStore = defineStore('mock', {
       return this.planContexts[this.activePlanId]?.view?.name ?? ''
     },
     // 当前选中任务的类型
-    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' | 'personal' {
+    activePlanType(): 'endless' | 'endless_single' | 'fishing' | 'fishing_planning' | 'patrol' | 'stigmata' | 'wind_dragon' | 'game_count' | 'timed_quit' | 'ingame_special' | 'reputation' | 'personal' {
       return typeOfPlan(this.planGroups, this.activePlanId) as any
     },
     catalogItem() {
@@ -1256,7 +1268,7 @@ export const useMockStore = defineStore('mock', {
       this.skillKeys = key ? defaultSkillKeys(this.heroPools[key] ?? []) : { Q: null, W: null, E: null, R: null, T: null }
       const taskInventory = TASK_INVENTORY[this.activePlanType]
       const inv = taskInventory?.length ? taskInventory
-        : (key ? this.heroInventories[key] : null) ?? [0, 1, 2, 3, 4, 5].map(slot => ({ slot, item: slot === 5 ? 'pickup' : null }))
+        : (key ? this.heroInventories[key] : null) ?? [1, 2, 3, 4, 5, 6].map(slot => ({ slot, item: slot === 6 ? 'pickup' : null }))
       this.invSlots = inv.map(s => ({ ...s }))
     },
     // 设置某键位技能并级联清空：元素数大于基准的已选组合技能置 null（链断须重选）。
@@ -1635,11 +1647,11 @@ export const useMockStore = defineStore('mock', {
       }
     },
     // 真实启动/停止（4.5 启动集成）：后端子进程管理，running 标记本地同步
-    async launchActive() {
+    async launchActive(extraArgs: string[] = []) {
       const id = this.activePlanId
       if (!id) return
       assertEditableAccount(accountOfPlan(this.planGroups, id))
-      await api.launch(id)
+      await api.launch(id, extraArgs)
       for (const g of this.planGroups) {
         const pl = g.plans.find((x: any) => x.id === id)
         if (pl) { pl.running = true; break }

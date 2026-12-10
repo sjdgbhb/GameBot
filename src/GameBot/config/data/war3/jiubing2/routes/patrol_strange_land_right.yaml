@@ -1,79 +1,52 @@
-# =============================================================================
-# 执行路线：刷装备·奇异之地（右）
-# 迁移自 tasks/others/patrol_loot.yaml（路线实体化，见 openspec/changes/add-route-management）
-# =============================================================================
-extends: []  # 路线是纯数据实体，无依赖
+extends: []
 this:
   name: 刷装备·奇异之地（右）
   type: execution
+  scene: strange_land
   points:
-    - desc: 裂隙上方第一个鱼人  # 第一个杀怪点：鱼人
-      mini_coords: [121, 928]
-      coords: [1459, 396]
-      time: 3
+    - desc: 裂隙上方第一个鱼人
+      anchor: strange_land.patrol_strange_land_right_p01
+      offset: [0, 0]
       walk_mode: 1
+      time: 3
       first_kill: true
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
     - desc: 鱼人沙滩右侧房子
-      mini_coords: [136, 920]
-      coords: [693, 606]
-      time: 5
+      anchor: strange_land.patrol_strange_land_right_p02
+      offset: [0, 0]
       walk_mode: 1
+      time: 5
     - desc: 鱼人沙滩下方房子右侧
-      mini_coords: [114, 925]
-      coords: [1274, 495]
+      anchor: strange_land.patrol_strange_land_right_p03
+      offset: [0, 0]
+      walk_mode: 1
       time: 4
-      walk_mode: 1
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
     - desc: 鱼人沙滩下方房子左侧
-      mini_coords: [114, 922]
-      coords: [993, 617]
+      anchor: strange_land.patrol_strange_land_right_p04
+      offset: [0, 0]
+      walk_mode: 1
       time: 3
-      walk_mode: 1
     - desc: 鱼人沙滩中间房子
-      mini_coords: [114, 922]
-      coords: [999, 301]
+      anchor: strange_land.patrol_strange_land_right_p05
+      offset: [0, 0]
+      walk_mode: 1
       time: 6
-      walk_mode: 1
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
     - desc: 鱼人沙滩左边房子
-      mini_coords: [114, 922]
-      coords: [677, 441]
-      time: 5
+      anchor: strange_land.patrol_strange_land_right_p06
+      offset: [0, 0]
       walk_mode: 1
+      time: 5
     - desc: 中间走廊上方树人
-      mini_coords: [114, 933]
-      coords: [580, 455]
-      time: 8
+      anchor: strange_land.patrol_strange_land_right_p07
+      offset: [0, 0]
       walk_mode: 1
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "神圣复仇"
+      time: 8
     - desc: 回到走廊（避免引怪）
-      mini_coords: [114, 933]
-      coords: [1112, 629]
+      anchor: strange_land.patrol_strange_land_right_p08
+      offset: [0, 0]
+      walk_mode: 0
       time: 5
-      walk_mode: 0
     - desc: 裂隙旁石笋
-      mini_coords: [114, 933]
-      coords: [1733, 458]
-      time: 7
+      anchor: strange_land.patrol_strange_land_right_p09
+      offset: [0, 0]
       walk_mode: 0
-
-# [[this.points.actions]]
-# type = "msg"
-# content = "-save1"  # 慎重
-# ########## 奇异之地（左） ###########
+      time: 7

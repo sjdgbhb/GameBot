@@ -1,0 +1,29 @@
+# =============================================================================
+# 天空岛场景配置 — 空间裂隙、昔日的神殿传送圈等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 天空岛
+  layer: ingame
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体；
+  # 与同键 edges.teleport 条目关联——锚点即该传送圈，坐标须一致）
+  anchors:
+    resurrection_landing_rift:
+      name: 复活石落点附近空间裂隙
+      desc: 复活石技能传送天空岛传送后抵达地附近的空间裂隙
+      mini_coords: [300, 966]
+      coords: [998, 443]
+    former_temple_waygate:
+      name: 昔日的神殿传送圈
+      desc: 通往远古圣地★昔日的神殿的传送圈
+      mini_coords: [291, 836]
+      coords: [960, 453]
+  edges:
+    teleport:
+      former_temple_waygate:
+        desc: 天空岛通往远古圣地★昔日的神殿的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: former_temple.sky_island_arrival

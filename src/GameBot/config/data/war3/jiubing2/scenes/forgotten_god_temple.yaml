@@ -1,0 +1,26 @@
+# =============================================================================
+# 远古圣地★遗忘之神的神殿场景配置 — BOSS 裂隙、单向传送落点等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 远古圣地★遗忘之神的神殿
+  layer: ingame
+  aliases: [远古圣地★遗忘的神殿]
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体）
+  anchors:
+    forgotten_phantom_rift_nearby:
+      name: 裂隙附近
+      desc: 遗忘的幻影 BOSS 裂隙附近
+      mini_coords: [192, 925]
+      coords: [861, 464]
+    forgotten_phantom_rift:
+      name: 遗忘的幻影裂隙
+      desc: 右键后开启 BOSS 遗忘的幻影
+      mini_coords: [192, 925]
+      coords: [924, 469]
+    strange_land_arrival:
+      name: 遗忘神殿传送落点
+      desc: 奇异之地通往远古圣地★遗忘的神殿的传送圈传送后抵达地（单向）
+      mini_coords: [188, 963]
+      coords: [978, 673]

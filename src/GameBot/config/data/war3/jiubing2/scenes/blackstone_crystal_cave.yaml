@@ -1,0 +1,34 @@
+# =============================================================================
+# 黑石水晶矿场深处天然洞穴场景配置 — 传送圈、BOSS 裂隙等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 黑石水晶矿场深处天然洞穴
+  layer: ingame
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体；
+  # 与同键 edges.teleport 条目关联——锚点即该传送圈，坐标须一致）
+  anchors:
+    deep_mine_waygate:
+      name: 矿场深处传送圈
+      desc: 黑石水晶矿场深处天然洞穴通往黑石水晶矿场深处的传送圈
+      mini_coords: [180, 953]
+      coords: [1556, 609]
+    angry_stone_rift:
+      name: 裂隙
+      desc: 右击后开启 BOSS 愤怒的石头人
+      mini_coords: [180, 953]
+      coords: [529, 323]
+    angry_stone_rift_nearby:
+      name: 裂隙附近
+      desc: 右击后开启 BOSS 愤怒的石头人的裂隙附近
+      mini_coords: [180, 953]
+      coords: [580, 323]
+  edges:
+    teleport:
+      deep_mine_waygate:
+        desc: 黑石水晶矿场深处天然洞穴通往黑石水晶矿场深处的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: blackstone_city.crystal_mining_p13

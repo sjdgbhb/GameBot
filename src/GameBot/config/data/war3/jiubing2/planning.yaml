@@ -1,0 +1,71 @@
+# =============================================================================
+# 确定性规划配置 — 声明式目标、能力契约与进度规则
+#
+# 本文件回答的是“要达成什么、什么动作能推进目标、动作有什么前置和效果”。
+# 它不包含窗口认领、绑定、点击流程或循环脚本；这些由执行层和能力适配器负责。
+# =============================================================================
+extends: [war3]
+this:
+  # 目标定义
+  goals:
+    # goals 下的 key（这里是 fishing_cast_count）只是目标标识，用来被 execution.goal
+    # 或离线审阅命令引用；真正的次数由下面的 target 控制，不是从 key 里解析出来的。
+    fishing_cast_count:
+      # count 表示“次数型目标”：当 key 指向的进度值达到 target 时目标完成。
+      type: count
+      # fishing.cast 是运行状态里的进度账本 key，不是对某个 YAML 文件的引用。
+      # 目标和能力效果必须使用同一个 key，规划器才知道钓鱼能力能推进这个目标。
+      key: fishing.cast
+      # 目标次数。想改成抛竿 100 次时，直接把这里改成 100；
+      # 若要同时保留多套目标，可新增另一个不带次数含义的目标 key 并修改 execution.goal。
+      target: 50
+      # 本目标不限定具体鱼点：候选位置完全由能力 requires.position.any_tag 按世界模型标签发现。
+      # 只有某个目标想额外缩小范围时，才可选声明 params.spots 显式白名单。
+  # 能力契约
+  capabilities:
+    # capabilities 描述“动作契约”：执行前要满足什么、成功后推进什么、
+    # 规划估时和风险是多少。真正的截图/按键实现不在这里。
+    fishing_cast_once:
+      # atomic 表示原子能力：一次不可再拆给规划器的完整局内动作。
+      kind: atomic
+      description: 单次抛竿、等待中钩、收竿并观测结果
+      requires:
+        position:
+          # 英雄当前位置必须是带 fishing_spot 语义标签的锚点，能力才允许执行。
+          # 标签事实来自各场景 anchors.<锚点>.tags，不在此重复写死鱼点列表。
+          any_tag: fishing_spot
+        items:
+          # 当前记账背包中至少要有 1 个鱼竿；物品 key 来自 jiubing2.yaml 的物品表。
+          fishing_rod: 1
+      effects:
+        progress:
+          # 成功完成一次能力后，给 fishing.cast 进度账本加 1。
+          # 这个 key 必须和上面 goals.fishing_cast_count.key 一致。
+          key: fishing.cast
+          amount: 1
+      cost:
+        # 只用于规划比较的估时，不是强制等待时间；实机测得更准确成本后可调整。
+        time: 5  # 单次抛竿+等待+收竿的规划估时（秒）；实机实测约 4s，留 1s 余量
+      # normal 表示允许执行；high/never 用于后续更严格的风险控制。
+      risk: normal
+  # 进度规则
+  rules:
+    # 规则区当前主要作为审计和后续扩展入口：明确哪个能力推进哪个进度。
+    # 首期规划器直接读取 capabilities.effects.progress；这里的重复声明是有意保留的。
+    fishing_cast_progress:
+      type: progress_effect
+      capability: fishing_cast_once
+      key: fishing.cast
+      amount: 1
+  # 默认执行参数
+  execution:
+    # 钓鱼规划入口默认使用哪个 goals 下的目标 key。这里没有写死次数；
+    # 次数仍由被引用目标里的 target 决定。
+    goal: fishing_cast_count
+    # 未显式指定当前位置时的默认人工输入假设，适用于无人值守/组合任务从酒馆出发的场景。
+    # 如果用户已手动站在鱼点，启动入口可用 --at-tag fishing_spot 做语义担保，
+    # 或用 --position forest_city.fishing_spot 等值精确覆盖；担保后规划器会直接抛竿，不消耗传送卷轴。
+    initial_position: tavern.spawn
+    # 步骤执行前复核状态时的最低可信度。不确定结果会降低位置可信度，
+    # 低于该阈值时执行层暂停并输出诊断，而不是继续盲目点击。
+    min_state_confidence: 0.75

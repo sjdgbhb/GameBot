@@ -24,7 +24,7 @@ from typing import Any, List, Optional, Tuple
 
 import tomllib
 
-from .store import connect, create_account, create_profile, create_route, upsert_override
+from .store import connect, create_account, create_profile, create_route, upsert_override, upsert_world_fact
 from .store.repo import get_account, get_route, list_profiles, update_account, update_route
 from .system.yaml_io import load_yaml
 
@@ -308,6 +308,53 @@ def emit_route_scheme_as_reference(
     return True
 
 
+def _infer_scene_for_task(task_path: str, data_dir: Optional[Path] = None) -> Optional[str]:
+    """按当前出厂任务链推断旧 points 所属场景。
+
+    旧 points 没有场景字段；最可靠的迁移依据是任务当前引用的系统作业轨迹。
+    推断失败时返回 None，调用方必须报告人工处理，不能生成静默错场景的锚点。
+    """
+    try:
+        from . import config, get_task_view
+
+        cfg = config.load_task(task_path)
+        view = get_task_view(cfg, task_path)
+        route_id = view.get("route")
+        if not isinstance(route_id, str) or not route_id:
+            return None
+        content = config._load_execution_route_content(route_id, task_path)
+        scene = content.get("scene")
+        return scene if isinstance(scene, str) and scene else None
+    except Exception:
+        return None
+
+
+def _legacy_point_to_anchor_refs(route_id: str, scene: str, points: list) -> tuple[list, list]:
+    """把旧内联坐标点转换为 (用户锚点事实列表, anchor+offset 点位列表)。"""
+    facts = []
+    converted = []
+    for i, point in enumerate(points, 1):
+        if not isinstance(point, dict):
+            raise ValueError(f"points[{i - 1}] 不是表")
+        local_id = f"{route_id}_p{i:02d}"
+        fact_id = f"{scene}.{local_id}"
+        anchor_payload = {
+            "name": local_id,
+            "desc": point.get("desc") or f"旧配置迁移点 {i}",
+        }
+        for key in ("mini_coords", "coords", "walk_offset"):
+            if key in point:
+                anchor_payload[key] = point[key]
+        facts.append((fact_id, anchor_payload))
+        new_point = {
+            k: v for k, v in point.items() if k not in ("mini_coords", "coords", "walk_offset", "anchor", "offset")
+        }
+        new_point["anchor"] = fact_id
+        new_point["offset"] = [0, 0]
+        converted.append(new_point)
+    return facts, converted
+
+
 def emit_points_as_route(
     conn: sqlite3.Connection,
     scope: str,
@@ -334,7 +381,18 @@ def emit_points_as_route(
     ref_path = route_reference_patch_path(task_path, data_dir)
     report.append(f"user_configs/变体:{src_key} → 用户路线 {route_id}（{len(value)} 点）+ {scope} {ref_path}")
     if not dry_run:
-        content = {"points": value}
+        scene = _infer_scene_for_task(task_path, data_dir)
+        if scene is None:
+            report.append(f"  警告：{src_key} 无法推断所属场景，旧 points 未迁移（需人工锚点化）")
+            return True
+        try:
+            facts, converted_points = _legacy_point_to_anchor_refs(route_id, scene, value)
+        except ValueError as e:
+            report.append(f"  警告：{src_key} 的 points 结构非法，未迁移：{e}")
+            return True
+        for fact_id, payload in facts:
+            upsert_world_fact(conn, "anchor", fact_id, payload, source="legacy_migration")
+        content = {"scene": scene, "purpose": "legacy", "points": converted_points}
         if get_route(conn, route_id) is None:
             create_route(conn, route_id, route_name, "execution", content)
         else:

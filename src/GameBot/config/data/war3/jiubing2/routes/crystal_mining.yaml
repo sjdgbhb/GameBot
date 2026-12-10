@@ -1,22 +1,77 @@
-# =============================================================================
-# 执行路线：水晶矿区 / 快速爆破共享矿区路线
-# TODO：矿区杀怪点坐标尚未实测，当前为可编辑占位；请在路线管理或实机校准后更新
-# =============================================================================
 extends: []
 this:
   name: 水晶矿区
   type: execution
   scene: blackstone_city
   purpose: atomic
+  # 矿区一层→二层杀怪轨迹：一层桥口进入，坡下绕行后经 p07 传送圈上二层，
+  # 清到石头人传送圈结束。各点 time 为步行+清怪估算值，实机校准后修正。
+  # 注意：回程不是步行——矿区跨层无法直接点小地图走回 NPC，
+  # 需卷轴回米奈希尔 → 黑石城入口传送圈 → 再走到负责人交任务（属导航段，不在本轨迹内）。
   points:
-    - desc: 水晶矿区杀怪区域（TODO 未实测）
-      mini_coords: [173, 828]
-      coords: [1158, 314]
+    - desc: 一层桥出口偏上（杀怪起点）
+      anchor: blackstone_city.crystal_mining_p01
+      offset: [0, 0]
       walk_mode: 1
-      time: 20
+      time: 15
       first_kill: true
-    - desc: 水晶矿区负责人附近（交/接任务）
-      mini_coords: [123, 920]
-      coords: [972, 404]
-      walk_mode: 0
+    - desc: 一层桥出口偏下
+      anchor: blackstone_city.crystal_mining_p02
+      offset: [0, 0]
+      walk_mode: 1
+      time: 6
+    - desc: 一层坡上方
+      anchor: blackstone_city.crystal_mining_p03
+      offset: [0, 0]
+      walk_mode: 1
+      time: 6
+    - desc: 一层坡下方左侧
+      anchor: blackstone_city.crystal_mining_p04
+      offset: [0, 0]
+      walk_mode: 1
+      time: 8
+    - desc: 一层坡下方左下侧
+      anchor: blackstone_city.crystal_mining_p05
+      offset: [0, 0]
+      walk_mode: 1
+      time: 5
+    - desc: 一层坡下方右侧
+      anchor: blackstone_city.crystal_mining_p06
+      offset: [0, 0]
+      walk_mode: 1
       time: 10
+    - desc: 一层通往二层的传送圈（踩圈转场，time 含转场等待）
+      anchor: blackstone_city.crystal_mining_p07
+      offset: [0, 0]
+      walk_mode: 1
+      time: 8
+    - desc: 二层通往一层的传送圈（上二层落点区域）
+      anchor: blackstone_city.crystal_mining_p08
+      offset: [0, 0]
+      walk_mode: 1
+      time: 3
+    - desc: 二层传送圈左侧
+      anchor: blackstone_city.crystal_mining_p09
+      offset: [0, 0]
+      walk_mode: 1
+      time: 3
+    - desc: 二层桥出口附近
+      anchor: blackstone_city.crystal_mining_p10
+      offset: [0, 0]
+      walk_mode: 1
+      time: 8
+    - desc: 二层桥出口上方
+      anchor: blackstone_city.crystal_mining_p11
+      offset: [0, 0]
+      walk_mode: 1
+      time: 6
+    - desc: 二层石头人传送圈附近
+      anchor: blackstone_city.crystal_mining_p12
+      offset: [0, 0]
+      walk_mode: 1
+      time: 10
+    - desc: 二层石头人传送圈（杀怪终点）
+      anchor: blackstone_city.crystal_mining_p13
+      offset: [0, 0]
+      walk_mode: 1
+      time: 5

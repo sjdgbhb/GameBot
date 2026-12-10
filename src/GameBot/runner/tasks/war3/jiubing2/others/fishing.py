@@ -91,18 +91,15 @@ class FishingTask:
         self.dm.left_up()
 
     def _cast_rod(self):
-        # 双击 F1 以英雄为中心重置游戏窗口视角
+        # 双击 F1 以英雄为中心重置游戏窗口视角（center_hero 会刷新选中记账）
         logger.info(f"抛竿：F1×2 → 移动到 {self.fishing_cfg['hook_coords']} → 按键 {self.fishing_hotkey} → 左键点击")
-        self.dm.key_press_char("f1")
-        self._interruptible_wait(0.05)
-        self.dm.key_press_char("f1")
+        self.war3.center_hero()
         self._interruptible_wait(0.1)
-        # 鼠标移动到鱼钩位置，使用快捷键钓鱼
+        # 鼠标移动到鱼钩位置，物品键经收口原语发出（记账新鲜时零成本）
         (self.dm.move_to)(*self.fishing_cfg["hook_coords"])
         self._interruptible_wait(0.1)
-        self.dm.key_press_char(self.fishing_hotkey)
-        self._interruptible_wait(0.1)
-        self.dm.left_click()
+        self.war3.use_inventory_item(self.fishing_hotkey, self._stop_event)
+        self.war3.left_click()
         self._next_cast_at = time.perf_counter() + self._rod_cd  # 点击生效，鱼竿进入冷却
         self._interruptible_wait(0.05)
 

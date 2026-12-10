@@ -1,4 +1,4 @@
-extends: [war3.jiubing2]
+extends: [war3.jiubing2, war3.jiubing2.scenes.strange_land, war3.jiubing2.scenes.shattered_desert]
 # "war3.jiubing2.heroes.paladin",
 this:
   name: 刷装备
@@ -27,9 +27,9 @@ this:
     count: 0
 hero:
   inventory:
-    - slot: 3
-      item: 跳刀
     - slot: 4
-      item: 宠物食物
+      item: 跳刀
     - slot: 5
+      item: 宠物食物
+    - slot: 6
       item: 拾取

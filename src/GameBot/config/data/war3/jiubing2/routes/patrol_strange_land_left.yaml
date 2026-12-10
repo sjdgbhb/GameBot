@@ -1,44 +1,27 @@
-# =============================================================================
-# 执行路线：刷装备·奇异之地（左）
-# 迁移自 tasks/others/patrol_loot.yaml（路线实体化，见 openspec/changes/add-route-management）
-# =============================================================================
-extends: []  # 路线是纯数据实体，无依赖
+extends: []
 this:
   name: 刷装备·奇异之地（左）
   type: execution
+  scene: strange_land
   points:
-    - desc: 走廊左侧出口树人  # 第一个杀怪点：树人
-      mini_coords: [78, 933]
-      coords: [1500, 482]
+    - desc: 走廊左侧出口树人
+      anchor: strange_land.patrol_strange_land_left_p01
+      offset: [0, 0]
+      walk_mode: 0
       time: 3
-      walk_mode: 0
       first_kill: true
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
     - desc: 左侧小鹿
-      mini_coords: [78, 933]
-      coords: [938, 514]
-      time: 12
+      anchor: strange_land.patrol_strange_land_left_p02
+      offset: [0, 0]
       walk_mode: 1
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
+      time: 12
     - desc: 上方鱼人
-      mini_coords: [78, 923]
-      coords: [1550, 520]
+      anchor: strange_land.patrol_strange_land_left_p03
+      offset: [0, 0]
+      walk_mode: 0
       time: 14
-      walk_mode: 0
-    # [[this.points.actions]]
-    # type = "skill"
-    # skill = "光明礼赞"
-    # target_coords = [597, 920]
     - desc: 遗忘龙入口小鹿（起点）
-      mini_coords: [83, 942]
-      coords: [1516, 427]
-      time: 18
+      anchor: strange_land.patrol_strange_land_left_p04
+      offset: [0, 0]
       walk_mode: 0
-
-# ########## 破碎荒漠 ###########
+      time: 18

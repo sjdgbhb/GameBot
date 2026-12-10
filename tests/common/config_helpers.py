@@ -91,9 +91,9 @@ hero:
 extends: []
 this:
   inventory_slots:
-  - slot: 0
-    hotkey: '1'
   - slot: 1
+    hotkey: '1'
+  - slot: 2
     hotkey: '2'
 """,
     )

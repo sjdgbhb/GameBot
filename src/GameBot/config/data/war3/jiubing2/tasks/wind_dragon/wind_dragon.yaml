@@ -6,10 +6,10 @@
 # 因此运行时强制对齐客户区尺寸（war3.client_size，默认 1902x1033）。
 # uv run python -m GameBot.runner.tasks.war3.jiubing2.wind_dragon.wind_dragon
 # =============================================================================
-extends: [war3.jiubing2.heroes.mk, war3.jiubing2.scenes.wind_dragon]
+extends: [war3.jiubing2.heroes.mk, war3.jiubing2.scenes.wind_god_temple]
 hero:
   inventory:
-    - slot: 4
+    - slot: 5
       item: 宠物食物
 this:
   name: 风龙挂机

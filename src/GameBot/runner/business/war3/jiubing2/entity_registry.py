@@ -84,6 +84,7 @@ class Item:
     landing: Optional[str] = None  # 落点原始文本（解析结果由 EntityRegistry.landing 提供）
     aliases: tuple = ()
     delay: Optional[float] = None  # 施法延迟（物品边耗时：使用到落点，实测值）；None = 未标定
+    cd_group: Optional[str] = None  # 共享冷却组；同组任一物品进入冷却时，同组物品都不可用
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,7 @@ class Anchor:
     mini_coords: Optional[tuple] = None
     coords: Optional[tuple] = None
     walk_offset: Optional[tuple] = None
+    tags: tuple = ()  # 语义标签（如 fishing_spot），供能力/目标按类型查询位置
 
 
 @dataclass(frozen=True)
@@ -146,7 +148,13 @@ class RoutePoint:
 
 
 @dataclass(frozen=True)
-class Route:
+class MovementFact:
+    """场景内步行连接事实（原“导航路线”）。
+
+    它只表达锚点/区域之间有向移动如何发生、代价多少；刷怪、巡逻、采集等
+    作业序列不属于本类，见 WorkTrack。
+    """
+
     ref: str
     scene: str
     id: str
@@ -157,6 +165,37 @@ class Route:
     points: tuple = ()  # tuple[RoutePoint, ...]
     unavailable_reason: Optional[str] = None
     todos: tuple = field(default=(), compare=False)  # tuple[TodoEntry, ...]
+
+
+# 兼容旧命名：scene edges.routes 过去叫 Route。新代码应使用 MovementFact。
+Route = MovementFact
+
+
+@dataclass(frozen=True)
+class WorkTrackPoint:
+    """作业轨迹点位：只保存锚点引用与显式偏移，不保存绝对坐标。"""
+
+    anchor: State
+    offset: tuple
+    data: dict = field(compare=False, hash=False)
+    source: str = ""
+
+
+@dataclass(frozen=True)
+class WorkTrack:
+    """刷怪、巡逻、采集等作业轨迹。
+
+    作业轨迹不是导航事实，不参与 find_path；点位统一通过锚点解析坐标，
+    坐标只允许在锚点上定义。
+    """
+
+    id: str
+    name: str
+    scene: str
+    purpose: str
+    points: tuple = ()  # tuple[WorkTrackPoint, ...]
+    return_anchor: Optional[str] = None
+    todos: tuple = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -210,6 +249,19 @@ def _check_aliases(raw, what: str) -> tuple:
     if not isinstance(raw, list):
         raise EntityRegistryError(f"{what} 的 aliases 须为字符串列表，收到 {raw!r}")
     return tuple(_check_name(a, f"{what} 的别名") for a in raw)
+
+
+def _check_tags(raw, what: str) -> tuple:
+    """锚点语义标签校验：ASCII 小写下划线列表，重复标签报错。"""
+
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise EntityRegistryError(f"{what} 的 tags 须为字符串列表，收到 {raw!r}")
+    tags = tuple(_check_id(tag, f"{what} 的 tag") for tag in raw)
+    if len(set(tags)) != len(tags):
+        raise EntityRegistryError(f"{what} 的 tags 存在重复项: {raw!r}")
+    return tags
 
 
 def _check_coords(raw, what: str) -> Optional[tuple]:
@@ -297,7 +349,10 @@ class ItemTable:
         delay = raw.get("delay")
         if delay is not None and (isinstance(delay, bool) or not isinstance(delay, (int, float)) or delay < 0):
             raise EntityRegistryError(f"{what} 的 delay 须为非负数，收到 {delay!r}")
-        return Item(iid, key, name, cd, landing, _check_aliases(raw.get("aliases"), what), delay)
+        cd_group = raw.get("cd_group")
+        if cd_group is not None:
+            cd_group = _check_id(cd_group, f"{what} 的 cd_group")
+        return Item(iid, key, name, cd, landing, _check_aliases(raw.get("aliases"), what), delay, cd_group)
 
     def __iter__(self):
         return iter(self._by_id.values())
@@ -322,6 +377,15 @@ class ItemTable:
         if hit is None:
             raise EntityRegistryError(f"未知物品 id={item_id}")
         return hit
+
+    def cooldown_key(self, ref: Union[str, int]) -> str:
+        """物品冷却判定键：有 cd_group 用共享组，否则退回物品自身 key。"""
+        item = self.item(ref)
+        return item.cd_group or item.key
+
+    def shares_cooldown(self, left: Union[str, int], right: Union[str, int]) -> bool:
+        """判断两个物品引用是否共享同一冷却。"""
+        return self.cooldown_key(left) == self.cooldown_key(right)
 
     def item_todos(self, ref: Union[str, int]) -> list:
         """物品条目上的占位（路径形如 war3.jiubing2.items[menethil_scroll]）。"""
@@ -352,8 +416,11 @@ class EntityRegistry:
         self.scenes: dict = {}  # id -> Scene
         self._areas = _NameIndex("层级/场景")
         self._anchor_index: dict = {}  # scene id -> _NameIndex
-        self.routes: dict = {}  # ref -> Route
-        self.navigation_edges: list = []  # list[NavigationEdge]（物品/场景内路线/传送边）
+        self.movement_facts: dict = {}  # ref -> MovementFact（scene edges.routes）
+        self.routes = self.movement_facts  # 兼容旧查询名；新代码用 movement_facts
+        self.work_tracks: dict = {}  # route id -> WorkTrack（不参与导航）
+        self.navigation_edges: list = []  # list[NavigationEdge]（物品/步行连接/传送边）
+        self.unavailable_navigation_edges: list = []  # 因 todo/缺项不参与自动导航的事实
         self.session_edges: dict = {}  # eid -> {from,to,time,desc,source}（层间会话边，单向）
         self._landings: dict = {}  # item key -> State | SceneUnavailableError
 
@@ -362,6 +429,7 @@ class EntityRegistry:
         self._check_teleport_tos()
         self._build_landings()
         self._build_routes()
+        self._build_work_tracks(j2.get("_work_tracks") or {})
         self._build_navigation_edges()
         self._build_session_edges(j2.get("edges"))
 
@@ -384,6 +452,16 @@ class EntityRegistry:
             node = loaded.get("war3", {}).get("jiubing2", {}).get("scenes", {}).get(sid)
             if node is not None:
                 scenes[sid] = copy.deepcopy(node)
+        tracks = {}
+        routes_dir = config.config_dir / "war3" / "jiubing2" / "routes"
+        for path in sorted(routes_dir.glob("*.yaml")):
+            rid = path.stem
+            loaded = config.load_task(f"war3.jiubing2.routes.{rid}")
+            node = loaded.get("war3", {}).get("jiubing2", {}).get("routes", {}).get(rid)
+            if node is not None:
+                tracks[rid] = copy.deepcopy(node)
+        if tracks:
+            merged["war3"]["jiubing2"]["_work_tracks"] = tracks
         return cls(merged, strict=True)
 
     # ── 构建 ──
@@ -472,6 +550,7 @@ class EntityRegistry:
                     fields["mini_coords"],
                     fields["coords"],
                     fields["walk_offset"],
+                    _check_tags(acfg.get("tags"), awhat),
                 )
                 index.add((anchor.id, anchor.name, *anchor.aliases), anchor, awhat)
                 anchors.append(anchor)
@@ -496,28 +575,52 @@ class EntityRegistry:
             self._landings[item.key] = st
 
     def _check_teleport_tos(self):
-        """edges.teleport.<id>.to 指向对侧的圈锚点（跨场景）；闭包外场景延迟到使用时再报。"""
+        """校验 teleport 的 to/reach/approach_anchor；闭包外场景延迟到使用时再报。"""
         for sid, scfg in self._scenes_cfg.items():
             for tid, entry in _edges(scfg, "teleport").items():
                 if not isinstance(entry, dict):
                     continue  # 锚点注册已报错
+
+                approach_text = entry.get("approach_anchor")
+                if approach_text is not None:
+                    if entry.get("trigger") != "click":
+                        raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 approach_anchor 仅适用于 trigger: click")
+                    try:
+                        approach = self.parse_state(approach_text)
+                    except EntityRegistryError as e:
+                        raise EntityRegistryError(
+                            f"传送条目 {sid}.{tid} 的 approach_anchor {approach_text!r} 无法解析：{e}"
+                        ) from None
+                    if approach.kind != "anchor" or approach.area != sid:
+                        raise EntityRegistryError(
+                            f"传送条目 {sid}.{tid} 的 approach_anchor {approach_text!r} 须为场景 {sid} 内的具体锚点"
+                        )
+                    approach_entry = ((scfg.get("anchors") or {}).get(approach.anchor)) or {}
+                    missing = [f for f in _WALK_FIELDS if f not in approach_entry]
+                    if missing:
+                        raise EntityRegistryError(
+                            f"传送条目 {sid}.{tid} 的 approach_anchor {approach_text!r} 缺少字段 {missing}"
+                        )
+
                 to_text = entry.get("to")
-                if to_text is None:
-                    continue
-                try:
-                    st = self.parse_state(to_text)
-                except SceneUnavailableError:
-                    continue  # 目标场景不在闭包：延迟到 teleport_to 使用时报
-                except EntityRegistryError as e:
-                    raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 无法解析：{e}") from None
-                if st.kind != "anchor":
-                    raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）")
+                if to_text is not None:
+                    try:
+                        st = self.parse_state(to_text)
+                    except SceneUnavailableError:
+                        st = None  # 目标场景不在闭包：延迟到 teleport_to 使用时报
+                    except EntityRegistryError as e:
+                        raise EntityRegistryError(f"传送条目 {sid}.{tid} 的 to {to_text!r} 无法解析：{e}") from None
+                    if st is not None and st.kind != "anchor":
+                        raise EntityRegistryError(
+                            f"传送条目 {sid}.{tid} 的 to {to_text!r} 须为具体位置（<场景>.<锚点>）"
+                        )
+
                 reach_text = entry.get("reach")
                 if reach_text is not None:
                     try:
                         self.parse_state(reach_text)
                     except SceneUnavailableError:
-                        continue  # 目标场景不在闭包：延迟到使用时再报
+                        pass  # 目标场景不在闭包：延迟到使用时再报
                     except EntityRegistryError as e:
                         raise EntityRegistryError(
                             f"传送条目 {sid}.{tid} 的 reach {reach_text!r} 无法解析：{e}"
@@ -534,14 +637,73 @@ class EntityRegistry:
             return entry, f"{_SCENES_PREFIX}.{sid}.edges.teleport.{aid}"
         return None, f"{_SCENES_PREFIX}.{sid}.anchors.{aid}"
 
+    def _merge_teleport_approach(self, data: dict, sid: str, entry: dict):
+        """把 click 传送边的 approach_anchor 接近坐标合并进执行视图。
+
+        传送锚点本身的 coords 是右键目标；approach_anchor 的 mini_coords/coords
+        是触发前先走到的附近位置。后者只用于 click 边，walk 传送圈不使用。
+        """
+        approach_text = entry.get("approach_anchor")
+        if not approach_text:
+            return
+        approach_state = self.parse_state(approach_text)
+        approach = ((self._scenes_cfg[sid].get("anchors") or {}).get(approach_state.anchor)) or {}
+        for source, target in (("mini_coords", "approach_mini_coords"), ("coords", "approach_coords")):
+            if source in approach:
+                data[target] = copy.deepcopy(approach[source])
+
     def _build_routes(self):
         for sid, scfg in self._scenes_cfg.items():
-            for rid, rcfg in _edges(scfg, "routes").items():
+            scene_routes = _edges(scfg, "routes")
+            for rid, rcfg in scene_routes.items():
                 ref = f"{sid}.{rid}"
                 _check_id(rid, f"路线 {ref}")
                 if not isinstance(rcfg, dict):
                     raise EntityRegistryError(f"路线 {ref} 须为表")
-                self.routes[ref] = self._build_route(sid, rid, ref, rcfg)
+                self.movement_facts[ref] = self._build_route(sid, rid, ref, rcfg)
+                if rcfg.get("bidirectional"):
+                    rrid, rrcfg = self._reverse_route_cfg(sid, rid, ref, rcfg)
+                    rref = f"{sid}.{rrid}"
+                    if rrid in scene_routes or rref in self.movement_facts:
+                        raise EntityRegistryError(
+                            f"路线 {ref} 声明 bidirectional，但反向路线 {rref} 已显式定义，二者只能留其一"
+                        )
+                    self.movement_facts[rref] = self._build_route(sid, rrid, rref, rrcfg)
+
+    @staticmethod
+    def _reverse_route_cfg(sid: str, rid: str, ref: str, rcfg: dict):
+        """由 bidirectional 步行路线派生反向路线配置。
+
+        约束：from 须为具体锚点（区域起点 `场景.*` 的接近走段无反向意义）；
+        不允许显式 points（点序列无法机械反转）；time/walk_mode/到达偏移
+        可用 reverse_time/reverse_walk_mode/reverse_to_offset 覆盖，缺省与正向一致。
+        """
+        frm_text, to_text = str(rcfg.get("from") or ""), str(rcfg.get("to") or "")
+        if frm_text.endswith(".*"):
+            raise EntityRegistryError(
+                f"路线 {ref} 的 from 为区域起点（{frm_text}），接近走段无反向意义，不能声明 bidirectional"
+            )
+        if rcfg.get("points") is not None:
+            raise EntityRegistryError(
+                f"路线 {ref} 写了显式 points，点序列无法机械反转，不能声明 bidirectional（请显式写两条路线）"
+            )
+        frm_anchor, to_anchor = frm_text.split(".")[-1], to_text.split(".")[-1]
+        rrid = f"{to_anchor}_to_{frm_anchor}"
+        rrcfg = {
+            k: copy.deepcopy(v)
+            for k, v in rcfg.items()
+            if k not in ("bidirectional", "reverse_time", "reverse_walk_mode", "reverse_to_offset")
+        }
+        rrcfg["from"], rrcfg["to"] = to_text, frm_text
+        if "reverse_time" in rcfg:
+            rrcfg["time"] = rcfg["reverse_time"]
+        if "reverse_walk_mode" in rcfg:
+            rrcfg["walk_mode"] = rcfg["reverse_walk_mode"]
+        if "reverse_to_offset" in rcfg:
+            rrcfg["to_offset"] = copy.deepcopy(rcfg["reverse_to_offset"])
+        else:
+            rrcfg.pop("to_offset", None)
+        return rrid, rrcfg
 
     def _build_route(self, sid: str, rid: str, ref: str, rcfg: dict) -> Route:
         base_path = f"{_SCENES_PREFIX}.{sid}.edges.routes.{rid}"
@@ -589,7 +751,7 @@ class EntityRegistry:
         if raw_points is None:
             if to is not None:
                 # 缺省 = 用 to 锚点的接近数据直接走
-                point, ref_todos = self._default_point(sid, to, time, walk_mode, ref)
+                point, ref_todos = self._default_point(sid, to, time, walk_mode, ref, rcfg.get("to_offset"))
                 points.append(point)
                 todos.extend(ref_todos)
         else:
@@ -604,7 +766,129 @@ class EntityRegistry:
                     continue
                 points.append(point)
                 todos.extend(ref_todos)
-        return Route(ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos)))
+        return MovementFact(
+            ref, sid, rid, frm, to, time, walk_mode, tuple(points), unavailable, tuple(dict.fromkeys(todos))
+        )
+
+    # ── 作业轨迹 ──
+
+    def work_track(self, route_id: str, content: dict) -> WorkTrack:
+        """把 routes/*.yaml 的 execution 内容解析为 WorkTrack（不解析成绝对坐标）。
+
+        新格式点位必须写 `anchor: <场景>.<锚点>`，可选 `offset: [x, y]`；
+        禁止在点位上直接写 mini_coords/coords。该方法只使用当前注册表闭包中的
+        场景/锚点，闭包外场景按既有规则延迟报 SceneUnavailableError。
+        """
+        if not isinstance(content, dict):
+            raise EntityRegistryError(f"作业轨迹 {route_id} 内容须为表")
+        if content.get("type", "execution") != "execution":
+            raise EntityRegistryError(f"作业轨迹 {route_id} 类型须为 execution，收到 {content.get('type')!r}")
+        scene = content.get("scene")
+        if not isinstance(scene, str) or not scene:
+            raise EntityRegistryError(f"作业轨迹 {route_id} 缺少 scene（作业轨迹必须归属具体场景）")
+        if scene not in self.scenes:
+            self._raise_unknown_scene(scene, f"作业轨迹 {route_id}")
+        purpose = content.get("purpose")
+        if purpose in ("navigation", "transfer", "stigmata_transfer"):
+            raise EntityRegistryError(
+                f"作业轨迹 {route_id} 的 purpose={purpose!r} 属于纯导航/转移，应迁移为移动事实，不能保存为作业轨迹"
+            )
+        raw_points = content.get("points")
+        if not isinstance(raw_points, list) or not raw_points:
+            raise EntityRegistryError(f"作业轨迹 {route_id} 缺少非空 points")
+        points = []
+        todos = list(collect_todos(content, f"war3.jiubing2.routes.{route_id}"))
+        for i, p in enumerate(raw_points):
+            where = f"作业轨迹 {route_id} points[{i}]"
+            if not isinstance(p, dict):
+                raise EntityRegistryError(f"{where} 须为表")
+            inline = [f for f in _WALK_FIELDS if f in p]
+            if inline:
+                raise EntityRegistryError(
+                    f"{where} 含内联绝对坐标字段 {inline}：作业轨迹只能写 anchor/offset，坐标必须定义在锚点上"
+                )
+            anchor_text = p.get("anchor")
+            if not isinstance(anchor_text, str) or not anchor_text:
+                raise EntityRegistryError(f"{where} 缺少 anchor 引用（格式 <场景>.<锚点>）")
+            try:
+                anchor_state = self.parse_state(anchor_text)
+            except EntityRegistryError as e:
+                raise EntityRegistryError(f"{where} 的 anchor {anchor_text!r} 无法解析：{e}") from None
+            if anchor_state.kind != "anchor" or anchor_state.area != scene:
+                raise EntityRegistryError(f"{where} 的 anchor {anchor_text!r} 须为场景 {scene} 内具体锚点")
+            offset = _check_coords(p.get("offset", [0, 0]), f"{where} 的 offset")
+            for ai, action in enumerate(p.get("actions") or []):
+                if not isinstance(action, dict):
+                    raise EntityRegistryError(f"{where} actions[{ai}] 须为表")
+                action_inline = [f for f in ("mini_coords", "coords", "target_coords") if f in action]
+                if action_inline:
+                    raise EntityRegistryError(
+                        f"{where} actions[{ai}] 含内联绝对坐标字段 {action_inline}：动作目标也必须写 anchor/offset"
+                    )
+            data = {k: copy.deepcopy(v) for k, v in p.items() if k not in ("anchor", "offset", "todo")}
+            entry, epath = self._anchor_entry(scene, anchor_state.anchor)
+            todos.extend(collect_todos(entry, epath) if entry else [])
+            points.append(WorkTrackPoint(anchor_state, offset, data, epath))
+        return WorkTrack(
+            route_id,
+            str(content.get("name") or route_id),
+            scene,
+            str(purpose or ""),
+            tuple(points),
+            content.get("return_anchor"),
+            tuple(dict.fromkeys(todos)),
+        )
+
+    def resolve_work_track_points(self, route_id: str, content: dict) -> list:
+        """把新格式作业轨迹解析为运行层旧 points 视图（坐标由锚点派生）。
+
+        这是迁移期兼容出口：配置存储只存 anchor/offset，注入到任务运行节点的
+        points 仍是既有执行器认识的 mini_coords/coords 字典。
+        """
+        track = self.work_track(route_id, content)
+        resolved = []
+        for point in track.points:
+            anchor = self.scenes[track.scene].anchor(point.anchor.anchor)
+            if anchor.mini_coords is None or anchor.coords is None:
+                raise EntityRegistryError(
+                    f"作业轨迹 {route_id} 引用的锚点 {point.anchor} 缺少接近坐标（mini_coords/coords）"
+                )
+            data = copy.deepcopy(point.data)
+            data["mini_coords"] = list(anchor.mini_coords)
+            data["coords"] = [anchor.coords[0] + point.offset[0], anchor.coords[1] + point.offset[1]]
+            for action in data.get("actions") or []:
+                if not isinstance(action, dict) or ("anchor" not in action and "target_anchor" not in action):
+                    continue
+                ref_key = "target_anchor" if "target_anchor" in action else "anchor"
+                coord_key = "target_coords" if ref_key == "target_anchor" else "coords"
+                action_anchor = self.parse_state(action.pop(ref_key))
+                if action_anchor.kind != "anchor" or action_anchor.area != track.scene:
+                    raise EntityRegistryError(
+                        f"作业轨迹 {route_id} 的动作锚点 {action_anchor} 须为场景 {track.scene} 内具体锚点"
+                    )
+                action_offset = _check_coords(action.pop("offset", [0, 0]), f"作业轨迹 {route_id} 动作 offset")
+                target_anchor = self.scenes[track.scene].anchor(action_anchor.anchor)
+                if target_anchor.coords is None:
+                    raise EntityRegistryError(f"作业轨迹 {route_id} 的动作锚点 {action_anchor} 缺少 coords")
+                action[coord_key] = [
+                    target_anchor.coords[0] + action_offset[0],
+                    target_anchor.coords[1] + action_offset[1],
+                ]
+            resolved.append(data)
+        return resolved
+
+    def _build_work_tracks(self, raw):
+        """构建作业轨迹索引。
+
+        `_work_tracks` 是配置加载管线注入的派生元数据（id -> routes/*.yaml 的
+        execution 内容），不是用户直接编辑的配置路径。作业轨迹只用于作业执行，
+        绝不加入 navigation_edges。
+        """
+        if not isinstance(raw, dict):
+            raise EntityRegistryError(f"war3.jiubing2._work_tracks 须为表，收到 {raw!r}")
+        for route_id, content in raw.items():
+            _check_id(route_id, f"作业轨迹 {route_id}")
+            self.work_tracks[route_id] = self.work_track(route_id, content)
 
     def _build_navigation_edges(self):
         """由物品落点、场景内路线与传送边构建局内导航图。
@@ -622,21 +906,31 @@ class EntityRegistry:
             scene = self.scenes.get(landing.area)
             if scene is None:
                 continue
-            edges.append(
-                NavigationEdge(
-                    "item",
-                    item.key,
-                    State("region", scene.layer),
-                    landing,
-                    float(item.delay or 0),
-                    item,
-                )
+            todos = list(self.items.item_todos(item.key))
+            anchor_entry, anchor_path = self._anchor_entry(landing.area, landing.anchor)
+            if anchor_entry:
+                todos.extend(collect_todos(anchor_entry, anchor_path))
+            edge = NavigationEdge(
+                "item",
+                item.key,
+                State("region", scene.layer),
+                landing,
+                float(item.delay or 0),
+                item,
             )
+            if todos:
+                self.unavailable_navigation_edges.append({"edge": edge, "todos": tuple(dict.fromkeys(todos))})
+                continue
+            edges.append(edge)
 
-        for route in self.routes.values():
+        for route in self.movement_facts.values():
             if route.unavailable_reason or route.to is None:
                 continue
-            edges.append(NavigationEdge("route", route.ref, route.from_, route.to, float(route.time), route))
+            edge = NavigationEdge("route", route.ref, route.from_, route.to, float(route.time), route)
+            if route.todos:
+                self.unavailable_navigation_edges.append({"edge": edge, "todos": route.todos})
+                continue
+            edges.append(edge)
 
         for sid, scfg in self._scenes_cfg.items():
             for tid, entry in _edges(scfg, "teleport").items():
@@ -655,7 +949,17 @@ class EntityRegistry:
                 cost = entry.get("time")
                 if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
                     cost = 0
-                edges.append(NavigationEdge("teleport", f"{sid}.{tid}", frm, to, float(cost), entry))
+                edge = NavigationEdge("teleport", f"{sid}.{tid}", frm, to, float(cost), entry)
+                epath = f"{_SCENES_PREFIX}.{sid}.edges.teleport.{tid}"
+                todos = collect_todos(entry, epath)
+                for endpoint in (frm, to):
+                    anchor_entry, anchor_path = self._anchor_entry(endpoint.area, endpoint.anchor)
+                    if anchor_entry:
+                        todos.extend(collect_todos(anchor_entry, anchor_path))
+                if todos:
+                    self.unavailable_navigation_edges.append({"edge": edge, "todos": tuple(dict.fromkeys(todos))})
+                    continue
+                edges.append(edge)
 
         self.navigation_edges = sorted(edges, key=lambda e: (e.kind, e.ref))
 
@@ -683,12 +987,16 @@ class EntityRegistry:
                     raise EntityRegistryError(f"{epath} 的 {slot} {text!r} 无法解析：{e2}") from None
             self.session_edges[eid] = entry
 
-    def _default_point(self, sid: str, to: State, time, walk_mode, ref: str):
-        """无 points 路线的缺省走点：to 锚点的接近数据 + 路线级 walk_mode/time。"""
+    def _default_point(self, sid: str, to: State, time, walk_mode, ref: str, to_offset=None):
+        """无 points 路线的缺省走点：to 锚点接近数据 + to_offset/锚点 walk_offset。"""
         anchor = self.scenes[sid].anchor(to.anchor)
         if anchor.mini_coords is None or anchor.coords is None:
             raise EntityRegistryError(f"路线 {ref} 未写 points，且锚点 {to} 缺少接近坐标（mini_coords/coords）")
-        off = anchor.walk_offset or (0, 0)
+        off = (
+            _check_coords(to_offset, f"路线 {ref} 的 to_offset")
+            if to_offset is not None
+            else (anchor.walk_offset or (0, 0))
+        )
         data = {
             "mini_coords": list(anchor.mini_coords),
             "coords": [anchor.coords[0] + off[0], anchor.coords[1] + off[1]],
@@ -732,6 +1040,7 @@ class EntityRegistry:
             for f in ("mini_coords", "coords"):
                 if f not in data and f in aent:
                     data[f] = copy.deepcopy(aent[f])
+            self._merge_teleport_approach(data, sid2, entry)
             self._require(data, _TELEPORT_FIELDS, f"{where} 引用的传送条目 {epath}（含同键锚点合并的接近坐标）")
             todos = collect_todos(entry, epath)
             apath = f"{_SCENES_PREFIX}.{sid2}.anchors.{tid}"
@@ -878,6 +1187,25 @@ class EntityRegistry:
             raise EntityRegistryError(f"'{state}' 不是具体位置")
         return self.scenes[st.area].anchor(st.anchor)
 
+    def position_refs_with_tag(self, tag: str) -> list:
+        """返回带指定语义标签的具体位置引用（`<场景>.<锚点>`，稳定排序）。"""
+
+        refs = []
+        for scene in self.scenes.values():
+            for anchor in scene.anchors:
+                if tag in anchor.tags:
+                    refs.append(f"{scene.id}.{anchor.id}")
+        return sorted(refs)
+
+    def position_has_tag(self, position: Union[str, State], tag: str) -> bool:
+        """具体位置是否带指定语义标签；区域/层级位置返回 False。"""
+
+        try:
+            anchor = self.anchor(position)
+        except EntityRegistryError:
+            return False
+        return tag in (anchor.tags or ())
+
     def landing(self, item_ref: Union[str, int]) -> Optional[State]:
         """物品落点状态；无 landing 返回 None，落点场景不在闭包时报错。"""
         item = self.items.item(item_ref)
@@ -913,6 +1241,7 @@ class EntityRegistry:
         for field_name in ("mini_coords", "coords"):
             if field_name not in data and field_name in anchor:
                 data[field_name] = copy.deepcopy(anchor[field_name])
+        self._merge_teleport_approach(data, sid, entry)
         self._require(data, _TELEPORT_FIELDS, f"传送边 {epath}（含同键锚点合并的接近坐标）")
         return data
 
@@ -920,17 +1249,21 @@ class EntityRegistry:
         """场景内路线原始配置（id -> 条目），供工具读取 Registry 未收录的附加字段。"""
         return _edges(self._scenes_cfg.get(sid) or {}, "routes")
 
-    def route(self, ref: str) -> Route:
-        """按 `<场景id>.<路线id>` 查路线；不存在或当前闭包不可用时报错。"""
-        r = self.routes.get(ref)
+    def movement_fact(self, ref: str) -> MovementFact:
+        """按 `<场景id>.<连接id>` 查场景内步行连接事实。"""
+        r = self.movement_facts.get(ref)
         if r is None:
             sid = ref.split(".", 1)[0]
             if sid not in self._scenes_cfg and _ID_RE.match(sid):
-                self._raise_unknown_scene(sid, f"路线 '{ref}'")
-            raise EntityRegistryError(f"未知路线 '{ref}'")
+                self._raise_unknown_scene(sid, f"移动事实 '{ref}'")
+            raise EntityRegistryError(f"未知路线/移动事实 '{ref}'")
         if r.unavailable_reason:
-            raise SceneUnavailableError(ref, f"路线 {ref} 在当前配置闭包不可用：{r.unavailable_reason}")
+            raise SceneUnavailableError(ref, f"移动事实 {ref} 在当前配置闭包不可用：{r.unavailable_reason}")
         return r
+
+    def route(self, ref: str) -> Route:
+        """兼容旧接口：按 `<场景id>.<路线id>` 查场景内步行连接事实。"""
+        return self.movement_fact(ref)
 
     def routes_from(self, state: Union[str, State]) -> list:
         """当前位置可用的路线（route.from_ 覆盖该位置，且路线在本闭包可用）。"""
@@ -980,9 +1313,19 @@ class EntityRegistry:
                 heapq.heappush(queue, (next_cost, next_count, counter, edge.to))
 
         if end_state is None:
+            missing = []
+            for item in self.unavailable_navigation_edges[:5]:
+                edge = item["edge"]
+                first = item["todos"][0] if item["todos"] else None
+                if first is not None:
+                    fields = "整条" if first.fields is None else ",".join(first.fields)
+                    missing.append(f"{edge.kind}:{edge.ref}（{first.path} 的 {fields} 待实测）")
+                else:
+                    missing.append(f"{edge.kind}:{edge.ref}")
+            detail = "；不可用缺项事实: " + "、".join(missing) if missing else ""
             raise EntityRegistryError(
                 f"无法从 {self.display(start_state)} 导航到 {self.display(dest_state)}："
-                "当前配置闭包、路线/传送边或可用旅行物品无法组成可达路径"
+                "当前配置闭包、移动事实/传送边或可用旅行物品无法组成可达路径" + detail
             )
 
         edges = []

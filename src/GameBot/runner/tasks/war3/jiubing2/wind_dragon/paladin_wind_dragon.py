@@ -25,6 +25,13 @@ from GameBot.utils import logger
 from GameBot.utils.exception_handler import CaptureError
 
 
+def derive_rift_region(coords, search_half):
+    """由裂隙锚点坐标推导找图区域 [x1, y1, x2, y2]（客户区坐标）。"""
+    x, y = coords
+    hw, hh = search_half
+    return [x - hw, y - hh, x + hw, y + hh]
+
+
 class PaladinWindDragonTask(WindDragonTask):
     """圣骑士风龙挂机 — 风龙挂机 + 走位开 boss、boss 存续文本检测、定时清地面。"""
 
@@ -74,9 +81,28 @@ class PaladinWindDragonTask(WindDragonTask):
         return self.full_cfg.get("war3", {}).get("jiubing2", {})
 
     @property
-    def _npc(self) -> dict:
-        """风龙裂隙锚点配置（scenes/wind_dragon.yaml [this.anchors.wind_dragon]）。"""
-        return scene_anchor_view(self._jiubing2.get("scenes", {}).get("wind_dragon", {}), "wind_dragon")
+    def _wind_god_temple(self) -> dict:
+        """远古圣地★风神殿场景配置。"""
+        return self._jiubing2.get("scenes", {}).get("wind_god_temple", {})
+
+    @property
+    def _rift(self) -> dict:
+        """风神的幻影裂隙锚点（scenes/wind_god_temple.yaml [this.anchors.wind_phantom_rift]）。"""
+        return scene_anchor_view(self._wind_god_temple, "wind_phantom_rift")
+
+    @property
+    def _rift_nearby(self) -> dict:
+        """风神的幻影裂隙附近走位锚点。"""
+        return scene_anchor_view(self._wind_god_temple, "wind_phantom_rift_nearby")
+
+    @property
+    def _rift_region(self):
+        """由裂隙锚点坐标按 boss_rift.search_half 推导的找图区域。"""
+        coords = self._rift.get("coords")
+        if not coords:
+            return None
+        half = self._jiubing2["boss_rift"]["search_half"]
+        return derive_rift_region(coords, half)
 
     # ── 挂机循环钩子 ──────────────────────────────────────
 
@@ -147,18 +173,18 @@ class PaladinWindDragonTask(WindDragonTask):
     # ── 走位与开 boss ────────────────────────────────────
 
     def _walk_to_start(self):
-        """回到起始位置：小地图切视角 → 走到裂隙附近（npc.coords + walk_offset）。"""
-        npc = self._npc
-        if not npc:
-            logger.warning("未找到风龙场景配置（scenes.wind_dragon.npcs.wind_dragon），跳过走位")
+        """回到起始位置：小地图切视角 → 走到裂隙附近锚点。"""
+        nearby = self._rift_nearby
+        if not nearby:
+            logger.warning(
+                "未找到风神殿裂隙附近锚点（scenes.wind_god_temple.anchors.wind_phantom_rift_nearby），跳过走位"
+            )
             return
-        coords = npc["coords"]
-        offset = npc.get("walk_offset", [0, 0])
         self._reselect_hero()
         approach = self.cfg.get("approach", {})
         self.war3.move_to_minimap_point(
-            npc.get("mini_coords"),
-            [coords[0] + offset[0], coords[1] + offset[1]],
+            nearby.get("mini_coords"),
+            nearby["coords"],
             mode=approach.get("walk_mode", 1),
             wait_time=approach.get("walk_time", 5),
             stop_event=self._stop_event,
@@ -167,11 +193,10 @@ class PaladinWindDragonTask(WindDragonTask):
 
     def _find_rift(self):
         """在裂隙区域找裂隙图一次，命中返回右击坐标 (x, y)，未命中返回 None。"""
-        npc = self._npc
-        region = npc.get("boss_rift_coords")
+        region = self._rift_region
         if not region:
             return None
-        # 裂隙图为通用机制（jiubing2.yaml [boss_rift]），场景侧只配区域
+        # 裂隙图为通用机制（jiubing2.yaml [boss_rift]），检测区域由裂隙锚点坐标推导
         rift_cfg = self._jiubing2.get("boss_rift", {})
         image = rift_cfg.get("image", "rift.bmp")
         offset = rift_cfg.get("click_offset", [0, 0])
@@ -192,7 +217,7 @@ class PaladinWindDragonTask(WindDragonTask):
         玩家部分遮挡，固定点右击会落在玩家身上（右键只是移动指令，不触发开怪）。
         """
         if attempt > 1:
-            region = self._npc.get("boss_rift_coords")
+            region = self._rift_region
             if region:
                 cx = random.randint(region[0], region[2])
                 cy = random.randint(region[1], region[3])
@@ -212,8 +237,8 @@ class PaladinWindDragonTask(WindDragonTask):
         - boss_reopen_timeout：整个流程的总超时，超时仍见裂隙则放弃本轮
           （施法阶段复检会驱动下一轮重试）
         """
-        if not self._npc.get("boss_rift_coords"):
-            logger.warning("风龙场景未配置 boss_rift_coords，跳过开 boss")
+        if not self._rift_region:
+            logger.warning("风神殿场景未配置风神的幻影裂隙坐标，跳过开 boss")
             return
         find_deadline = time.monotonic() + self.boss_open_timeout
         deadline = time.monotonic() + self.boss_reopen_timeout

@@ -76,6 +76,33 @@ def win32_window_info(hwnd: int) -> dict:
     return info
 
 
+def win32_enum_window_handles(window_class: str, window_title: str = "") -> list[int]:
+    """用本进程 Win32 EnumWindows 精确枚举可见顶层窗口句柄。
+
+    大漠 EnumWindow + 逐句柄查询会走多轮 RPC；窗口认领只读枚举不需要 COM，
+    本地 Win32 枚举可把启动认领阶段的 IPC 开销降到一个数量级以下。
+    """
+    if not window_class:
+        return []
+    results = []
+    enum_proc_type = ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+
+    def _callback(hwnd, _lparam):
+        info = win32_window_info(hwnd)
+        if (
+            info.get("exists")
+            and info.get("visible")
+            and info.get("class") == window_class
+            and (not window_title or info.get("title") == window_title)
+        ):
+            results.append(int(hwnd))
+        return True
+
+    callback = enum_proc_type(_callback)
+    _user32.EnumWindows(callback, 0)
+    return results
+
+
 def scale_client_point(dm, hwnd: int, point, base_size) -> tuple[int, int]:
     """将基准客户区坐标缩放到窗口当前客户区。"""
     x1, y1, x2, y2 = dm.get_client_rect(hwnd)

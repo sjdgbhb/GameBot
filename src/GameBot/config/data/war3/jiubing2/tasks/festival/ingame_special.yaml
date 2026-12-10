@@ -7,19 +7,16 @@
 extends:
   - war3.jiubing2.tasks.reputation.daily_reputation  # 声望任务 + 米奈希尔/森之城场景闭包
   - war3.jiubing2.tasks.others.fishing # 钓鱼检测参数
-  - war3.jiubing2.scenes.kami_village # 卡米村钓鱼点导航闭包
 # 物品栏装备（本任务两段流程都需要：传送卷转场 + 鱼竿钓鱼）
 # [hero] 为浅合并，本文件的 inventory 整表覆盖继承值
-# slot: 格子编号 0~5 对应第 1~6 格；快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
+# slot: 格子编号 1~6（与游戏内物品栏快捷键一致）；快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 hero:
   inventory:
-    - slot: 0  # 米奈希尔钓鱼点转场
+    - slot: 1  # 米奈希尔钓鱼点转场
       item: 米奈希尔传送卷轴
-    - slot: 1  # 卡米村钓鱼点转场
-      item: 卡米村传送卷轴
-    - slot: 3  # 钓鱼用
+    - slot: 4  # 钓鱼用
       item: 鱼竿
-    - slot: 4  # 黑石城 → 森之城 / 森之城钓鱼点转场
+    - slot: 5  # 黑石城 → 森之城 / 森之城钓鱼点转场
       item: 远古森林外围入口传送卷轴
 this:
   name: 声望钓鱼
@@ -29,7 +26,7 @@ this:
       enabled: true
     fishing:
       enabled: true
-      selected: forest_city  # menethil / forest_city / kami_village
+      selected: forest_city  # menethil / forest_city
       # 钓鱼点只声明目的地；传送卷、场景内路线与传送边由导航图自动搜索路径。
       # 背包中必须放对应传送卷（见上方 hero.inventory），找不到路径会在任务启动前报错。
       spots:
@@ -39,9 +36,6 @@ this:
         - key: forest_city
           label: 森之城钓鱼点
           destination: forest_city.fishing_spot
-        - key: kami_village
-          label: 卡米村钓鱼点
-          destination: kami_village.fishing_spot
 # 钓鱼参数覆盖（绝对寻址：直接打到 tasks.others.fishing 节点）
 war3:
   jiubing2:

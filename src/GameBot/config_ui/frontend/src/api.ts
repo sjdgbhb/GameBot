@@ -58,7 +58,8 @@ export const api = {
   deleteRoute: (id: string) => req('DELETE', '/routes/' + encodeURIComponent(id)),
   forkRoute: (body: { source_id: string; id: string; name: string; profile_id?: number }) => req('POST', '/routes/fork', body),
   setProfileRoute: (profileId: number | string, routeId: string) => req('PUT', '/profiles/' + profileId + '/route', { route_id: routeId }),
-  launch: (profileId: number | string) => req('POST', '/launch', { profile_id: Number(profileId) }),
+  launch: (profileId: number | string, extraArgs: string[] = []) =>
+    req('POST', '/launch', { profile_id: Number(profileId), extra_args: extraArgs }),
   stop: (profileId: number | string) => req('POST', '/stop/' + profileId),
   clearClaimCache: () => req('POST', '/system/clear-claim-cache'),
 }

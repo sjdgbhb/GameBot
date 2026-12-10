@@ -31,6 +31,7 @@ _SNAPSHOT_TASKS = {
     "endless_single": "war3.jiubing2.tasks.endless.endless_single",
     "patrol_loot": "war3.jiubing2.tasks.others.patrol_loot",
     "fishing": "war3.jiubing2.tasks.others.fishing",
+    "fishing_planning": "war3.jiubing2.tasks.others.fishing_planning",
     "upgrade_stigmata": "war3.jiubing2.tasks.others.upgrade_stigmata",
     "paladin_wind_dragon": "war3.jiubing2.tasks.wind_dragon.paladin_wind_dragon",
     "wind_dragon": "war3.jiubing2.tasks.wind_dragon.wind_dragon",

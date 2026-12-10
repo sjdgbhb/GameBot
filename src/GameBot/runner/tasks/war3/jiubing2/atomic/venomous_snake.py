@@ -21,7 +21,7 @@ class VenomousSnakeTask(AtomicTaskBase):
 
     _task_label = "毒蛇"
     _walk_offset = [0, 0]
-    _task_grid_key = "venomous_snake_grid"
+    _skill_key = "venomous_snake"
     _npc_key = "kami_village.jephite"
 
     @property

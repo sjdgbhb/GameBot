@@ -235,8 +235,6 @@ class PatrolLootTask:
             self._interruptible_wait(remaining)
 
     def _navigate_to_point(self, pt: dict):
-        self.dm.key_press_char("F1")
-        self._interruptible_wait(self.war3_cfg["key_time"])
         wait_time = pt.get("time", 3)
         logger.info(f"目标位置：{pt['desc']}，等待时间：{wait_time}s")
         # 启动持续战斗检测线程，与移动等待并行，移动期间持续循环检测
@@ -485,14 +483,11 @@ class PatrolLootTask:
         hotkey = get_inventory_hotkey(self.hero_cfg, self._pickup_id)
         key_time = self.war3_cfg["key_time"]
 
-        # 先选中英雄，避免悬停识别物品时选中了其他单位
-        self.dm.key_press_char("F1")
-        self._interruptible_wait(key_time)
-        self.dm.key_press_char(hotkey)
-        self._interruptible_wait(key_time)
+        # 物品键经收口原语发出：内部确保英雄选中（悬停识别可能选中了其他单位）
+        self.war3.use_inventory_item(hotkey, self._stop_event)
         self.dm.move_to(cx, cy)
         self._interruptible_wait(key_time)
-        self.dm.left_click()
+        self.war3.left_click()
 
         unclickable_text = self.pickup_cfg.get("unclickable_text", "不可点击")
         storage_full_text = self.pickup_cfg.get("storage_full_text", "储物箱已满")

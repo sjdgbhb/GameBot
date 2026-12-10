@@ -37,18 +37,18 @@ HERO_CFG = {
         {"key": "R", "desc": "相位作战服", "target_type": "self"},
     ],
     "inventory_slots": [
-        {"slot": 0, "hotkey": "1"},
-        {"slot": 1, "hotkey": "2"},
-        {"slot": 2, "hotkey": "3"},
-        {"slot": 3, "hotkey": "4"},
-        {"slot": 4, "hotkey": "5"},
-        {"slot": 5, "hotkey": "6"},
+        {"slot": 1, "hotkey": "1"},
+        {"slot": 2, "hotkey": "2"},
+        {"slot": 3, "hotkey": "3"},
+        {"slot": 4, "hotkey": "4"},
+        {"slot": 5, "hotkey": "5"},
+        {"slot": 6, "hotkey": "6"},
     ],
     "inventory": [
-        {"slot": 0, "item_id": 1},
-        {"slot": 1, "item_id": 8},
-        {"slot": 4, "item_id": 9},
-        {"slot": 5, "item_id": 0},
+        {"slot": 1, "item_id": 1},
+        {"slot": 2, "item_id": 8},
+        {"slot": 5, "item_id": 9},
+        {"slot": 6, "item_id": 0},
     ],
 }
 
@@ -72,14 +72,14 @@ class TestGetInventoryHotkeys(unittest.TestCase):
 
     MULTI_HERO_CFG = {
         "inventory_slots": [
-            {"slot": 3, "hotkey": "4"},
-            {"slot": 4, "hotkey": "5"},
-            {"slot": 5, "hotkey": "6"},
+            {"slot": 4, "hotkey": "4"},
+            {"slot": 5, "hotkey": "5"},
+            {"slot": 6, "hotkey": "6"},
         ],
         "inventory": [
-            {"slot": 3, "item_id": 9},
             {"slot": 4, "item_id": 9},
-            {"slot": 5, "item_id": 0},
+            {"slot": 5, "item_id": 9},
+            {"slot": 6, "item_id": 0},
         ],
     }
 
@@ -99,22 +99,22 @@ class TestGetInventoryHotkeys(unittest.TestCase):
     def test_skip_items_without_hotkey(self):
         # 格子在 inventory_slots 中无 hotkey 时跳过
         cfg = {
-            "inventory_slots": [{"slot": 1, "hotkey": "5"}],
-            "inventory": [{"slot": 0, "item_id": 9}, {"slot": 1, "item_id": 9}],
+            "inventory_slots": [{"slot": 2, "hotkey": "5"}],
+            "inventory": [{"slot": 1, "item_id": 9}, {"slot": 2, "item_id": 9}],
         }
         self.assertEqual(get_inventory_hotkeys(cfg, 9), ["5"])
 
     def test_new_format_slot_lookup(self):
         # 新格式：通过 inventory_slots 查找 hotkey
         cfg = {
-            "inventory_slots": [{"slot": 2, "hotkey": "3"}],
-            "inventory": [{"slot": 2, "item_id": 9}],
+            "inventory_slots": [{"slot": 3, "hotkey": "3"}],
+            "inventory": [{"slot": 3, "item_id": 9}],
         }
         self.assertEqual(get_inventory_hotkeys(cfg, 9), ["3"])
 
     def test_new_format_no_slots_returns_empty(self):
         # 无 inventory_slots 时无快捷键可查（inventory 内联 hotkey 已废弃）
-        cfg = {"inventory": [{"slot": 0, "item_id": 9, "hotkey": "1"}]}
+        cfg = {"inventory": [{"slot": 1, "item_id": 9, "hotkey": "1"}]}
         self.assertEqual(get_inventory_hotkeys(cfg, 9), [])
 
 
@@ -172,12 +172,12 @@ class TestCombatHelperFeedPet(unittest.TestCase):
         """多格子宠物食物时，随机选一个快捷键。"""
         multi_hero_cfg = {
             "inventory_slots": [
-                {"slot": 3, "hotkey": "4"},
-                {"slot": 4, "hotkey": "5"},
+                {"slot": 4, "hotkey": "4"},
+                {"slot": 5, "hotkey": "5"},
             ],
             "inventory": [
-                {"slot": 3, "item_id": 9},
                 {"slot": 4, "item_id": 9},
+                {"slot": 5, "item_id": 9},
             ],
         }
         combat = CombatHelper(
@@ -203,13 +203,13 @@ class TestFishingRodHotkey(unittest.TestCase):
         from GameBot.config import resolve_item_names
         from GameBot.runner.tasks.war3.jiubing2.others.fishing import FishingTask
 
-        slots = [{"slot": i, "hotkey": hk} for i, hk in enumerate("qwerty")]
-        hero = {"inventory_slots": slots, "inventory": [{"slot": 3, "item": "鱼竿"}]}
+        slots = [{"slot": i + 1, "hotkey": hk} for i, hk in enumerate("qwerty")]
+        hero = {"inventory_slots": slots, "inventory": [{"slot": 4, "item": "鱼竿"}]}
         resolve_item_names(hero["inventory"], JIUBING2_ITEMS)
         cfg = with_items({"hero": hero})
         task = FishingTask(cfg, dm=MagicMock())
-        # 第 4 格 = slot 3（0-based）
-        self.assertEqual(task.fishing_hotkey, slots[3]["hotkey"])
+        # 第 4 格 = slot 4（1-based），hotkey 为映射表中 slot 4 对应键
+        self.assertEqual(task.fishing_hotkey, next(s["hotkey"] for s in slots if s["slot"] == 4))
 
 
 class TestPatrolLootItemLogic(unittest.TestCase):
@@ -386,8 +386,8 @@ class TestPatrolLootPickupLoop(unittest.TestCase):
         cfg = {
             "war3": {"jiubing2": {"tasks": {"others": {"patrol_loot": {}}}}, "key_time": 0.1},
             "hero": {
-                "inventory_slots": [{"slot": 5, "hotkey": "6"}],
-                "inventory": [{"slot": 5, "item_id": 0}],
+                "inventory_slots": [{"slot": 6, "hotkey": "6"}],
+                "inventory": [{"slot": 6, "item_id": 0}],
             },
             "chest": {},
             "item_text": {},
@@ -527,8 +527,8 @@ class TestPatrolLootPickupOne(unittest.TestCase):
         cfg = {
             "war3": {"jiubing2": {"tasks": {"others": {"patrol_loot": {}}}}, "key_time": 0.1},
             "hero": {
-                "inventory_slots": [{"slot": 5, "hotkey": "6"}],
-                "inventory": [{"slot": 5, "item_id": 0}],
+                "inventory_slots": [{"slot": 6, "hotkey": "6"}],
+                "inventory": [{"slot": 6, "item_id": 0}],
             },
             "pickup": {"unclickable_text": "不可点击", "storage_full_text": "储物箱已满", "result_timeout": 0.1},
         }
@@ -574,7 +574,8 @@ class TestPatrolLootPickupOne(unittest.TestCase):
         monitor = MagicMock()
         monitor.wait_for_any.return_value = None
         task._pickup_one(100, 200, monitor)
-        task.dm.key_press_char.assert_any_call("6")
+        # 物品键经输入层收口原语发出（内部确保英雄选中）
+        task.war3.use_inventory_item.assert_called_once_with("6", None)
 
 
 class TestPatrolLootHandleUnclickable(unittest.TestCase):

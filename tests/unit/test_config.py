@@ -371,7 +371,7 @@ class TestKkHotkeysReferenceEntity(TestConfigBase):
         """含 hero 的任务闭包合并 kk.hotkeys，但该实体不进 extends/任务视图。"""
         result = self.cfg.load_task("war3.jiubing2.tasks.others.fishing")
         slots = result["kk"]["hotkeys"]["inventory_slots"]
-        self.assertEqual(slots[0], {"slot": 0, "hotkey": "1"})
+        self.assertEqual(slots[0], {"slot": 1, "hotkey": "1"})
         self.assertNotIn("kk.hotkeys", result.get("_extends", {}))
         self.assertFalse(has_full_kk_platform(result))
         prov = self.cfg.get_provenance("war3.jiubing2.tasks.others.fishing")
@@ -395,7 +395,7 @@ extends:
 - war3.jiubing2.heroes.mk
 hero:
   inventory_slots:
-  - slot: 0
+  - slot: 1
     hotkey: Q
 this:
   name: 显式快捷键
@@ -403,11 +403,11 @@ this:
 """,
         )
         result = self.cfg.load_task("war3.jiubing2.tasks.others.explicit_slots")
-        self.assertEqual(result["hero"]["inventory_slots"], [{"slot": 0, "hotkey": "Q"}])
+        self.assertEqual(result["hero"]["inventory_slots"], [{"slot": 1, "hotkey": "Q"}])
 
     def test_user_patch_hotkeys_then_derives(self):
         """用户补丁先改写 kk.hotkeys.inventory_slots，再派生 hero.inventory_slots。"""
-        patched = [{"slot": 0, "hotkey": "Z"}, {"slot": 1, "hotkey": "X"}]
+        patched = [{"slot": 1, "hotkey": "Z"}, {"slot": 2, "hotkey": "X"}]
         patch = {
             "id": 1,
             "scope": "profile:1",

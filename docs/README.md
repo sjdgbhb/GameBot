@@ -20,6 +20,7 @@ docs/
 │   ├── driver.md          #   大漠驱动层（驱动抽象 / RPC 桥接 / 桥接子进程）
 │   ├── business.md        #   业务逻辑层（KK平台 / War3通用 / 九种兵器2）
 │   ├── tasks.md           #   任务编排层（基类 / 原子任务 / 各类任务）
+│   ├── planning.md        #   确定性规划层（目标/能力/计划/执行复核）
 │   ├── inference.md       #   推理模块（OCR / 宝箱检测 / 战斗状态）
 │   ├── config.md          #   配置系统（加载引擎 / 继承机制 / 配置文件）
 │   ├── config-ui.md       #   配置器（FastAPI 后端 + Vue 前端 + Electron 壳）

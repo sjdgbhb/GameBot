@@ -10,6 +10,9 @@ this:
   respawn_type: normal # 普通怪，刷新秒数取 respawn_time.normal
   reputation_per_run: 10  # 每次提交任务获得的声望
   npc_anchor: crystal_mining_leader # 任务NPC锚点（黑石城场景 anchors.crystal_mining_leader）
+  # 跨层任务：矿区一层/二层与黑石城不连通小地图直走，杀怪完成后不能步行回 NPC；
+  # navigate = 调导航器按导航图回程（米奈希尔卷 → 黑石城圈 → 步行至负责人），背包须带米奈希尔传送卷轴
+  return_mode: navigate
   description: 在黑石城接取水晶矿区任务，沿路线击杀目标怪物并回城提交。
   approach:
     walk_mode: 0

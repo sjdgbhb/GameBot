@@ -14,6 +14,7 @@ this:
     fishing_spot:
       name: 鱼点
       desc: 森之城钓鱼点
+      tags: [fishing_spot]  # 语义标签：规划能力可按标签发现鱼点，不再逐项写死锚点
       mini_coords: [138, 961]
       coords: [945, 462]
     menethil_waygate:
@@ -27,19 +28,16 @@ this:
       mini_coords: [230, 986]  # 小地图坐标
       coords: [936, 432] # npc坐标
       walk_offset: [0, 100] # 首轮行走目标偏移（y 加 100，避免直接走到 NPC 身上）
-      # 技能
-      beast_grid: [1, 1] # 技能面板中「迅猛野兽」任务的格子 [行, 列]（1-based）
-    # 德鲁伊大祭司：发布"黑魔"日常任务的 NPC
-    druid_high_priest:
-      name: 德鲁伊大祭司
-      desc: 森之城德鲁伊大祭司
-      mini_coords: [230, 986]  # 小地图坐标
-      coords: [1211, 498] # npc坐标
-      walk_offset: [0, 100] # 首轮行走目标偏移（与狄安娜一致，避免直接走到 NPC 身上）
-      black_magic_grid: [1, 1] # 技能面板中「黑魔」任务的格子 [行, 列]（1-based）
-  # -------------------------------- 边：传送 --------------------------------
-  # 森之城传送圈：从米奈希尔来的落点，也是回米奈希尔的出发圈（与 menethil.forest_waygate 互指）
-  # 边写触发方式/接近走法/传送耗时/目的地；圈的位置在同键锚点上
+      # 技能面板（统一结构：skills.<键>.grid/action）
+      skills:
+        swift_beast:
+          grid: [1, 1]  # 「迅猛野兽」任务格子 [行, 列]（1-based）
+          action: quest
+    ancient_forest_outskirts_p01:
+      name: ancient_forest_outskirts_p01
+      desc: 迅猛野兽所在位置（远古森林外围，即森之城所在区域）
+      mini_coords: [252, 818]
+      coords: [948, 387]
   edges:
     teleport:
       menethil_waygate:
@@ -57,6 +55,7 @@ this:
       menethil_waygate_to_diana:
         from: forest_city.menethil_waygate
         to: forest_city.diana
+        bidirectional: true
         time: 5  # 从传送圈走到可以接取任务的距离
         walk_mode: 2 # 0右键移动 / 1A+左键 / 2M+左键
       # 森之城传送圈 → 鱼点（组合任务统一先用远古森林外围入口传送卷重置位置，
@@ -64,5 +63,12 @@ this:
       menethil_waygate_to_fishing_spot:
         from: forest_city.menethil_waygate
         to: forest_city.fishing_spot
+        bidirectional: true
         time: 15  # 步行等待时间（秒）
+        walk_mode: 2
+      diana_to_fishing_spot:
+        from: forest_city.diana
+        to: forest_city.fishing_spot
+        bidirectional: true
+        time: 10  # 步行等待时间（秒）
         walk_mode: 2

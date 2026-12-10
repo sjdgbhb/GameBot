@@ -1,177 +1,173 @@
-# =============================================================================
-# 执行路线：无尽主线
-# 迁移自 tasks/endless/endless_single.yaml（路线实体化，见 openspec/changes/add-route-management）
-# =============================================================================
-extends: []  # 路线是纯数据实体，无依赖
+extends: []
 this:
   name: 无尽主线
   type: execution
-  # ------------------------------ 无尽地图路径点定义（按序执行） ------------------------------
+  scene: endless
   points:
     - desc: 3点（地图入口或初始位置到无尽刷怪循环起点）
-      mini_coords: [302, 897]
-      coords: [1482, 439]
+      anchor: endless.endless_main_p01
+      offset: [0, 0]
+      walk_mode: 0
       time: 3
       entrance_to_start_time: 30
-      walk_mode: 0
       actions:
         - type: skill
           skill: 相位作战服
     - desc: 4点位置
-      mini_coords: [272, 962]
-      coords: [1802, 291]
-      time: 8
+      anchor: endless.endless_main_p02
+      offset: [0, 0]
       walk_mode: 2
+      time: 8
     - desc: 5点
-      mini_coords: [272, 962]
-      coords: [1401, 684]
-      time: 8
+      anchor: endless.endless_main_p03
+      offset: [0, 0]
       walk_mode: 1
+      time: 8
     - desc: 5点坡道附近
-      mini_coords: [239, 920]
-      coords: [1357, 641]
+      anchor: endless.endless_main_p04
+      offset: [0, 0]
+      walk_mode: 1
       time: 6
-      walk_mode: 1
     - desc: 5点坡道下方靠地图中间墙边
-      mini_coords: [239, 920]
-      coords: [827, 534]
-      time: 8
+      anchor: endless.endless_main_p05
+      offset: [0, 0]
       walk_mode: 1
+      time: 8
       actions:
         - type: item
           item: 血瓶
     - desc: 5点坡道下方靠地图中间高台
-      mini_coords: [239, 920]
-      coords: [833, 243]
-      time: 4
+      anchor: endless.endless_main_p06
+      offset: [0, 0]
       walk_mode: 0
+      time: 4
       actions:
         - type: skill
           skill: 舰队信标
-          target_coords: [882, 149]
+          target_anchor: endless.endless_main_p06_target1
+          offset: [0, 0]
         - type: skill
           skill: 相位作战服
     - desc: 5点坡道下方靠地图下方
-      mini_coords: [272, 962]
-      coords: [435, 422]
-      time: 9
+      anchor: endless.endless_main_p07
+      offset: [0, 0]
       walk_mode: 1
+      time: 9
       actions:
         - type: item
           item: 血瓶
     - desc: 6点
-      mini_coords: [103, 941]
-      coords: [1700, 716]
-      time: 6
+      anchor: endless.endless_main_p08
+      offset: [0, 0]
       walk_mode: 1
+      time: 6
     - desc: 6点（向上移动到地图中间坡道下）
-      mini_coords: [103, 941]
-      coords: [1244, 336]
-      time: 15
+      anchor: endless.endless_main_p09
+      offset: [0, 0]
       walk_mode: 2
+      time: 15
       actions:
         - type: skill
           skill: 舰队信标
-          target_coords: [1138, 285]
+          target_anchor: endless.endless_main_p09_target1
+          offset: [0, 0]
         - type: skill
           skill: 相位作战服
     - desc: 6点半（坡道下）
-      mini_coords: [103, 941]
-      coords: [1340, 763]
-      time: 3
+      anchor: endless.endless_main_p10
+      offset: [0, 0]
       walk_mode: 0
+      time: 3
     - desc: 8点
-      mini_coords: [103, 941]
-      coords: [20, 582]
-      time: 12
+      anchor: endless.endless_main_p11
+      offset: [0, 0]
       walk_mode: 2
+      time: 12
       actions:
         - type: item
           item: 血瓶
     - desc: 10点（石笋下坡处）的中途，大概还在高台上
-      mini_coords: [93, 874]
-      coords: [696, 196]
-      time: 9
+      anchor: endless.endless_main_p12
+      offset: [0, 0]
       walk_mode: 2
+      time: 9
       actions:
         - type: skill
           skill: 相位作战服
     - desc: 10点（石笋下坡处）
-      mini_coords: [93, 874]
-      coords: [696, 196]
-      time: 12
+      anchor: endless.endless_main_p12
+      offset: [0, 0]
       walk_mode: 2
+      time: 12
       actions:
         - type: item
           item: 血瓶
     - desc: 中间上方台阶处（去往12点位置方向）
-      mini_coords: [93, 874]
-      coords: [1450, 450]
-      time: 8
+      anchor: endless.endless_main_p14
+      offset: [0, 0]
       walk_mode: 2
+      time: 8
       actions:
         - type: skill
           skill: 舰队信标
-          target_coords: [1631, 595]
+          target_anchor: endless.endless_main_p14_target1
+          offset: [0, 0]
     - desc: 12点石笋
-      mini_coords: [281, 845]
-      coords: [718, 459]
-      time: 12
+      anchor: endless.endless_main_p15
+      offset: [0, 0]
       walk_mode: 2
+      time: 12
       actions:
         - type: skill
           skill: 相位作战服
     - desc: 12点门
-      mini_coords: [281, 845]
-      coords: [479, 111]
+      anchor: endless.endless_main_p16
+      offset: [0, 0]
+      walk_mode: 2
       time: 5
-      walk_mode: 2
     - desc: 1点
-      mini_coords: [281, 845]
-      coords: [1548, 202]
-      time: 6
+      anchor: endless.endless_main_p17
+      offset: [0, 0]
       walk_mode: 2
+      time: 6
     - desc: 1点下方桥上
-      mini_coords: [281, 845]
-      coords: [1210, 534]
-      time: 6
+      anchor: endless.endless_main_p18
+      offset: [0, 0]
       walk_mode: 1
+      time: 6
     - desc: boss右侧第一台阶平台附近
-      mini_coords: [150, 897]
-      coords: [1656, 370]
-      time: 14
+      anchor: endless.endless_main_p19
+      offset: [0, 0]
       walk_mode: 2
+      time: 14
       actions:
         - type: item
           item: 水晶（黄）
         - type: msg
           content: -del
     - desc: 技能施放位置（下台阶，boss右侧）
-      mini_coords: [150, 897]
-      coords: [1340, 370]
-      time: 1.5
+      anchor: endless.endless_main_p20
+      offset: [0, 0]
       walk_mode: 0
+      time: 1.5
       actions:
         - type: skill
           skill: 轨道炮
-          target_coords: [1160, 550]
+          target_anchor: endless.endless_main_p20_target1
+          offset: [0, 0]
         - type: skill
           skill: 舰队信标
-          target_coords: [1160, 550]
+          target_anchor: endless.endless_main_p20_target1
+          offset: [0, 0]
         - type: skill
           skill: 相位作战服
         - type: item
           item: 跳刀
-          coords: [1660, 360]
-    # [[war3.jiubing2.tasks.endless.endless_single.points]]
-    # desc = "boss右侧第二台阶（离的太远boss可能脱战）"
-    # mini_coords = [302,897]
-    # coords = [415,435]
-    # time = 5
-    # walk_mode = 0
+          anchor: endless.endless_main_p20_action4
+          offset: [0, 0]
     - desc: 3点（无尽刷怪循环起点）
-      mini_coords: [302, 897]
-      coords: [1482, 439]
+      anchor: endless.endless_main_p01
+      offset: [0, 0]
+      walk_mode: 0
       time: 8
       entrance_to_start_time: 30
-      walk_mode: 0

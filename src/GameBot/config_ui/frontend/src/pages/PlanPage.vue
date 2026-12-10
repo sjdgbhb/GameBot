@@ -226,6 +226,18 @@
               </div>
             </template>
 
+            <!-- fishing_planning（钓鱼规划）：次数目标由 planning.yaml 管理，常用配置只开放账号 -->
+            <template v-else-if="ptype === 'fishing_planning'">
+              <div class="form-grid">
+                <div class="grid-cell">
+                  <FormLabel class="g-label" text="玩家名" hint="平台上的玩家昵称（在房间里看到的自己的名字）" />
+                  <div class="g-ctrl">
+                    <n-select v-model:value="store.fishingForm.account" :options="store.accountOptions" size="medium" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <!-- wind_dragon（圣骑士风龙）：响应式轮询任务，技能列表在动作配置卡编辑 -->
             <template v-else-if="ptype === 'wind_dragon'">
               <div class="form-grid">
@@ -439,12 +451,12 @@
                 <div class="inv-grid">
                   <template v-for="s in store.invSlots" :key="s.slot">
                     <!-- 第6格（拾取）固定不可配置：不弹选择器，视觉弱化 -->
-                    <div v-if="s.slot === 5" class="slot fixed" title="不可编辑">
+                    <div v-if="s.slot === 6" class="slot fixed" title="不可编辑">
                       <div
                         class="slot-box"
                         :style="s.item ? { background: catalogOf(s.item)?.bg, color: catalogOf(s.item)?.color } : {}"
                       >
-                        <span class="slot-key">{{ s.slot + 1 }}</span>
+                        <span class="slot-key">{{ s.slot }}</span>
                         <template v-if="s.item">{{ catalogOf(s.item)?.char }}</template>
                       </div>
                       <div class="slot-name">{{ catalogOf(s.item)?.name ?? '空' }}</div>
@@ -461,7 +473,7 @@
                             class="slot-box"
                             :style="s.item ? { background: catalogOf(s.item)?.bg, color: catalogOf(s.item)?.color } : {}"
                           >
-                            <span class="slot-key">{{ s.slot + 1 }}</span>
+                            <span class="slot-key">{{ s.slot }}</span>
                             <template v-if="s.item">{{ catalogOf(s.item)?.char }}</template>
                             <template v-else><span class="slot-plus">+</span></template>
                           </div>
@@ -840,8 +852,8 @@
             <template v-else-if="ptype === 'patrol'">
             </template>
 
-            <!-- fishing：清理附近概率 + 地图难度 -->
-            <template v-else-if="ptype === 'fishing'">
+            <!-- fishing / fishing_planning：清理附近概率 -->
+            <template v-else-if="ptype === 'fishing' || ptype === 'fishing_planning'">
               <div class="form-row">
                 <FormLabel class="f-label" text="清理地面" hint="数字越大清理越频繁（0~1），0=不清理" />
                 <div class="f-ctrl">
@@ -1101,6 +1113,21 @@
       </div>
     </div>
 
+    <n-modal v-model:show="showLaunchOptions" preset="card" title="启动钓鱼规划" style="width: 460px" :bordered="false">
+      <div class="launch-options">
+        <n-checkbox v-model:checked="launchAtFishingSpot">英雄已经在鱼点</n-checkbox>
+        <div class="launch-option-hint">
+          勾选后不再自动寻路或使用传送卷轴，直接从当前位置开始抛竿；不勾选则按配置的默认起点补齐移动步骤。
+        </div>
+      </div>
+      <template #footer>
+        <div class="rename-footer">
+          <n-button @click="showLaunchOptions = false">取消</n-button>
+          <n-button type="primary" :loading="runActionBusy" @click="confirmLaunch">启动</n-button>
+        </div>
+      </template>
+    </n-modal>
+
     <n-modal v-model:show="showRename" preset="card" title="重命名任务" style="width: 420px" :bordered="false">
       <n-input
         v-model:value="renameValue"
@@ -1122,7 +1149,7 @@
 </template>
 
 <script setup lang="ts">
-import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, NModal, useDialog, useMessage } from 'naive-ui'
+import { NCard, NButton, NIcon, NSelect, NInputNumber, NInput, NPopconfirm, NPopover, NTooltip, NSwitch, NDatePicker, NModal, NCheckbox, useDialog, useMessage } from 'naive-ui'
 import ChevronToggle from '../components/ChevronToggle.vue'
 import { Play as PlayIcon, Close as CloseIcon, Add as AddIcon, HelpCircleOutline as HintIcon, CreateOutline as EditIcon } from '@vicons/ionicons5'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
@@ -1223,11 +1250,12 @@ const ROUTE_SELECT_TYPES = new Set(['endless', 'endless_single', 'patrol', 'stig
 // 英雄无关任务：不依赖英雄与技能配置，英雄卡只显示说明
 const HERO_FREE_TYPES = new Set(['game_count', 'timed_quit', 'stigmata'])
 // 物品栏可能仍需配置、但技能池无意义的任务
-const SKILL_FREE_TYPES = new Set(['fishing'])
+const SKILL_FREE_TYPES = new Set(['fishing', 'fishing_planning'])
 // 其他配置可见类型：无任何开放字段的类型整卡不显示（刷装备当前无其他配置项）
-const ADV_VISIBLE = new Set(['endless', 'endless_single', 'fishing', 'stigmata', 'wind_dragon', 'game_count', 'timed_quit', 'ingame_special', 'reputation', 'personal'])
+const ADV_VISIBLE = new Set(['endless', 'endless_single', 'fishing', 'fishing_planning', 'stigmata', 'wind_dragon', 'game_count', 'timed_quit', 'ingame_special', 'reputation', 'personal'])
 const heroFreeNote = computed(() => ({
   fishing: '钓鱼不依赖英雄与技能配置，角色在岸边自动抛竿收杆即可。',
+  fishing_planning: '钓鱼规划不依赖英雄与技能配置，物品栏只需保证鱼竿和自动寻路所需旅行物品。',
   game_count: '刷局数不依赖英雄与技能配置，开局挂机到时长即可。',
   timed_quit: '定时退出不依赖英雄与技能配置，到点退出 war3 回 KK 房间。',
   patrol: '巡逻拾荒不依赖英雄与技能配置，按预设路线巡走拾取即可。'
@@ -1245,6 +1273,7 @@ const usageText = computed(() => ({
   endless_single: '手动开局、读档、学好技能，把英雄走到3点石笋位置后启动。脚本只管局内刷怪循环：按路线走位放技能，逐层刷到结束层。圣痕/神碎/卡牌开局前手动装好。',
   patrol: '英雄在巡逻路线起点附近启动（局内）。按预设路线巡走打怪拾取目标装备，集齐数量后进入仅喂宠物模式挂机。不配英雄技能则全程平A。',
   fishing: '英雄站在鱼点旁、物品栏带好鱼竿启动（局内）。自动抛竿收杆：填充到三角形立刻收竿即成功。',
+  fishing_planning: '物品栏带好鱼竿和传送卷轴后启动（局内）。启动时可确认“英雄已经在鱼点”跳过自动寻路；未确认则从默认起点自动寻路到鱼点，达到规划次数后停止。',
   stigmata: '英雄在机会任务NPC附近启动（局内）。自动完成机会任务，走路线到圣痕NPC强化圣痕后返回该任务NPC。',
   wind_dragon: '局内开启BOSS后启动。按技能优先级轮询：就绪即放，无技能就绪时按间隔空转，BOSS死亡自动重开。',
   game_count: '创建好自己的密码房后启动。自动开局→选难度→挂机到时长→退局循环，挂满时长才算有效局。',
@@ -1345,7 +1374,7 @@ function slotOptions(key: SkillSlotKey) {
   }
   return opts
 }
-const TYPE_LABELS: Record<string, string> = { endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '声望+钓鱼', reputation: '每日声望', personal: '个人成就' }
+const TYPE_LABELS: Record<string, string> = { endless: '多局无尽', endless_single: '局内无尽', patrol: '刷装备', fishing: '钓鱼', fishing_planning: '钓鱼规划', stigmata: '圣痕强化', wind_dragon: '圣骑士风龙', game_count: '刷局数', timed_quit: '定时退出', ingame_special: '声望+钓鱼', reputation: '每日声望', personal: '个人成就' }
 const typeLabel = computed(() => store.activeTaskName || TYPE_LABELS[ptype.value] || ptype.value)
 
 const activePlan = computed(() => {
@@ -1361,6 +1390,9 @@ const activeTaskKey = computed(() => store.planContexts[store.activePlanId]?.tas
 const isPaladinWindDragon = computed(() => activeTaskKey.value === 'wind_dragon.paladin_wind_dragon')
 const activeProtected = computed(() => isProtectedAccount(activePlanAccount.value))
 const activeRunning = computed(() => !!activePlan.value?.running)
+const isFishingPlanning = computed(() => activeTaskKey.value === 'others.fishing_planning')
+const showLaunchOptions = ref(false)
+const launchAtFishingSpot = ref(false)
 // 标题中的玩家名与侧栏统一：账号专属色
 const ownerColor = computed(() => {
   const color = store.accounts.find(a => a.nickname === activePlanAccount.value)?.color
@@ -1429,7 +1461,7 @@ const loadSaveInvalid = computed(() =>
 )
 // 钓鱼鱼竿校验：物品栏必须带鱼竿（无竿无法抛竿）
 const fishingRodMissing = computed(() =>
-  ptype.value === 'fishing' && !store.invSlots.some(s => s.item === 'fishing_rod')
+  (ptype.value === 'fishing' || ptype.value === 'fishing_planning') && !store.invSlots.some(s => s.item === 'fishing_rod')
 )
 // 退出时间校验：定时退出必填
 const quitTimeInvalid = computed(() => ptype.value === 'timed_quit' && store.timedQuitForm.quit_time == null)
@@ -1506,34 +1538,37 @@ async function onSave() {
     message.error('保存失败：' + (e?.message ?? e), { duration: 6000 })
   }
 }
-// 启动脚本：有未保存修改时先自动保存再启动（mock：置运行标记）
-async function onStart() {
-  if (runActionBusy.value || activeProtected.value) return
+// 启动脚本：有未保存修改时先自动保存再启动
+function validateBeforeLaunch(): boolean {
   // 启动前同样守校验底线：无效配置不启动也不自动保存
   if (equipInvalid.value) {
     message.error('目标装备存在未填写装备名的行，请补全或删除后再启动！')
-    return
+    return false
   }
   if (levelError.value || levelErrorSingle.value) {
     message.error('层数范围无效：起始层不能大于结束层！')
-    return
+    return false
   }
   if (loadSaveInvalid.value) {
     message.error('读档代码无效：必填且须以 -load 开头！')
-    return
+    return false
   }
   if (quitTimeInvalid.value) {
     message.error('退出时间必填！')
-    return
+    return false
   }
   if (fishingRodMissing.value) {
     message.error('物品栏未携带鱼竿，无法钓鱼！')
-    return
+    return false
   }
   if (routeMissingDeps.value.length) {
     message.error(`路线动作依赖未满足——${routeMissingDeps.value.join('；')}，补齐后才能启动！`, { duration: 6000 })
-    return
+    return false
   }
+  return true
+}
+
+async function startActiveWithArgs(extraArgs: string[]) {
   runActionBusy.value = true
   try {
     if (store.dirty) {
@@ -1546,7 +1581,7 @@ async function onStart() {
       }
     }
     try {
-      await store.launchActive()
+      await store.launchActive(extraArgs)
       message.success('已启动')
     } catch (e: any) {
       message.error('启动失败：' + (e?.message ?? e), { duration: 6000 })
@@ -1554,6 +1589,23 @@ async function onStart() {
   } finally {
     runActionBusy.value = false
   }
+}
+
+async function onStart() {
+  if (runActionBusy.value || activeProtected.value) return
+  if (!validateBeforeLaunch()) return
+  if (isFishingPlanning.value) {
+    launchAtFishingSpot.value = false
+    showLaunchOptions.value = true
+    return
+  }
+  await startActiveWithArgs([])
+}
+
+async function confirmLaunch() {
+  if (runActionBusy.value) return
+  showLaunchOptions.value = false
+  await startActiveWithArgs(launchAtFishingSpot.value ? ['--at-tag', 'fishing_spot'] : [])
 }
 async function onStop() {
   if (runActionBusy.value) return
@@ -1897,7 +1949,7 @@ function actionLabel(act: RouteAction): string {
     const name = store.itemCatalog.find(i => i.key === act.item)?.name ?? act.item ?? ''
     // 动态显示该物品在物品栏配置所在格子的快捷键——脚本运行时即按此键
     const slot = store.invSlots.find(s => s.item === act.item)?.slot
-    return slot != null ? `${name}（按${slot + 1}）` : name
+    return slot != null ? `${name}（按${slot}）` : name
   }
   return act.content ?? ''
 }
@@ -1908,7 +1960,7 @@ function actionTitle(act: RouteAction): string {
   if (c) parts.push(`目标坐标 ${c[0]}, ${c[1]}`)
   if (act.type === 'item' && act.item) {
     const slot = store.invSlots.find(s => s.item === act.item)?.slot
-    parts.push(slot != null ? `物品在 ${slot + 1} 号格，运行时按快捷键 ${slot + 1}` : '物品未在物品栏配置，运行时无法使用')
+    parts.push(slot != null ? `物品在 ${slot} 号格，运行时按快捷键 ${slot}` : '物品未在物品栏配置，运行时无法使用')
   }
   return parts.join('；')
 }
@@ -2027,6 +2079,8 @@ function confirmAddAction(index: number) {
 .rename-btn:hover { color: #e8a33d; background: rgba(232,163,61,.1); }
 .head-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; min-width: 0; }
 .rename-footer { display: flex; justify-content: flex-end; gap: 10px; }
+.launch-options { display: flex; flex-direction: column; gap: 8px; padding: 2px 0; }
+.launch-option-hint { color: #8a8478; font-size: 12px; line-height: 1.6; padding-left: 24px; }
 .title-owner { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usage-info { flex: none; margin-right: 2px; }
 .btn-tooltip-wrap { display: inline-flex; }

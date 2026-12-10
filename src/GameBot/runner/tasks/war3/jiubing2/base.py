@@ -17,7 +17,7 @@ from GameBot.config import ConfigurationError, get_task_view, resolve_bind_cfg
 from GameBot.inference import get_inference_client
 from GameBot.runner import create_dm_client
 from GameBot.runner.business.war3 import TextMonitor, War3Business
-from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI, NearbyCleaner
+from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI, NearbyCleaner, SceneNavigator
 from GameBot.runner.tasks.war3.jiubing2.atomic import ATOMIC_TASK_REGISTRY
 from GameBot.runner.tasks.war3.jiubing2.atomic.state import AtomicTaskState, TaskPopupInspector
 from GameBot.runner.tasks.war3.jiubing2.route_composition import compose_atomic_route_points
@@ -27,6 +27,31 @@ from GameBot.utils.exception_handler import DmError
 # 原子任务中预期可能发生的运行时异常（如 COM 调用失败、OCR 超时等），
 # 捕获后记为失败并继续下一轮；编程错误（KeyError/TypeError 等）不在此列，直接抛出
 _ATOMIC_RETRYABLE_EXC = (DmError, RuntimeError, TimeoutError, OSError)
+
+
+class _AnyEvent:
+    def __init__(self, *events):
+        self._events = [e for e in events if e is not None]
+
+    def is_set(self) -> bool:
+        return any(e.is_set() for e in self._events)
+
+    def wait(self, timeout: float = None) -> bool:
+        if not self._events:
+            if timeout is not None:
+                time.sleep(timeout)
+            return False
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            if self.is_set():
+                return True
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                time.sleep(min(0.1, remaining))
+            else:
+                time.sleep(0.1)
 
 
 def _atomic_respawn_seconds(full_cfg: dict, atomic_cfg: dict) -> float:
@@ -104,6 +129,8 @@ class AtomicLoopTask:
         self.war3.task_name = task_name
         self.ui = GameUI(self.dm, war3_cfg, hero_cfg, cfg, self.war3)
         self.combat = CombatHelper(self.dm, war3_cfg, hero_cfg, cfg, self.war3)
+        # 场景导航器：跨层原子任务（return_mode=navigate）回程交任务用；构造无副作用
+        self.navigator = SceneNavigator(self.dm, war3_cfg, hero_cfg, cfg, self.war3, self.ui)
         self.war3_cfg = war3_cfg
 
         # 概率清理英雄附近物品（开关 + 概率由配置控制，<=0 表示禁用）
@@ -302,6 +329,7 @@ class AtomicLoopTask:
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
             state=self._atomic_state,
+            navigator=self.navigator,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -358,6 +386,7 @@ class ReputationTask(AtomicLoopTask):
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
             state=self._atomic_state,
+            navigator=self.navigator,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -656,6 +685,7 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 walk_time=walk_time,
                 nearby_cleaner=self.nearby_cleaner,
                 state=state,
+                navigator=self.navigator,
             )
             candidates.append((key, task))
             npc_key = task._npc_key
@@ -704,8 +734,6 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         offset = npc.get("walk_offset", [0, 0])
         walk_time = group[0][1]
 
-        self.dm.key_press_char("F1")
-        time.sleep(gt)
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],
@@ -716,25 +744,39 @@ class MultiAtomicLoopTask(AtomicLoopTask):
 
         self.dm.move_to(*coords)
         time.sleep(gt)
-        self.dm.left_click()
+        self.war3.left_click()
         time.sleep(self.war3_cfg["small_window_response_time"])
 
         for task, _ in group:
-            grid = npc.get(task._task_grid_key, [1, 1])
+            entry = (npc.get("skills") or {}).get(task._skill_key) or {}
+            grid = entry.get("grid", [1, 1])
             sx, sy = self.ui.get_skill_coords(grid[0], grid[1])
             self.dm.move_to(sx, sy)
             time.sleep(gt)
-            self.dm.left_click()
+            self.war3.left_click()
             time.sleep(gt)
 
     # ── 组合路线阶段 ──────────────────────────────────────
 
-    def _run_shared_route(self, route_keys: list, monitor, hwnd):
-        """按本轮需执行任务动态组合原子路线。
+    @staticmethod
+    def _single_route_key(route_keys: list):
+        """本轮杀怪路线只对应一个原子任务时返回其 key；否则返回 None。"""
+        keys = list(dict.fromkeys(route_keys))
+        return keys[0] if len(keys) == 1 else None
 
-        通用完成文本无法区分具体任务，因此组合路线不用它中断行走；完成与提交结果
-        统一在提交阶段用 -rw 按任务名验证。
-        """
+    def _completion_watch_for_single_route_task(self, route_keys: list, monitor):
+        """只有一个活跃原子任务时注册完成提示监测；多任务共享路线无法归属通用提示，保持保守 hard wait。"""
+        if monitor is None or self._single_route_key(route_keys) is None:
+            return None
+        complete_text = (
+            self.full_cfg.get("war3", {}).get("jiubing2", {}).get("atomic_task", {}).get("complete_text", "")
+        )
+        if not complete_text:
+            return None
+        return monitor.watch(complete_text)
+
+    def _run_shared_route(self, route_keys: list, monitor, hwnd):
+        """按本轮需执行任务动态组合原子路线。"""
         route_segments = self._route_segments()
         if not route_segments:
             logger.error(f"{self.task_name}：未配置 route_segments，无法按配置组合杀怪路线")
@@ -744,27 +786,94 @@ class MultiAtomicLoopTask(AtomicLoopTask):
             logger.error("本轮任务无可组合路线，无法执行杀怪路线")
             return
 
-        gt = self.war3_cfg["general_time"]
-        for pt in points:
-            if self.nearby_cleaner is not None:
-                self.nearby_cleaner.tick()
+        single_key = self._single_route_key(route_keys)
+        return_mode = self._atomic_cfg(single_key).get("return_mode") if single_key else None
+        final_is_npc_return = single_key is not None and return_mode != "navigate"
+        complete_event = self._completion_watch_for_single_route_task(route_keys, monitor)
+        combined_event = _AnyEvent(complete_event, self._stop_event) if complete_event is not None else self._stop_event
+        final_return_executed = False
+        last_index = len(points) - 1
+        try:
+            for index, pt in enumerate(points):
+                if complete_event is not None and complete_event.is_set():
+                    logger.info("检测到任务完成提示，中断剩余杀怪路线，进入提交阶段")
+                    break
+                if self.nearby_cleaner is not None:
+                    self.nearby_cleaner.tick()
 
-            logger.info(f"走到：{pt['desc']}，预计 {pt['time']}s")
-            self.dm.key_press_char("F1")
-            time.sleep(gt)
-            interval_start = pt.get("interval_start") or []
-            self.war3.move_to_minimap_point(
-                pt["mini_coords"],
-                pt["coords"],
-                mode=pt.get("walk_mode", 1),
-                wait_time=pt.get("time", 5),
-                stop_event=self._stop_event,
-            )
-            if interval_start:
-                # 点位 hard wait 完成后才记录；该时间是真实击杀完成时间的保守上界。
-                now = time.time()
-                for key in interval_start:
-                    self._state(key).interval_start_at = now
+                logger.info(f"走到：{pt['desc']}，预计 {pt['time']}s")
+                interval_start = pt.get("interval_start") or []
+                # 同场景路线的末点是回 NPC 提交走段，不用完成事件中断；
+                # 否则完成提示在回程中出现时会打断回程，反而到不了 NPC。
+                point_stop_event = self._stop_event if final_is_npc_return and index == last_index else combined_event
+                try:
+                    self.war3.move_to_minimap_point(
+                        pt["mini_coords"],
+                        pt["coords"],
+                        mode=pt.get("walk_mode", 1),
+                        wait_time=pt.get("time", 5),
+                        stop_event=point_stop_event,
+                    )
+                except StopTaskError:
+                    if self._stop_event is not None and self._stop_event.is_set():
+                        raise
+                    if complete_event is None or not complete_event.is_set():
+                        raise
+                    if interval_start:
+                        now = time.time()
+                        for key in interval_start:
+                            self._state(key).interval_start_at = now
+                    logger.info("检测到任务完成提示，提前结束杀怪点等待")
+                    break
+                if final_is_npc_return and index == last_index:
+                    final_return_executed = True
+                if interval_start:
+                    # 点位 hard wait 完成后才记录；该时间是真实击杀完成时间的保守上界。
+                    now = time.time()
+                    for key in interval_start:
+                        self._state(key).interval_start_at = now
+
+            # 完成提示只用于提前结束杀怪等待；英雄此时通常还在杀怪点，
+            # 必须先按任务回程语义到 NPC 附近，后续提交阶段的短 walk_time 只是到位微调。
+            if complete_event is not None and complete_event.is_set():
+                if return_mode == "navigate":
+                    self._navigate_back_to_npc_for_task(single_key)
+                elif final_is_npc_return and not final_return_executed:
+                    self._walk_final_return_point(points[-1])
+        finally:
+            if complete_event is not None:
+                monitor.unwatch(complete_event)
+
+    def _walk_final_return_point(self, pt: dict):
+        """完成事件提前中断杀怪后，按路线末点完整走回 NPC 附近。"""
+        logger.info(f"任务完成，按路线末点返回 NPC 附近提交：{pt.get('desc')}")
+        self.war3.move_to_minimap_point(
+            pt["mini_coords"],
+            pt["coords"],
+            mode=pt.get("walk_mode", 1),
+            wait_time=pt.get("time", 5),
+            stop_event=self._stop_event,
+        )
+
+    def _navigate_back_to_npc_for_task(self, key: str):
+        """完成事件提前中断跨层杀怪后，用导航器回任务 NPC。"""
+        task_cls = ATOMIC_TASK_REGISTRY.get(key)
+        if task_cls is None:
+            raise RuntimeError(f"未注册的原子任务：{key}")
+        spec = next((item for item in self._atomic_specs() if item.get("key") == key), {})
+        task = task_cls(
+            self.dm,
+            self.war3,
+            self.ui,
+            self.combat,
+            self._atomic_cfg(key),
+            walk_time=spec.get("walk_time", 5),
+            nearby_cleaner=None,
+            state=self._state(key),
+            navigator=self.navigator,
+        )
+        task._stop_event = self._stop_event
+        task._navigate_back_to_npc()
 
     # ── 提交阶段 ──────────────────────────────────────────
 
@@ -794,7 +903,9 @@ class MultiAtomicLoopTask(AtomicLoopTask):
                 walk_time=walk_time,
                 nearby_cleaner=None,
                 state=self._state(key),
+                navigator=self.navigator,
             )
+            task._stop_event = self._stop_event
             npc_key = task._npc_key
             if npc_key not in npc_groups:
                 npc_groups[npc_key] = (task, walk_time)
@@ -834,12 +945,13 @@ class MultiAtomicLoopTask(AtomicLoopTask):
         return submitted
 
     def _walk_to_npc(self, atomic_task, walk_time: float):
-        """走到原子任务的 NPC 附近（用于提交）。"""
+        """走到原子任务的 NPC 附近（用于提交）；跨层任务按导航图回程。"""
+        if atomic_task.cfg.get("return_mode") == "navigate":
+            atomic_task._walk_to_npc()
+            return
         npc = atomic_task._npc
         coords = npc["coords"]
         offset = npc.get("walk_offset", [0, 0])
-        self.dm.key_press_char("F1")
-        time.sleep(self.war3_cfg["general_time"])
         self.war3.move_to_minimap_point(
             npc["mini_coords"],
             [coords[0] + offset[0], coords[1] + offset[1]],

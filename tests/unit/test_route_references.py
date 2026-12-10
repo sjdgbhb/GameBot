@@ -25,21 +25,23 @@ pytestmark = [pytest.mark.unit, pytest.mark.config]
 BASE_CHAIN = {
     "base.yaml": "extends: []\nthis:\n  paths:\n    log_path: logs\n",
     "war3/war3.yaml": "extends:\n- base\nthis:\n  window_class: War3Class\n",
-    "war3/jiubing2/jiubing2.yaml": "extends:\n- war3\nthis:\n  game:\n    load_war3_time: 33\n",
+    "war3/jiubing2/jiubing2.yaml": "extends:\n- war3\nthis:\n  game:\n    load_war3_time: 33\n  items:\n  - id: 0\n    key: pickup\n    name: 拾取\n    cd: 0\n  layers:\n    ingame:\n      name: 局内\n  scenes:\n    test_scene:\n      name: 测试场景\n      layer: ingame\n      anchors:\n        p1:\n          name: 点一\n          mini_coords: [1, 2]\n          coords: [3, 4]\n        p2:\n          name: 点二\n          mini_coords: [5, 6]\n          coords: [7, 8]\n        p3:\n          name: 点三\n          mini_coords: [9, 9]\n          coords: [9, 9]\n",
 }
 
 ROUTE_A = """extends: []
 this:
   name: 路线A
   type: execution
+  scene: test_scene
+  purpose: test
   points:
   - desc: 点1
-    mini_coords: [1, 2]
-    coords: [3, 4]
+    anchor: test_scene.p1
+    offset: [0, 0]
     time: 5
   - desc: 点2
-    mini_coords: [5, 6]
-    coords: [7, 8]
+    anchor: test_scene.p2
+    offset: [0, 0]
     time: 3
 """
 
@@ -47,10 +49,12 @@ ROUTE_B = """extends: []
 this:
   name: 路线B
   type: execution
+  scene: test_scene
+  purpose: test
   points:
   - desc: B点
-    mini_coords: [9, 9]
-    coords: [9, 9]
+    anchor: test_scene.p3
+    offset: [0, 0]
     time: 1
 """
 
@@ -95,6 +99,23 @@ class TestRouteReferences(unittest.TestCase):
         self.assertIsNotNone(pts)
         self.assertEqual([p["desc"] for p in pts], ["点1", "点2"])
         self.assertEqual(pts[0]["mini_coords"], [1, 2])
+
+    def test_legacy_inline_route_rejected(self):
+        """作业轨迹存储层禁止直接写绝对坐标，必须迁移为 anchor + offset。"""
+        legacy = ROUTE_A.replace(
+            "anchor: test_scene.p1\n    offset: [0, 0]",
+            "mini_coords: [1, 2]\n    coords: [3, 4]",
+            1,
+        ).replace(
+            "anchor: test_scene.p2\n    offset: [0, 0]",
+            "mini_coords: [5, 6]\n    coords: [7, 8]",
+            1,
+        )
+        _write(self.tmp, "war3/jiubing2/routes/legacy_inline.yaml", legacy)
+        self._write_task("others/t_inline.yaml", TASK_TEMPLATE.format(route="legacy_inline"))
+        with self.assertRaises(ConfigurationError) as ctx:
+            self.cfg.load_task("war3.jiubing2.tasks.others.t_inline")
+        self.assertIn("anchor + offset", str(ctx.exception))
 
     def test_missing_route_raises_with_context(self):
         """缺失：引用不存在的路线报错，信息含任务路径与路线 id。"""
@@ -185,7 +206,11 @@ class TestRouteReferences(unittest.TestCase):
                 "user_route",
                 "用户路线",
                 "execution",
-                {"points": [{"desc": "用户点", "mini_coords": [1, 1], "coords": [2, 2], "time": 1}]},
+                {
+                    "scene": "test_scene",
+                    "purpose": "test",
+                    "points": [{"desc": "用户点", "anchor": "test_scene.p1", "offset": [-1, -2], "time": 1}],
+                },
             )
             cfg, _prov, _events = load_task_with_profile(
                 "war3.jiubing2.tasks.others.t9",
@@ -208,13 +233,21 @@ class TestRouteReferences(unittest.TestCase):
             "snapshot_route",
             "快照路线",
             "execution",
-            {"points": [{"desc": "启动时点位", "mini_coords": [1, 1], "coords": [2, 2]}]},
+            {
+                "scene": "test_scene",
+                "purpose": "test",
+                "points": [{"desc": "启动时点位", "anchor": "test_scene.p1", "offset": [-1, -2]}],
+            },
         )
         self.cfg.set_user_context(conn=conn, patches=[])
         update_route(
             conn,
             "snapshot_route",
-            content={"points": [{"desc": "运行后改动", "mini_coords": [9, 9], "coords": [9, 9]}]},
+            content={
+                "scene": "test_scene",
+                "purpose": "test",
+                "points": [{"desc": "运行后改动", "anchor": "test_scene.p3", "offset": [0, 0]}],
+            },
         )
         conn.close()
 
@@ -231,7 +264,11 @@ class TestRouteReferences(unittest.TestCase):
             "patched_user_route",
             "补丁用户路线",
             "execution",
-            {"points": [{"desc": "补丁用户点", "mini_coords": [4, 4], "coords": [5, 5]}]},
+            {
+                "scene": "test_scene",
+                "purpose": "test",
+                "points": [{"desc": "补丁用户点", "anchor": "test_scene.p1", "offset": [2, 3]}],
+            },
         )
         self.cfg.set_user_context(
             conn=conn,
@@ -366,8 +403,8 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_stigmata_transfer_route_must_return_to_opportunity_task_npc():
-    """升级圣痕换机会任务/路线时，往返路线第二段必须回到该任务的发布NPC。"""
+def test_stigmata_movement_transfer_follows_opportunity_npc():
+    """升级圣痕不再引用往返作业路线；移动事实按机会任务NPC动态派生。"""
     Config.reset()
     cfg = Config()
     cfg.set_user_context(
@@ -375,29 +412,26 @@ def test_stigmata_transfer_route_must_return_to_opportunity_task_npc():
             {
                 "id": 1,
                 "scope": "profile:1",
-                "path": "war3.jiubing2.tasks.others.upgrade_stigmata.route",
-                "value": "bad_transfer",
+                "path": "war3.jiubing2.tasks.others.upgrade_stigmata.opportunity.atomic_task",
+                "value": "crystal_mining",
                 "status": "active",
-            }
-        ],
-        routes=[
+            },
             {
-                "id": "bad_transfer",
-                "type": "execution",
-                "content": {
-                    "scene": "blackstone_city",
-                    "purpose": "stigmata_transfer",
-                    "return_anchor": "crystal_mining_leader",
-                    "points": [
-                        {"desc": "走到圣痕NPC", "mini_coords": [1, 1], "coords": [1, 1]},
-                        {"desc": "返回水晶矿区负责人", "mini_coords": [2, 2], "coords": [2, 2]},
-                    ],
-                },
-            }
-        ],
+                "id": 2,
+                "scope": "profile:1",
+                "path": "war3.jiubing2.tasks.others.upgrade_stigmata.opportunity.route",
+                "value": "crystal_mining",
+                "status": "active",
+            },
+        ]
     )
     try:
-        with pytest.raises(ConfigurationError, match="任务NPC"):
-            cfg.load_task("war3.jiubing2.tasks.others.upgrade_stigmata")
+        merged = cfg.load_task("war3.jiubing2.tasks.others.upgrade_stigmata")
+        node = merged["war3"]["jiubing2"]["tasks"]["others"]["upgrade_stigmata"]
+        assert node["opportunity"]["atomic_task"] == "crystal_mining"
+        assert node["opportunity"]["route"] == "crystal_mining"
+        assert len(node["points"]) == 2
+        assert node["points"][0]["coords"] == [1196, 339]
+        assert node["points"][1]["coords"] == [972, 404]
     finally:
         Config.reset()

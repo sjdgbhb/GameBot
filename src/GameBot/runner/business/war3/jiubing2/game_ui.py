@@ -108,12 +108,12 @@ class GameUI:
         for item in items:
             (self.dm.move_to)(*learn_coords)
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
             self._wait(gt, stop_event)
             coords = self.get_skill_coords(item["index_x"], item["index_y"])
             (self.dm.move_to)(*coords)
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
             self._wait(gt, stop_event)
 
     def is_difficulty_visible(self, hwnd: int = 0) -> bool:
@@ -181,7 +181,7 @@ class GameUI:
                 logger.info(f"已匹配难度：{text}，点击 ({x}, {y})")
                 self.dm.move_to(x, y)
                 self._wait(self.war3_cfg["general_time"], stop_event)
-                self.dm.left_click()
+                self._war3.left_click()
                 self._wait(self.war3_cfg["general_time"], stop_event)
                 return True
         # 难度界面存在性判定：任一难度关键词命中即认为界面在场
@@ -331,12 +331,12 @@ class GameUI:
         for c in self._get_card_coords():
             (self.dm.move_to)(*c)
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
             self._wait(gt, stop_event)
 
         (self.dm.move_to)(*card_cfg["confirm_coords"])
         self._wait(gt, stop_event)
-        self.dm.left_click()
+        self._war3.left_click()
         self._wait(gt, stop_event)
         self.dm.key_press_char(hotkey)
         self._wait(gt, stop_event)
@@ -368,7 +368,7 @@ class GameUI:
         (self.dm.move_to)(*next_coords)
         self._wait(self.war3_cfg["general_time"], stop_event)
         for _ in range(clicks):
-            self.dm.left_click()
+            self._war3.left_click()
             cur_page = cur_page % max_pages + 1
             self._wait(self.war3_cfg["small_window_response_time"], stop_event)
 
@@ -398,16 +398,16 @@ class GameUI:
             cur_page = self._flip_to_page(cur_page, page, stop_event)
             (self.dm.move_to)(*self._get_shard_coords(index))
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
 
         if hero_shard["is_resonance"]:
             (self.dm.move_to)(*shard_cfg["resonance_coords"])
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
             self._wait(swt, stop_event)
             (self.dm.move_to)(*shard_cfg["resonance_hero_coords"])
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
         if hero_shard["is_absorb"]:
             page, index = hero_shard["absorb_index"][0], hero_shard["absorb_index"][1]
             cur_page = self._flip_to_page(cur_page, page, stop_event)
@@ -421,7 +421,7 @@ class GameUI:
                 for _ in range(index - len(index_set)):
                     (self.dm.move_to)(*shard_cfg["switch_absorb_coords"])
                     self._wait(gt, stop_event)
-                    self.dm.left_click()
+                    self._war3.left_click()
                     self._wait(gt, stop_event)
 
         self.dm.key_press_char(hotkey)
@@ -450,7 +450,7 @@ class GameUI:
             self._wait(self.war3_cfg["small_window_response_time"], stop_event)
             (self.dm.move_to)(*stigmata_cfg["coords"][use_index - 1])
             self._wait(gt, stop_event)
-            self.dm.left_click()
+            self._war3.left_click()
             self._wait(gt, stop_event)
             self.dm.key_press_char(hotkey)
         self._war3.send_msg(stigmata_cfg["load_stigmata"], stop_event=stop_event)
@@ -477,6 +477,6 @@ class GameUI:
         (w, h) = panel_cfg["switch_size"]
         self.dm.move_to(x + w / 2, y + h / 2)
         self._wait(gt, stop_event)
-        self.dm.left_click()
+        self._war3.left_click()
         self._wait(gt, stop_event)
         return 1

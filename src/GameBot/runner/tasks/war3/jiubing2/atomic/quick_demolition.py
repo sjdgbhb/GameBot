@@ -12,7 +12,7 @@ class QuickDemolitionTask(AtomicTaskBase):
 
     _task_label = "快速爆破"
     _walk_offset = [-100, 0]
-    _task_grid_key = "quick_demolition_grid"
+    _skill_key = "quick_demolition"
     _npc_key = "blackstone_city.crystal_mining_leader"
 
     @property

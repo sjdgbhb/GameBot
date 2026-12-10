@@ -41,7 +41,9 @@ class _FakeAtomic:
     _npc_key = "fake_npc"
     prerequisite_done = True
 
-    def __init__(self, dm, war3, ui, combat, atomic_cfg, walk_time=None, nearby_cleaner=None, state=None):
+    def __init__(
+        self, dm, war3, ui, combat, atomic_cfg, walk_time=None, nearby_cleaner=None, state=None, navigator=None
+    ):
         self.cfg = atomic_cfg
         self.state = state
 
@@ -89,6 +91,7 @@ def _make_multi(task):
     task.ui = MagicMock()
     task.combat = MagicMock()
     task.nearby_cleaner = None
+    task.navigator = None
     task._stop_event = None
     return task
 
@@ -182,6 +185,16 @@ class TestMultiAtomicStateMachine:
         assert not multi._state("snake_egg").objective_complete
         assert multi._state("little_flame_snake").in_progress
         assert multi._state("little_flame_snake").objective_complete
+
+    def test_walk_to_npc_delegates_cross_layer_return_to_atomic_task(self, multi):
+        """提交阶段遇到 return_mode=navigate 的跨层任务时，不能在小地图直走 NPC。"""
+        atomic_task = MagicMock()
+        atomic_task.cfg = {"return_mode": "navigate"}
+
+        multi._walk_to_npc(atomic_task, walk_time=0)
+
+        atomic_task._walk_to_npc.assert_called_once_with()
+        multi.war3.move_to_minimap_point.assert_not_called()
 
 
 class TestAtomicLoopInterval:

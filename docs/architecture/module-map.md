@@ -57,6 +57,15 @@ Web配置端 ─────────────┐
   - `war3/jiubing2` 依赖 `war3`，`war3` 依赖 `base`，`kk` 依赖 `base`
 - **边界**：封装游戏操作原语，不包含任务循环逻辑
 
+### 确定性规划层（runner/planning/）
+- **被依赖**：钓鱼规划任务入口、离线审阅 CLI
+- **依赖**：业务逻辑层（世界模型/导航/钓鱼原语）、驱动层、推理模块、配置系统、共享工具
+- **内部层次**：
+  - `model` / `abilities` / `planner` / `validator` / `review` → 纯离线规划内核
+  - `executor` → 窗口生命周期与逐步复核执行
+  - `jiubing2/abilities` → 单次钓鱼、移动边、物品使用适配器
+- **边界**：规划内核不触碰窗口/dm；执行层统一认领、绑定、OCR预热和停止控制；能力只做局内动作
+
 ### 任务编排层（runner/tasks/）
 - **被依赖**：CLI入口（main.py）、Web端（通过子进程启动）
 - **依赖**：业务逻辑层、推理模块（OCR预热）、配置系统、共享工具、UI层
@@ -109,6 +118,8 @@ Web配置端 ─────────────┐
 Web/CLI → 任务编排 → 业务逻辑 → 驱动层 → 桥接子进程
                    → 业务逻辑 → 推理模块
                    → 业务逻辑 → 配置系统
+        确定性规划 → 业务逻辑
+        确定性规划 → 驱动/推理（仅执行层）
 所有层 → 共享工具
 所有层 → 配置系统
 ```
@@ -116,4 +127,4 @@ Web/CLI → 任务编排 → 业务逻辑 → 驱动层 → 桥接子进程
 ## 相关文档
 
 - [架构总览](overview.md) —— 分层设计和设计决策
-- 各模块卡片：[驱动层](../modules/driver.md) / [业务逻辑](../modules/business.md) / [任务编排](../modules/tasks.md) / [推理](../modules/inference.md) / [配置](../modules/config.md) / [配置器](../modules/config-ui.md) / [工具](../modules/utils.md)
+- 各模块卡片：[驱动层](../modules/driver.md) / [业务逻辑](../modules/business.md) / [任务编排](../modules/tasks.md) / [确定性规划](../modules/planning.md) / [推理](../modules/inference.md) / [配置](../modules/config.md) / [配置器](../modules/config-ui.md) / [工具](../modules/utils.md)

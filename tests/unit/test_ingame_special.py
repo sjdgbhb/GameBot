@@ -69,10 +69,10 @@ _MENETHIL = {
 def _cfg(scenes, inventory=None):
     cfg = with_items()
     if inventory is None:
-        inventory = [{"slot": 4, "item_id": 5}]
+        inventory = [{"slot": 5, "item_id": 5}]
     cfg["hero"] = {
         "inventory": inventory,
-        "inventory_slots": [{"slot": 4, "hotkey": "5"}],
+        "inventory_slots": [{"slot": 5, "hotkey": "5"}],
     }
     cfg["war3"]["jiubing2"].update(
         layers={"kk_room": {"name": "KK房间"}, "ingame": {"name": "局内"}},

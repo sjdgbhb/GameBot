@@ -1,39 +1,37 @@
-# =============================================================================
-# 执行路线：刷装备·破碎荒漠
-# 迁移自 tasks/others/patrol_loot.yaml（路线实体化，见 openspec/changes/add-route-management）
-# =============================================================================
-extends: []  # 路线是纯数据实体，无依赖
+extends: []
 this:
   name: 刷装备·破碎荒漠
   type: execution
+  scene: shattered_desert
   points:
     - desc: 6点入口
-      mini_coords: [197, 946]
-      coords: [910, 557]
-      time: 30
+      anchor: shattered_desert.patrol_shattered_desert_p01
+      offset: [0, 0]
       walk_mode: 1
-    - desc: 7点（第1处怪聚集点）  # 第一个杀怪点：第1处怪聚集点
-      mini_coords: [138, 935]
-      coords: [891, 499]
-      time: 10
+      time: 30
+    - desc: 7点（第1处怪聚集点）
+      anchor: shattered_desert.patrol_shattered_desert_p02
+      offset: [0, 0]
       walk_mode: 0
+      time: 10
       first_kill: true
     - desc: 9点
-      mini_coords: [68, 865]
-      coords: [873, 582]
+      anchor: shattered_desert.patrol_shattered_desert_p03
+      offset: [0, 0]
+      walk_mode: 0
       time: 32
-      walk_mode: 0
     - desc: 10点
-      mini_coords: [92, 824]
-      coords: [1007, 398]
-      time: 12
+      anchor: shattered_desert.patrol_shattered_desert_p04
+      offset: [0, 0]
       walk_mode: 1
+      time: 12
     - desc: boss区域下方（准备使用跳刀回到起点）
-      mini_coords: [194, 936]
-      coords: [1101, 445]
-      time: 13
+      anchor: shattered_desert.patrol_shattered_desert_p05
+      offset: [0, 0]
       walk_mode: 0
+      time: 13
       actions:
         - type: item
           item: 跳刀
-          coords: [1126, 646]
+          anchor: shattered_desert.patrol_shattered_desert_p05_action1
+          offset: [0, 0]

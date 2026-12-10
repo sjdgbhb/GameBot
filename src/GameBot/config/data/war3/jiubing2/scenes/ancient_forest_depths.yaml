@@ -1,0 +1,172 @@
+# =============================================================================
+# 远古森林深处场景配置 — 线索点、剧情点、野人、传送圈等
+# =============================================================================
+extends: [war3.jiubing2]
+# 场景声明（文件即场景：name/layer 写在 [this] 顶层）
+this:
+  name: 远古森林深处
+  layer: ingame
+  # 锚点定义（本场景全部锚点在此列出；锚点即实体记录——位置坐标 + 交互数据一体；
+  # 与同键 edges.teleport 条目关联——锚点即该传送圈，坐标须一致）
+  anchors:
+    clue4_nearby:
+      name: 线索点4附近
+      mini_coords: [97, 850]
+      coords: [1010, 672]
+    clue4:
+      name: 线索点4
+      mini_coords: [97, 850]
+      coords: [930, 672]
+    clue5_nearby:
+      name: 线索点5附近
+      mini_coords: [182, 965]
+      coords: [915, 622]
+    clue5:
+      name: 线索点5
+      mini_coords: [182, 965]
+      coords: [835, 622]
+    diana_distress_trigger_nearby:
+      name: 狄安娜遇险触发点附近
+      mini_coords: [307, 935]
+      coords: [1010, 576]
+    diana_distress_trigger:
+      name: 狄安娜遇险触发点
+      mini_coords: [307, 935]
+      coords: [1090, 576]
+    rescue_diana:
+      name: 救狄安娜
+      mini_coords: [310, 928]
+      coords: [998, 377]
+    diana_portal_nearby:
+      name: 外围传送圈旁狄安娜附近
+      desc: 狄安娜（通往远古森林外围的传送圈附近）附近
+      mini_coords: [103, 792]
+      coords: [824, 380]
+    diana_portal:
+      name: 外围传送圈旁狄安娜
+      desc: 狄安娜（通往远古森林外围的传送圈附近）
+      mini_coords: [103, 792]
+      coords: [824, 329]
+    outskirts_waygate:
+      name: 远古森林外围传送圈
+      desc: 通往远古森林外围的传送圈
+      mini_coords: [103, 792]
+      coords: [686, 313]
+    diana_savage1:
+      name: 狄安娜附近野人1
+      mini_coords: [103, 792]
+      coords: [1247, 318]
+    wake_diana_savage1:
+      name: 打醒狄安娜附近野人1
+      desc: 狄安娜附近打醒野人1
+      mini_coords: [103, 792]
+      coords: [1376, 341]
+    diana_savage2:
+      name: 狄安娜附近野人2
+      mini_coords: [100, 846]
+      coords: [625, 328]
+    wake_diana_savage2:
+      name: 打醒狄安娜附近野人2
+      desc: 狄安娜附近打醒野人2
+      mini_coords: [100, 846]
+      coords: [534, 342]
+    diana_savage3:
+      name: 狄安娜附近野人3
+      mini_coords: [100, 846]
+      coords: [1041, 364]
+    wake_diana_savage3:
+      name: 打醒狄安娜附近野人3
+      desc: 狄安娜附近打醒野人3
+      mini_coords: [100, 846]
+      coords: [1120, 328]
+    lowground_savage1_nearby:
+      name: 高台下野人1附近
+      mini_coords: [125, 911]
+      coords: [868, 390]
+    lowground_savage1:
+      name: 高台下野人1
+      mini_coords: [125, 911]
+      coords: [882, 436]
+    gift_box:
+      name: 远古森林深处礼盒
+      mini_coords: [119, 947]
+      coords: [1016, 266]
+    lowground_savage2_nearby:
+      name: 高台下野人2附近
+      mini_coords: [191, 1000]
+      coords: [493, 240]
+    lowground_savage2:
+      name: 高台下野人2
+      mini_coords: [191, 1000]
+      coords: [568, 263]
+    lowground_savage3_nearby:
+      name: 高台下野人3附近
+      mini_coords: [191, 1000]
+      coords: [700, 611]
+    lowground_savage3:
+      name: 高台下野人3
+      mini_coords: [191, 1000]
+      coords: [662, 660]
+    lowground_savage4_nearby:
+      name: 高台下野人4附近
+      mini_coords: [191, 1000]
+      coords: [1195, 610]
+    lowground_savage4:
+      name: 高台下野人4
+      mini_coords: [191, 1000]
+      coords: [1244, 657]
+    lowground_savage5_nearby:
+      name: 高台下野人5附近
+      mini_coords: [191, 1000]
+      coords: [984, 391]
+    lowground_savage5:
+      name: 高台下野人5
+      mini_coords: [191, 1000]
+      coords: [980, 297]
+    lowground_savage6_nearby:
+      name: 高台下野人6附近
+      mini_coords: [191, 1000]
+      coords: [1232, 177]
+    lowground_savage6:
+      name: 高台下野人6
+      mini_coords: [191, 1000]
+      coords: [1273, 111]
+    lowground_savage7_nearby:
+      name: 高台下野人7附近
+      mini_coords: [288, 991]
+      coords: [990, 589]
+    lowground_savage7:
+      name: 高台下野人7
+      mini_coords: [288, 991]
+      coords: [1056, 506]
+    lowground_savage8:
+      name: 高台下野人8
+      mini_coords: [288, 991]
+      coords: [828, 223]
+    lowground_savage9_nearby:
+      name: 高台下野人9附近
+      mini_coords: [223, 945]
+      coords: [941, 420]
+    lowground_savage9:
+      name: 高台下野人9
+      mini_coords: [223, 945]
+      coords: [853, 423]
+    wind_domain_waygate:
+      name: 风神的领域传送圈
+      desc: 通往远古圣地★风神的领域的传送圈
+      mini_coords: [169, 891]
+      coords: [917, 419]
+  edges:
+    teleport:
+      outskirts_waygate:
+        desc: 远古森林深处通往远古森林外围的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: ancient_forest_outskirts.depths_waygate
+      wind_domain_waygate:
+        desc: 远古森林深处通往远古圣地★风神的领域的传送圈
+        trigger: walk
+        walk_mode: 2
+        time: 2
+        to: wind_god_domain.forest_depths_waygate

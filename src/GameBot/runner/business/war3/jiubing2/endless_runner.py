@@ -108,8 +108,6 @@ class EndlessRunner:
         :param is_from_entrance: True=从入口走来（用 entrance_to_start_time），False=打完回来（用 time）
         :param stop_event: 停止事件，设置时中断等待
         """
-        self.dm.key_press_char("F1")
-        self._war3.interruptible_wait(self.war3_cfg["general_time"], stop_event)
         section = endless_cfg["points"][-1]
         wait = section["entrance_to_start_time"] if is_from_entrance else section["time"]
         logger.info(f"目标位置：{section['desc']}，等待时间：{wait}s")
@@ -229,13 +227,11 @@ class EndlessRunner:
         task.boss_death_time = time.time()
 
     def _navigate_to_point(self, pt: dict, stop_event=None):
-        """F1 居中 → 小地图走到路线点。
+        """小地图走到路线点（英雄选中由输入层收口保证）。
 
         :param pt: 点位配置（mini_coords / coords / walk_mode / time / desc）
         :param stop_event: 可选的停止事件，设置时中断移动等待
         """
-        self.dm.key_press_char("F1")
-        self._war3.interruptible_wait(self.war3_cfg["key_time"], stop_event)
         logger.info(f"目标位置：{pt.get('desc')}，等待时间：{pt.get('time', 3)}s")
         self._war3.move_to_minimap_point(
             pt.get("mini_coords"),

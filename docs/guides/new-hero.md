@@ -23,9 +23,9 @@ extends:
 hero:
   name: "{英雄中文名}"
   inventory:
-    - slot: 0
+    - slot: 6
       item: 血瓶
-    - slot: 5
+    - slot: 6
       item: 拾取
 ```
 
@@ -56,17 +56,17 @@ hero:
 
   # 物品栏配置（背包 1-6 格）；快捷键由 kk.hotkeys.inventory_slots 派生
   inventory:
-    - slot: 0
+    - slot: 6
       item: 血瓶
-    - slot: 1
+    - slot: 6
       item: 水晶
-    - slot: 2
+    - slot: 6
       item: 米奈希尔传送卷轴
-    - slot: 3
+    - slot: 6
       item: 跳刀
-    - slot: 4
+    - slot: 6
       item: 宠物食物
-    - slot: 5
+    - slot: 6
       item: 拾取
 
   # 圣痕 / 卡牌 / 神碎

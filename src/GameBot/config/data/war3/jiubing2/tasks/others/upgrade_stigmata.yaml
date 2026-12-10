@@ -10,7 +10,10 @@
 extends: [war3.jiubing2.tasks.atomic.blackstone_gate_harassment, war3.jiubing2.tasks.atomic.crystal_mining, war3.jiubing2.tasks.atomic.quick_demolition]
 this:
   name: 升级圣痕
-  route: upgrade_stigmata  # 圣痕NPC与守卫队长往返路线，点位内容见 routes/upgrade_stigmata.yaml
+  route: null  # 阻断 extends 原子任务继承来的作业轨迹；本任务只使用 movement_transfer 派生往返点
+  movement_transfer:  # 圣痕往返移动事实；返程锚点由 opportunity.atomic_task 的 npc_anchor 派生
+    scene: blackstone_city
+    target_anchor: stigmata
   success_text: 成功 # 升级成功提示文本（OCR 在城门骚扰 prompt_text 区域检测）
   fail_text: 失败 # 升级失败提示文本
   result_timeout: 8 # 升级后等待成功/失败提示的超时（秒），提示出现很快，与接任务文本提示一致

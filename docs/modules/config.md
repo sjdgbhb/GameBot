@@ -116,37 +116,21 @@ exe 启动弹方案选择窗口（`runner/ui/config_select.py`，读库列方案
 
 版本升级导致配置点重命名时，使用 `config/data/path_migrations.json` 的版本化迁移表改写用户库补丁路径；打开用户库时按应用版本差量应用。当前 `kk.inventory_slots` 会在升级到 v0.1.3 时迁移为 `kk.hotkeys.inventory_slots`。迁移目标冲突或路径删除只标 orphaned 并暴露给用户，绝不静默删除补丁记录。`kk.bind_mode` 不是重命名：在不含完整 KK 的局内任务闭包中失去目标时，由普通补丁校验自然标记失效。
 
-### 6. 路线实体与引用
+### 6. 作业轨迹、移动事实与引用
 
-路线是一等实体，分 **执行路线** 与 **导航路线** 两类，系统/用户共享同一全局 id 命名空间：
+世界模型把“移动”与“作业”分开：**移动事实**描述锚点/区域之间如何移动，供导航与规划使用；**作业轨迹**描述刷怪、巡逻、采集等点位序列，只被任务执行引用，不参与自动寻路。
 
-- **系统执行路线**：`config/data/war3/jiubing2/routes/<id>.yaml`，一文件一路线，
-  内容为 `points` 列表（短坐标可用 flow 风格），出厂层只读；任务写 `route: "<id>"` 引用
-- **系统导航路线**：仍在场景 YAML 的 `this.edges.routes.<id>`，引用形式为 `<场景>.<路线id>`，
-  因为它们是场景拓扑的有机部分
-- **用户路线**：SQLite `routes` 表（id/name/type/content JSON），与程序文件物理隔离；
-  通过路线管理页创建、fork、编辑、删除，并随用户库导出/导入
-- 用户路线不得与系统路线或其他用户路线撞 id/显示名；打开用户库、创建、重命名、导入都会校验
+- **系统作业轨迹**：`config/data/war3/jiubing2/routes/<id>.yaml`，一文件一轨迹，出厂层只读；任务写 `route: "<id>"` 引用。轨迹内容包含 `scene`、`purpose` 与 `points`
+- **系统移动事实**：场景内步行连接仍在场景 YAML 的 `this.edges.routes.<id>`；传送连接在 `edges.teleport`；物品落点在物品表 `landing`；层间会话边在 `jiubing2.yaml` 的 `edges.session`。它们不是路线管理中的可编辑“路线”
+- **用户作业轨迹**：SQLite `routes` 表（id/name/type/content JSON），与程序文件物理隔离；路线管理页只展示/编辑 execution 类型的作业轨迹，可 fork、编辑、删除，并随用户库导出/导入
+- **用户锚点/移动事实**：SQLite `world_facts` 表（kind/id/namespace/payload/source/forked_from/updated_at）。出厂事实只读；同 id 覆盖必须显式 fork，备份导入冲突逐条抉择，不得静默覆盖
+- 用户轨迹/事实不得与系统实体或其他用户实体撞 id/显示名；打开用户库、创建、重命名、导入都会校验
 
-配置构建在补丁应用完成后解析 `route`：先查系统层，再查用户层。执行路线命中后把
-`content.points` 深拷贝注入任务视图，运行层仍读 `points`；导航路线不进任务视图，
-而是作为 `_user_navigation_routes` 元数据随闭包传给 `EntityRegistry`，注册表构建时合并进
-对应场景的 `edges.routes`，`route(ref)`/`routes_from(state)` 对系统/用户路线透明。
+作业轨迹点位在存储层只写 `anchor: "<场景>.<锚点>"` 与可选 `offset: [x, y]`，禁止直接保存 `coords`/`mini_coords`；动作目标同样写锚点/偏移。配置构建在补丁应用完成后解析 `route`：先查系统层，再查用户层，随后由 `EntityRegistry` 从锚点派生运行层仍兼容的 `points`（含 `mini_coords`/`coords`）。这些坐标是注入产物，不是可补丁字段。
 
-**多原子编排组合**：`MultiAtomicLoopTask` 类编排任务（当前为 `achievements.personal`）不拥有自己的
-单一路线实体，也不把原子任务路线复制成编排副本。编排任务必须在自身配置中显式写 `orchestration.route_segments`：
-每项包含 `route`（路线实体引用）和 `tasks`（这条路线影响哪些原子任务），数组顺序就是执行顺序。
-配置引擎同样会把片段中的 `route` 注入为 `points`，并校验片段覆盖全部 `orchestration.atomic_tasks`、不引用未知任务、
-每段路线有唯一 `first_kill`。运行层只按本轮需要杀怪的任务选择片段并组合：中间路线去掉最终返程点、
-相同交界点去重并保留运行标记。共享同一路线片段的任务会一起记录计时，因为它们杀的是同一批怪物。
-因此 `personal` 的 `get_task_view` 不暴露单一 `route`/`points`；更换个人成就路线组合应修改/覆盖
-`orchestration.route_segments`，而不是改脚本。
+**多原子编排组合**：`MultiAtomicLoopTask` 类编排任务（当前为 `achievements.personal`）不拥有自己的单一作业轨迹，也不把原子任务轨迹复制成编排副本。编排任务必须在自身配置中显式写 `orchestration.route_segments`：每项包含 `route`（作业轨迹引用）和 `tasks`（这条轨迹影响哪些原子任务），数组顺序就是执行顺序。配置引擎同样会把片段中的 `route` 注入为运行层 `points`，并校验片段覆盖全部 `orchestration.atomic_tasks`、不引用未知任务、每段轨迹有唯一 `first_kill`。运行层只按本轮需要杀怪的任务选择片段并组合：中间轨迹去掉最终返程点、相同交界点去重并保留运行标记。共享同一轨迹片段的任务会一起记录计时，因为它们杀的是同一批怪物。因此 `personal` 的 `get_task_view` 不暴露单一 `route`/`points`；更换个人成就路线组合应修改/覆盖 `orchestration.route_segments`，而不是改脚本。
 
-**边界**：方案/账号隔离只允许写 `<任务>.route: "<路线id>"` 引用补丁；路线内容不得以
-`<任务>.points` 补丁形式出现。配置器保存会强制剔除 `points` diff，旧 `user_configs.json`
-的 points 覆盖由 `migrate_legacy.py` 转成用户路线实体加 `.route` 引用补丁；旧 patrol
-`route_scheme` 预设选择同样映射为对应系统路线引用。引用补丁路径落在继承链中原生持有
-`route` 的节点，避免叶节点幻影补丁失效。
+**边界**：方案/账号隔离只允许写 `<任务>.route: "<轨迹id>"` 引用补丁；轨迹内容不得以 `<任务>.points` 补丁形式出现。配置器保存会强制剔除 `points` diff。旧 `user_configs.json` 的 points 覆盖由 `migrate_legacy.py` 迁移为“用户锚点事实 + 用户作业轨迹实体 + `.route` 引用补丁”；旧 patrol `route_scheme` 预设选择同样映射为对应系统轨迹引用。引用补丁路径落在继承链中原生持有 `route` 的节点，避免叶节点幻影补丁失效。
 
 ## 读取速查
 
@@ -204,11 +188,29 @@ items:
 | `key` | 是 | 稳定字符串标识（ASCII 小写下划线），代码与编排按它引用 |
 | `name` | 是 | 显示名，只在这里定义；不得含 `.`/`*`/空白；改名时旧名放 `aliases` |
 | `cd` | 是 | 冷却秒数（非负，**无缺省值**，是使用前置条件而非耗时）；未实测的估计值标 `todo: ["cd"]` |
+| `cd_group` | 否 | 共享冷却组（ASCII id）。同组任一物品进入冷却时，组内其他同类物品同样不可用；例如一次性血瓶 `consumable_hp`、一次性蓝瓶 `consumable_mp`、各色水晶 `crystal`、传送卷轴 `teleport_scroll` |
 | `delay` | 否 | 施法延迟秒数（非负）：使用到落点的耗时，即物品边代价 |
-| `landing` | 否 | 使用后到达的位置（只有传送卷有），须是具体位置 `<场景>.<锚点>` |
+| `landing` | 否 | 使用后到达的落点区域锚点（只有传送卷有），须是具体位置 `<场景>.<锚点>`；落点非固定坐标，每次散落在锚点附近区域（如米奈希尔卷落在复活石附近） |
 | `aliases` | 否 | 旧名/别名列表 |
 
 id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查。
+
+## 确定性规划配置
+
+`config/data/war3/jiubing2/planning.yaml` 合并后位于 `war3.jiubing2.planning`，只声明规划事实，
+不包含窗口生命周期或执行脚本：
+
+- `goals.<目标>`：声明式目标。首期仅支持 `type: count`，必须有进度 `key` 与正整数 `target`；
+  可选 `params.spots` 用显式位置白名单进一步收窄能力候选位置，引用会在加载期校验
+- `capabilities.<能力>`：能力契约，必须包含 `kind`（`atomic/coarse`）、非空 `requires/effects/cost`
+  和 `risk`（`normal/high/never`）；位置可用 `requires.position.any_tag` 按锚点标签声明，
+  也可用 `at/any_of` 写具体位置；位置、标签与物品引用按实体注册表校验
+- `rules.<规则>`：进度效果规则，当前用于审计/扩展，必须引用已声明能力
+- `execution`：执行默认值，包括默认目标、未显式指定当前位置时的保守初始位置，
+  以及前置复核最低状态可信度；钓鱼入口可用 `--position` 覆盖初始位置
+
+非法目标、非法能力引用、缺失字段和非法执行默认值都会被配置加载/lint 拒绝。
+规划参数一律从 YAML 读取，不在代码中硬编码；能力实现细节见 [确定性规划层](planning.md)。
 
 ## 实体注册表与位置写法
 
@@ -218,8 +220,13 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
 - **层级**：`jiubing2.yaml` 的 `this.layers.<id>`（`kk_room` KK房间、`ingame` 局内），只有 id 与显示名，不挂锚点
 - **场景**：各 `scenes/<场景id>.yaml` 的 `this` 顶层字段（`name`、`layer`、可选 `aliases`），
   场景 id = 文件名。**场景全部锚点在 `this.anchors` 统一列出**，每条目写 `name`/`desc`/
-  `aliases` 与接近数据 `mini_coords`/`coords`/`walk_offset`。**锚点即实体记录**：NPC 的交互
-  数据（任务格 `*_grid`、`board`/`skill` 子表、`boss_rift_coords` 等）也写在锚点条目上；
+  `aliases`、可选语义标签 `tags`（ASCII 小写下划线列表，如 `fishing_spot`）与接近数据
+  `mini_coords`/`coords`/`walk_offset`。**锚点即实体记录**：NPC 的交互
+  数据（技能面板 `skills` 子表等）也写在锚点条目上。NPC/复活石等的
+  技能面板统一为 `skills.<键>` 结构：固定格写 `grid: [行, 列]`（1-based）+ `action` 语义标签
+  （`quest` 接/交任务、`teleport` 传送、`upgrade` 升级圣痕、`enter` 进入、`reset` 重置、`flip` 翻页，
+  以及 `shop` 买东西/`craft` 铸造/`boss` 开 boss 等开放词汇）；圣痕词条格等列号运行时计算的分页
+  格子用 `page`/`row` 替代 `grid`。任务类技能键与原子任务 key 同名（如 `swift_beast`）
   与同键 `edges.teleport.<id>` 条目关联（锚点即该传送圈，`name`/`desc`/坐标缺省继承条目值，
   两边都写时必须一致否则报错）；未在 `anchors` 列出的 teleport 条目不作锚点
 - **位置（状态）写法**：点分两段，每段接受 id / 显示名 / 别名
@@ -236,12 +243,17 @@ id/key/显示名/别名在物品之间互不冲突，`ItemTable` 构建时检查
   （提示需要 extends 的 `war3.jiubing2.scenes.<id>`）；场景名拼错由全量校验发现：
   `uv run python -m GameBot.runner.business.war3.jiubing2.entity_registry check`
 
-### 路线（以 id 为键的表，只走场景内）
+### 场景内步行移动事实（edges.routes）
 
-写在 `from` 所属场景的文件里，以 `<场景id>.<路线id>` 引用（路线 id = 终点）。路线按声明方向执行：
-`points` 顺序本身就是移动脚本，不默认可逆；需要反向通行时须另声明反向路线。常规路线 `from`/`to` 必须同为
+写在 `from` 所属场景的文件里，以 `<场景id>.<事实id>` 引用（事实 id 通常取终点）。移动事实按声明方向执行：
+`points` 顺序本身就是移动脚本，不默认可逆。步行移动在物理上大多可逆，两个锚点间可双向通行时声明
+`bidirectional: true`，注册表加载时自动派生反向事实（id 为 `<to锚点>_to_<from锚点>`，禁止再显式重复定义）；
+反向 `time`/`walk_mode` 缺省与正向一致，可用 `reverse_time`/`reverse_walk_mode` 覆盖；正向的到达偏移
+`to_offset` 不会带入反向，反向到达偏移用 `reverse_to_offset` 单独声明（缺省回落目标锚点 `walk_offset`）。
+`bidirectional` 不允许配显式 `points`（点序列无法机械反转），也不允许 `from` 为区域起点（接近走段无反向意义）。
+常规事实 `from`/`to` 必须同为
 本场景**具体锚点**；唯一例外是下节"接近走段"的 `from: "场景.*"`，表示场景内任意位置到锚点。
-跨场景移动不再由任务编排手写步骤，而是由导航图把物品边、场景内路线边、传送边自动拼接（见下文"局内导航寻路"），`time` 各自独立并作为选路代价：
+跨场景移动不再由任务编排手写步骤，而是由导航图把物品边、场景内步行移动事实、传送边自动拼接（见下文"局内导航寻路"），`time` 各自独立并作为选路代价：
 
 ```yaml
 # scenes/forest_city.yaml
@@ -251,6 +263,7 @@ this:
       diana:
         from: forest_city.menethil_waygate  # 本场景具体锚点
         to: forest_city.diana  # 本场景具体锚点
+        bidirectional: true  # 步行双向通行，自动派生 diana_to_menethil_waygate
         time: 5  # 路线级耗时（选路代价 + 点缺省等待）
         walk_mode: 2  # 路线级走法（0右键 / 1A+左键 / 2M+左键）
         # points 省略 = 用 to 锚点的接近数据直接走
@@ -264,7 +277,7 @@ this:
 ### 接近走段（from = "场景.*" 的路线）
 
 `walk_mode`/`time` 是边属性（怎么走/走多久），不属于锚点（位置）。"场景内任意位置 → 锚点"
-的接近走段就是一条 `from` 为区域起点的**场景内路线**（业务导航用，如卷轴落地→复活石、
+的接近走段就是一条 `from` 为区域起点的**场景内步行移动事实**（业务导航用，如卷轴落地→复活石、
 皇宫入口→无尽NPC）：
 
 ```yaml
@@ -280,8 +293,8 @@ this:
 ```
 
 **任务积木内部的走段不在此定义**：任务"走到 NPC 接/交任务"的接近参数写任务自己的
-`this.approach`（`walk_mode`/`walk_time`），沿途执行走段抽到 `routes/` 下的执行路线实体，
-任务用 `route` 引用——场景级重复定义会与积木内数据漂移。消费方用 `entity_registry.scene_anchor_view(scfg, aid)` 取"锚点
+`this.approach`（`walk_mode`/`walk_time`），沿途执行走段抽到 `routes/` 下的作业轨迹实体，
+任务用 `route` 引用作业轨迹——场景级重复定义会与积木内数据漂移。消费方用 `entity_registry.scene_anchor_view(scfg, aid)` 取"锚点
 位置 + 接近路线参数"合并视图；路线点内 `npc` 引用只取锚点位置（`walk_offset` 应用），
 走法/耗时用路线级值。
 
@@ -292,11 +305,12 @@ this:
 单向条件边，可用 `needs: "传送戒指"` 之类标注前置特权）、`walk_mode`/`time`（走到圈的
 走法 + 踩圈后转场等待——走法与耗时是边属性，供场景内路过该圈的路线点/执行器使用；
 图上不画隐式 `scene.*` 接近边，到达圈必须走具体路线）、`to`（对侧的圈锚点）、
-`reach`（可选，枢纽可达区域如 `ingame.*`——复活石技能传送板/森林圈这类"到达后
-可去整片区域"的声明，图上一律画成虚线枢纽边；可用 `reach_desc` 写说明）、`desc`；
-圈的位置写在同键 `anchors.<id>` 上（`mini_coords`/`coords`，传送点解析时自动合并；
-边也可写坐标覆盖，双写必须一致，无同键锚点时接近坐标缺源）。两个方向各自的条目
-互指才构成双向。
+`approach_anchor`（click 边可选，同场景"附近位置"锚点引用；执行时先走到该锚点，
+再右键传送锚点自身的 `coords`）、`reach`（可选，枢纽可达区域如 `ingame.*`——复活石
+技能传送板/森林圈这类"到达后可去整片区域"的声明，图上一律画成虚线枢纽边；可用
+`reach_desc` 写说明）、`desc`；圈的位置写在同键 `anchors.<id>` 上（`mini_coords`/`coords`，
+传送点解析时自动合并；边也可写坐标覆盖，双写必须一致，无同键锚点时接近坐标缺源）。
+两个方向各自的条目互指才构成双向。
 
 ```yaml
 # scenes/menethil.yaml
@@ -323,7 +337,7 @@ this:
 | 边类型 | 生成规则 | 执行语义 |
 |---|---|---|
 | `item` | 有 `landing` 的物品；起点是落点场景所属层级的区域（当前均为 `ingame.*`），终点为 `landing` | 使用物品，代价为 `delay`；只有背包解析出快捷键的旅行物品会进入 `allowed_items` |
-| `route` | 场景 `edges.routes` 与用户导航路线合并结果 | 执行场景内路线，代价为路线 `time` |
+| `route` | 场景 `edges.routes` 与用户移动事实合并结果 | 执行场景内步行移动事实，代价为事实 `time` |
 | `teleport` | 写了 `to` 的 `edges.teleport` 条目 | 触发传送圈，代价为传送 `time` |
 
 `reach` 是枢纽能力声明、不是具体落点，当前不进可执行寻路图；没有 `to` 的 click 传送边也不进图。
@@ -354,9 +368,9 @@ this:
 
 单边即单向；闭包外端点按延迟校验处理（可用 `EntityRegistry.session_edges` 查询）。
 
-系统导航路线在工厂层可按字段覆盖单条（不必整表重写）——用后继 YAML 节点 extends 覆盖。
-用户层不使用这种内容补丁：用户导航路线是 SQLite 独立实体，EntityRegistry 构建时合并；
-如需调整系统路线，先 fork 为用户路线再编辑：
+系统移动事实在工厂层可按字段覆盖单条（不必整表重写）——用后继 YAML 节点 extends 覆盖。
+用户层不使用这种内容补丁：用户移动事实/锚点是 SQLite `world_facts` 独立实体，配置加载时并入当前场景闭包，EntityRegistry 构建时统一消费；
+如需调整出厂事实，必须显式 fork 为用户事实再编辑：
 
 ```yaml
 # tasks/festival/ingame_special_xxxx.yaml（工厂层后继节点示例）
@@ -394,7 +408,7 @@ python -m GameBot.runner.business.war3.jiubing2.entity_registry check  # 实体�
 ```
 
 provenance 来源名：YAML 配置名 / `<补丁:{scope}>` / `<派生:xxx>`（inventory_slots 注入、
-物品名→item_id、route 引用注入、用户导航路线合并）。代码侧：`config.get_provenance(task_name)` → `{dot_path: [来源链]}`。
+物品名→item_id、route 引用注入、用户世界事实/移动事实合并）。代码侧：`config.get_provenance(task_name)` → `{dot_path: [来源链]}`。
 
 ## 关联文档
 

@@ -1,4 +1,4 @@
-extends: [war3]
+extends: [war3, war3.jiubing2.planning]
 # =============================================================================
 # 游戏机制配置 (指令、系统、物品定义，多个英雄共享)
 # =============================================================================
@@ -6,7 +6,7 @@ extends: [war3]
 # id：持久化标识（web/user_configs/hero.inventory 的 item_id），不得重新编号
 # key：稳定字符串标识，代码按 key 经 ItemTable 取 id（禁止写数字 id）
 # name：显示名（只在这里定义）；旧名放 aliases
-# cd：冷却秒数（必填，无缺省值）；landing：使用后到达的位置（只有传送卷有）
+# cd：冷却秒数（必填，无缺省值）；landing：使用后到达的落点区域锚点（只有传送卷有；落点非固定坐标，每次散落在锚点附近区域）
 # delay：施法延迟秒数（可选，使用到落点的耗时，物品边代价，需实测）
 # todo = ["cd"]：cd 是未实测的估计值（python -m GameBot.config todos <配置名> 可列出）
 this:
@@ -19,10 +19,12 @@ this:
       key: hp_potion
       name: 血瓶
       cd: 32
+      cd_group: consumable_hp  # 所有一次性消耗血瓶共享冷却
     - id: 2
       key: mp_potion
       name: 蓝瓶
-      cd: 32
+      cd: 15
+      cd_group: consumable_mp  # 所有一次性消耗蓝瓶共享冷却
     - id: 3
       key: invincible
       name: 无敌
@@ -31,13 +33,15 @@ this:
       key: menethil_scroll
       name: 米奈希尔传送卷轴
       cd: 32
-      delay: 4
+      cd_group: teleport_scroll  # 所有传送卷轴共享冷却
+      delay: 1  # 快速使用法（travel_item_fast_use）下传送约 1 秒完成
       landing: menethil.resurrection_stone
     - id: 5
       key: forest_entrance_scroll
       name: 远古森林外围入口传送卷轴
       cd: 32
-      delay: 4
+      cd_group: teleport_scroll
+      delay: 1  # 快速使用法（travel_item_fast_use）下传送约 1 秒完成
       landing: menethil.forest_entrance
     - id: 6
       key: blink_dagger
@@ -51,6 +55,7 @@ this:
       key: crystal
       name: 水晶（黄）
       cd: 62
+      cd_group: crystal  # 各色水晶共享冷却；其他颜色水晶后续录入时复用该组
     - id: 9
       key: pet_food
       name: 宠物食物
@@ -60,9 +65,9 @@ this:
       key: kami_village_scroll
       name: 卡米村传送卷轴
       cd: 32
-      delay: 4
+      cd_group: teleport_scroll
+      delay: 1  # 快速使用法（travel_item_fast_use）下传送约 1 秒完成
       landing: kami_village.kami_landing
-      todo: [cd, delay]
   # ------------------------------ 层级（位置状态的顶层区域，不挂锚点） ------------------------------
   layers:
     kk_room:
@@ -78,15 +83,13 @@ this:
         desc: 进游戏
         from: kk_room
         to: tavern.spawn
-        time: 60  # 读图+选英雄估时，待实测
-        todo: [time]
+        time: 60  # 进游戏规划估时；网络/卡顿波动不在世界事实中精确建模
       # 退游戏：局内任意位置退出 → 回 KK 房间
       leave_game:
         desc: 退游戏
         from: ingame.*
         to: kk_room
-        time: 5
-        todo: [time]
+        time: 15  # 退游戏规划估时；网络/卡顿波动不在世界事实中精确建模
   # ------------------------------ 基础设置 ------------------------------
   game:
     map_name: 九种兵器2诸神战场  # 搜索的地图名
@@ -94,6 +97,15 @@ this:
     enter_game_time: 3 # 按 Enter 后进入游戏的时间（秒）
     init_game_time: 15 # 游戏初始化时间（秒）
     teleport_time: 5 # 传送时间
+    # 传送卷轴快速使用法：按物品快捷键 → 点击英雄技能面板指定格（出现新面板）→ 按确认键，
+    # 可取消卷轴施法延迟，约 1 秒传送完毕（慢速法则需等满物品 delay）
+    travel_item_fast_use:
+      panel_grid: [2, 4]  # 英雄技能面板中点击的格子 [行, 列]（1-based），点击后出现新面板
+      confirm_key: z  # 点击格子后按此键取消传送施法延迟
+      reset_key: esc  # confirm_key 之后按此键把英雄技能面板还原到最初面板
+      pre_click_time: 0.3  # 使用tp后到点击面板格的间隔（秒），过密易丢操作
+      pre_reset_time: 0.3  # confirm_key 后到 reset_key 的间隔（秒）
+      fast_teleport_time: 1  # 快速法传送完成等待时间（秒）
     load_save_time: 8 # 读取存档的时间
     combat_timeout: 120 # 等待脱离战斗的最大秒数，超时强制继续
   # 难度选择界面配置（OCR 识别难度选项并点击）
@@ -253,9 +265,11 @@ this:
     retry_interval: 3 # 不可点击时重试间隔（秒）
     max_retries: 3 # 不可点击最大重试次数
   # ------------------------------ 裂隙boss（通用开 boss 机制） ------------------------------
-  # 所有裂隙 boss 开启方式一致：在场景 npc 的 boss_rift_coords 区域内找裂隙图，右击命中点
+  # 所有裂隙 boss 开启方式一致：以场景裂隙锚点 coords 为中心按 search_half 推导检测区域，
+  # 在区域内找裂隙图，右击命中点
   boss_rift:
     image: rift.bmp  # 裂隙图
+    search_half: [8, 8] # 以裂隙锚点 coords 为中心推导找图区域的半径 [半宽, 半高]
     click_offset: [3, 2] # find_pic 返回命中图左上角，右击点 = 命中点 + 偏移（约图中心）
     sim: 0.9 # 找图相似度
     delta_color: '101010' # 找图每通道颜色容差（WGC 帧与模板存在细微色差，零容差实测只有 0.886 会漏检）

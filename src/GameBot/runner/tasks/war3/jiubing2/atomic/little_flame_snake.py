@@ -29,7 +29,7 @@ class LittleFlameSnakeTask(AtomicTaskBase):
 
     _task_label = TASK_LABEL
     _walk_offset = [0, 0]
-    _task_grid_key = "little_flame_snake_grid"
+    _skill_key = "little_flame_snake"
     _npc_key = "kami_village.jephite"
 
     # 前置任务标志：本局是否已完成至少一次「毒蛇」

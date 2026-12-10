@@ -26,6 +26,10 @@
    - 任务行仍在且显示未完成：本次不成功、不计数，等待任务执行间隔后继续完成。
    - 任务行显示“已完成”但尚未消失：说明只剩提交未确认，下一轮直接补提交。
 
+5. **交任务回程**（`return_mode`）
+   - 默认（不声明）：作业轨迹末点必须是 NPC 附近步行点，杀怪完成后沿轨迹直接走回 NPC 交任务——适用于同区域任务。
+   - `return_mode: navigate`：跨场景任务使用。作业轨迹末点停在杀怪终点，杀怪完成后由执行层调 `SceneNavigator.travel_to()` 按世界模型导航回 NPC（例如水晶矿区：米奈希尔传送卷轴 → 步行黑石城入口传送圈 → 传送进黑石城 → 小地图走到负责人）。前置：背包必须备有回程所需物品（如米奈希尔传送卷轴），由上游任务 inventory 保障；导航路径不存在时启动预检直接报错。
+
 > `first_kill` 是路线点属性，是否标记取决于路线用途：会重复击杀同一批怪物的路线需要它，例如毒蛇、蛇蛋共享路线、小炎蛇、迅猛野兽、城门骚扰、刷装备；用途是避免第二轮到达同一杀怪点时怪物尚未刷新。`endless_main`、升级圣痕移动路线不是重复杀怪路线，因此没有、也不需要 `first_kill`。
 
 ## 迅猛野兽
@@ -61,7 +65,7 @@
 - **NPC**：水晶矿区负责人（`blackstone_city.crystal_mining_leader`）
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
 
-使用 `crystal_mining` 矿区路线。矿区坐标与部分路线参数仍是未实测占位，实机使用前需校准。
+使用 `crystal_mining` 矿区路线（p01→p13 一层/二层完整杀怪轨迹）。本任务是跨场景任务（矿区一层到二层后无法直接点小地图回城），声明 `return_mode: navigate`：杀怪结束后用米奈希尔传送卷轴回城，再经黑石城入口传送圈步行回负责人交任务，不走轨迹回程。
 
 ## 快速爆破
 
@@ -73,19 +77,6 @@
 - **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
 
 与水晶矿区共享同一矿区、同一 `crystal_mining` 路线；组合方案中两个原子任务映射到同一路线片段。
-
-## 黑魔
-
-- **类名**：`BlackMagicTask`
-- **源码**：`src/GameBot/runner/tasks/war3/jiubing2/atomic/black_magic.py`
-- **配置**：`config/data/war3/jiubing2/tasks/atomic/black_magic.yaml`
-- **场景**：森之城
-- **NPC**：德鲁伊大祭司（`forest_city.druid_high_priest`）
-- **技能格**：`[1, 1]`
-- **刷新类型**：`respawn_type = "normal"`（公共规则 60 秒）
-
-黑魔可单独使用 `black_magic` 路线，也可与迅猛野兽组合；组合时使用独立的
-`swift_beast_black_magic` 路线，而不是拼接两条单独路线。相关坐标与路线仍有未实测占位。
 
 ## 毒蛇
 
@@ -133,6 +124,7 @@
 | 配置项 | 说明 |
 |--------|------|
 | `route` | 执行路线实体引用；路线点由配置引擎注入为 `points` |
+| `return_mode` | 交任务回程方式；缺省为沿轨迹步行回 NPC，`navigate` 表示杀怪完成后调场景导航器回 NPC（跨场景任务） |
 | `first_kill` | 路线点标记：第一个杀怪点；点位执行完成后记录保守计时起点 |
 | `respawn_type` | 首杀/任务怪物类型；实际秒数读九兵公共规则 `war3.jiubing2.respawn_time` |
 | `approach.walk_mode` / `approach.walk_time` | 接近任务 NPC 的走法与等待时间；当前所有原子任务统一为 `walk_mode = 0`、`walk_time = 1` |
@@ -142,7 +134,7 @@
 
 | 上游任务 | 原子任务 |
 |----------|----------|
-| `ForestReputationTask` | `SwiftBeastTask` / `BlackMagicTask`（按 variant 可组合） |
+| `ForestReputationTask` | `SwiftBeastTask` |
 | `BlackstoneReputationTask` | `GateHarassmentTask` 或 `CrystalMiningTask` + `QuickDemolitionTask`（按 variant） |
 | `UpgradeStigmataTask` | `GateHarassmentTask` / `CrystalMiningTask` / `QuickDemolitionTask`（按机会任务配置） |
 | `PersonalAchievementTask` | `VenomousSnakeTask` + `SnakeEggTask` + `LittleFlameSnakeTask` |

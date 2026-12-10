@@ -265,10 +265,13 @@ class CombatHelper:
                 hotkey = random.choice(hotkeys)
                 if coords:
                     logger.info(f"使用物品（目标坐标）：{item_name}（{hotkey}）→ {coords}")
+                    # ensure 必须在 move_to 之前：重按 F1 会居中镜头，
+                    # 若之后不重新对鼠标定位，屏幕坐标对应的世界点就变了
+                    self._war3.ensure_hero_selected(stop_event)
                     self.dm.move_to(*coords)
                     self.dm.key_press_char(hotkey)
                     self._war3.interruptible_wait(self.war3_cfg["key_time"], stop_event)
-                    self.dm.left_click()
+                    self._war3.left_click()
                 else:
                     logger.info(f"使用物品：{item_name}（{hotkey}）")
                     self._war3.use_inventory_item(hotkey, stop_event)

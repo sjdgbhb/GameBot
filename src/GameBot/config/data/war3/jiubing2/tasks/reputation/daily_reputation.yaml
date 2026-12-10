@@ -1,22 +1,23 @@
 # =============================================================================
 # 每日声望任务配置 — 获取黑石城、森之城声望各 150 点
 # 黑石城可选：城门骚扰，或水晶矿区+快速爆破（同矿区路线组合完成）
-# 森之城可选：迅猛野兽、黑魔，或迅猛野兽+黑魔（组合完成时使用独立组合路线）
+# 森之城：迅猛野兽
 # =============================================================================
 extends:
   - war3.jiubing2.tasks.atomic.blackstone_gate_harassment
   - war3.jiubing2.tasks.atomic.crystal_mining
   - war3.jiubing2.tasks.atomic.quick_demolition
   - war3.jiubing2.tasks.atomic.swift_beast
-  - war3.jiubing2.tasks.atomic.black_magic
   - war3.jiubing2.scenes.menethil
 # 物品栏装备
-# slot: 格子编号 0~5 对应第 1~6 格
+# slot: 格子编号 1~6（与游戏内物品栏快捷键一致）
 # item: 物品名（映射表在 jiubing2.yaml 的 items 中）
 # 快捷键由配置引擎从 kk.hotkeys.inventory_slots 派生到 hero.inventory_slots
 hero:
   inventory:
-    - slot: 4  # 传送至远古森林外围入口的卷轴
+    - slot: 1  # 米奈希尔传送卷轴：水晶矿区跨层回程导航必需品（矿区 → 卷轴回米奈希尔 → 黑石城圈 → 交任务）
+      item: 米奈希尔传送卷轴
+    - slot: 5  # 传送至远古森林外围入口的卷轴
       item: 远古森林外围入口传送卷轴
 this:
   name: 每日声望
@@ -29,7 +30,7 @@ this:
   orchestration:
     transfer_to_forest:
       enabled: true
-      destination: forest_city.*
+      destination: forest_city.diana  # 直接走到狄安娜附近，避免刚到传送圈就用短 walk_time 接任务导致首次点击落空
     # ── 黑石城声望：selected 选择一个方案 ─────────────────────────────────
     blackstone:
       enabled: true
@@ -63,11 +64,11 @@ this:
     # ── 森之城声望：selected 选择一个方案 ─────────────────────────────────
     forest:
       enabled: true
-      selected: swift_beast  # swift_beast / black_magic / swift_beast_black_magic
+      selected: swift_beast
       name: 每日森之城声望
       progress_label: 森之城  # 浮窗显示标签
       target_reputation: 150 # 获取声望（每日声望上限150）
-      reputation_per_run: 10 # 森之城任务声望缺省值；原子任务配置 reputation_per_run 可覆盖（黑魔为 5）
+      reputation_per_run: 10 # 森之城任务声望缺省值；原子任务配置 reputation_per_run 可覆盖
       variants:
         - key: swift_beast
           label: 迅猛野兽
@@ -77,24 +78,5 @@ this:
           route_segments:
             - route: swift_beast
               tasks: [swift_beast]
-        - key: black_magic
-          label: 黑魔
-          atomic_tasks:
-            - key: black_magic
-              walk_time: 1
-          route_segments:
-            - route: black_magic
-              tasks: [black_magic]
-        # 迅猛野兽/黑魔位置分散，组合完成时使用独立组合路线，而不是拼接两条单独路线
-        - key: swift_beast_black_magic
-          label: 迅猛野兽+黑魔
-          atomic_tasks:
-            - key: swift_beast
-              walk_time: 1
-            - key: black_magic
-              walk_time: 1
-          route_segments:
-            - route: swift_beast_black_magic
-              tasks: [swift_beast, black_magic]
       loop:
         interval: 1.5  # 两轮任务之间的间隔（秒）；刷新等待由原子任务按首杀点控制

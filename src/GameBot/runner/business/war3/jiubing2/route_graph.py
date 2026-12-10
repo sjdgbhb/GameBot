@@ -226,10 +226,22 @@ def render_mermaid(reg: EntityRegistry) -> str:
         legs = _route_legs(reg, route)
         wm = _WALK_MODE_LABEL.get(route.walk_mode, f"walk{route.walk_mode}")
         for i, (a, b, kind, t) in enumerate(legs):
-            label = f"{wm} ~{route.time:g}s" if i == 0 else ""
+            label = f"移动事实·{wm} ~{route.time:g}s" if i == 0 else ""
             if i > 0 and t is not None:
                 label = f"~{t:g}s"
             edges.append("  " + _edge_op(a, b, label, kind))
+
+    # 作业轨迹：仅按点位锚点顺序画虚线链，明确标注“作业轨迹”；
+    # 它们不参与导航寻路，也不与移动事实共用标签。
+    for track in sorted(reg.work_tracks.values(), key=lambda t: t.id):
+        nodes = []
+        for point in track.points:
+            node = _state_node(reg, point.anchor)
+            if not nodes or nodes[-1] != node:
+                nodes.append(node)
+        for i, (a, b) in enumerate(zip(nodes, nodes[1:])):
+            label = f"作业轨迹 {track.id}" if i == 0 else ""
+            edges.append(f'  {a} -. "{label}" .-> {b}')
 
     # 物品边：ingame.* -.物品.-> landing（单向虚线，前置 = 持有+cd）；耗时=施法延迟 delay
     for item, st in landings:
@@ -244,7 +256,8 @@ def render_mermaid(reg: EntityRegistry) -> str:
     # 图例
     lines.append("  subgraph LG[图例]")
     lines.append("    direction TB")
-    lines.append('    lg_r1["锚点/区域"] -->|"路线：走法+耗时（单向）"| lg_r2["锚点"]')
+    lines.append('    lg_r1["锚点/区域"] -->|"移动事实：走法+耗时（单向）"| lg_r2["锚点"]')
+    lines.append('    lg_w1["锚点"] -. "作业轨迹：点位顺序（不用于寻路）" .-> lg_w2["锚点"]')
     lines.append('    lg_t1{{"传送圈/枢纽锚点"}} <-->|"传送圈：耗时"| lg_t2["锚点"]')
     lines.append('    lg_t3{{"单向传送边"}} -. "右键传送（有前置）" .-> lg_t4["锚点"]')
     lines.append('    lg_h1{{"枢纽"}} -. "枢纽边：可达整片区域" .-> lg_h2(["ingame.*"])')

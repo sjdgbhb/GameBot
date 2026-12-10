@@ -57,17 +57,13 @@ class UpgradeStigmataTask(AtomicLoopTask):
         )
 
     @property
-    def _board(self) -> dict:
-        """圣痕技能板布局配置（flip_grid + 各位置 [页, 行]）。"""
-        return self._npc.get("board", {})
-
-    @property
-    def _layout(self) -> dict:
-        return self._board.get("layout", {})
+    def _skills(self) -> dict:
+        """圣痕技能板配置（统一 skills 结构：词条位 page/row + flip 固定格）。"""
+        return self._npc.get("skills", {})
 
     @property
     def _flip_grid(self) -> list:
-        return self._board.get("flip_grid", [3, 4])
+        return (self._skills.get("flip") or {}).get("grid", [3, 4])
 
     @property
     def _ocr_cfg(self) -> dict:
@@ -87,9 +83,6 @@ class UpgradeStigmataTask(AtomicLoopTask):
         desc = pt.get("desc", "未知路线点")
         wait_time = pt.get("time", 5)
         logger.info(f"走到：{desc}，预计 {wait_time} 秒）")
-        gt = self.war3_cfg["general_time"]
-        self.dm.key_press_char("F1")
-        self._interruptible_wait(gt)
         self.war3.move_to_minimap_point(
             pt["mini_coords"],
             pt["coords"],
@@ -114,6 +107,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
             monitor=monitor,
             nearby_cleaner=self.nearby_cleaner,
             state=self._atomic_state,
+            navigator=self.navigator,
         )
         try:
             return task.run(stop_event=self._stop_event)
@@ -234,16 +228,17 @@ class UpgradeStigmataTask(AtomicLoopTask):
         # 点击圣痕NPC选中（选中后技能板翻页重置为第1页）
         self.dm.move_to(*coords)
         self._interruptible_wait(gt)
-        self.dm.left_click()
+        self.war3.left_click()
         self._interruptible_wait(swt)
 
         # 下位在第2页，需先点翻页按钮
-        page, row = self._layout.get(pos, [1, 1])
+        pos_entry = self._skills.get(pos) or {}
+        page, row = pos_entry.get("page", 1), pos_entry.get("row", 1)
         if page == 2:
             fx, fy = self.ui.get_skill_coords(*self._flip_grid)
             self.dm.move_to(fx, fy)
             self._interruptible_wait(gt)
-            self.dm.left_click()
+            self.war3.left_click()
             self._interruptible_wait(swt)
 
         # 点击对应词条的技能格（列 = idx + 1）
@@ -251,7 +246,7 @@ class UpgradeStigmataTask(AtomicLoopTask):
         sx, sy = self.ui.get_skill_coords(row, col)
         self.dm.move_to(sx, sy)
         self._interruptible_wait(gt)
-        self.dm.left_click()
+        self.war3.left_click()
 
         # 检测成功/失败提示（与接任务文本提示同区域、同方式）；
         # 优先用持续 monitor（实时性更好），无则回退到 war3 阻塞轮询。

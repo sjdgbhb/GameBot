@@ -621,6 +621,7 @@ class TestAtomicLoopTaskClosePopup(unittest.TestCase):
         task.war3_cfg = {"general_time": 0.1}
         task.full_cfg = full_cfg
         task.dm = MagicMock()
+        task.war3 = MagicMock()
         return task
 
     def test_close_popup_none_escape(self):
@@ -629,7 +630,7 @@ class TestAtomicLoopTaskClosePopup(unittest.TestCase):
 
         task._close_popup(None)
 
-        task.dm.key_press_char.assert_called_once_with("Escape")
+        task.dm.key_press_char.assert_called_once_with("esc")
         task.dm.move_to.assert_not_called()
         task.dm.left_click.assert_not_called()
 
@@ -644,7 +645,8 @@ class TestAtomicLoopTaskClosePopup(unittest.TestCase):
         task._close_popup((100, 200))
 
         task.dm.move_to.assert_called_once_with(100, 200)
-        task.dm.left_click.assert_called_once()
+        # 弹窗关闭点击走输入层标脏原语（war3.left_click），不再直接调 dm
+        task.war3.left_click.assert_called_once()
         task.dm.key_press_char.assert_not_called()
 
     def test_close_popup_escape_fallback(self):
@@ -657,7 +659,7 @@ class TestAtomicLoopTaskClosePopup(unittest.TestCase):
 
         task._close_popup((0, 0))
 
-        task.dm.key_press_char.assert_called_once_with("Escape")
+        task.dm.key_press_char.assert_called_once_with("esc")
 
 
 class TestEndlessTaskDoKK(unittest.TestCase):

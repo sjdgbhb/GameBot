@@ -1,6 +1,8 @@
 """实体注册表单元测试 — ItemTable / EntityRegistry（内存 cfg，不读 YAML）。"""
 
 import copy
+import subprocess
+import sys
 
 import pytest
 
@@ -19,8 +21,8 @@ pytestmark = [pytest.mark.unit]
 # aliases 等真实配置未用的字段由各测试自行注入
 ITEMS = [
     {"id": 0, "key": "pickup", "name": "拾取", "cd": 0},
-    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 32},
-    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 32},
+    {"id": 1, "key": "hp_potion", "name": "血瓶", "cd": 32, "cd_group": "consumable_hp"},
+    {"id": 2, "key": "mp_potion", "name": "蓝瓶", "cd": 15, "cd_group": "consumable_mp"},
     {"id": 3, "key": "invincible", "name": "无敌", "cd": 62},
     {
         "id": 4,
@@ -28,6 +30,7 @@ ITEMS = [
         "name": "米奈希尔传送卷轴",
         "cd": 32,
         "delay": 4,
+        "cd_group": "teleport_scroll",
         "landing": "menethil.resurrection_stone",
     },
     {
@@ -36,11 +39,12 @@ ITEMS = [
         "name": "远古森林外围入口传送卷轴",
         "cd": 32,
         "delay": 4,
+        "cd_group": "teleport_scroll",
         "landing": "menethil.forest_entrance",
     },
     {"id": 6, "key": "blink_dagger", "name": "跳刀", "cd": 62},
     {"id": 7, "key": "fishing_rod", "name": "鱼竿", "cd": 3},
-    {"id": 8, "key": "crystal", "name": "水晶（黄）", "cd": 62},
+    {"id": 8, "key": "crystal", "name": "水晶（黄）", "cd": 62, "cd_group": "crystal"},
     {"id": 9, "key": "pet_food", "name": "宠物食物", "cd": 0},
     {
         "id": 10,
@@ -48,8 +52,8 @@ ITEMS = [
         "name": "卡米村传送卷轴",
         "cd": 32,
         "delay": 4,
+        "cd_group": "teleport_scroll",
         "landing": "kami_village.kami_landing",
-        "todo": ["cd", "delay"],
     },
 ]
 
@@ -91,14 +95,20 @@ SCENES = {
         "name": "森之城",
         "layer": "ingame",
         "anchors": {
-            "fishing_spot": {"name": "鱼点", "desc": "森之城钓鱼点", "mini_coords": [138, 961], "coords": [945, 462]},
+            "fishing_spot": {
+                "name": "鱼点",
+                "desc": "森之城钓鱼点",
+                "tags": ["fishing_spot"],
+                "mini_coords": [138, 961],
+                "coords": [945, 462],
+            },
             "diana": {
                 "name": "狄安娜",
                 "desc": "月之女祭司狄安娜",
                 "mini_coords": [230, 986],
                 "coords": [936, 432],
                 "walk_offset": [0, 100],
-                "beast_grid": [1, 1],
+                "skills": {"swift_beast": {"grid": [1, 1], "action": "quest"}},
             },
             "menethil_waygate": {"mini_coords": [260, 993], "coords": [1326, 280]},
         },
@@ -259,11 +269,21 @@ class TestItemTable:
         assert t.item_id("pet_food") == 9 and t.item("宠物食物").id == 9
 
     def test_item_todos(self, reg):
-        assert reg.item_todos("kami_village_scroll") == [
-            TodoEntry("war3.jiubing2.items[kami_village_scroll]", ("cd", "delay"))
-        ]
+        assert reg.item_todos("kami_village_scroll") == []
         assert reg.items.item("menethil_scroll").cd == 32
         assert reg.item_todos("fishing_rod") == []
+
+    def test_shared_cooldown_group(self):
+        items = copy.deepcopy(ITEMS)
+        items.append({"id": 11, "key": "crystal_blue", "name": "水晶（蓝）", "cd": 62, "cd_group": "crystal"})
+        table = ItemTable(items)
+        assert table.cooldown_key("crystal") == "crystal"
+        assert table.shares_cooldown("crystal", "crystal_blue")
+        assert table.cooldown_key("hp_potion") == "consumable_hp"
+        assert not table.shares_cooldown("hp_potion", "mp_potion")
+        assert table.cooldown_key("menethil_scroll") == "teleport_scroll"
+        assert table.shares_cooldown("menethil_scroll", "kami_village_scroll")
+        assert not table.shares_cooldown("menethil_scroll", "crystal")
 
 
 class TestLanding:
@@ -713,6 +733,119 @@ class TestNavigationGraph:
         with pytest.raises(EntityRegistryError, match="无法从"):
             reg.find_path("forest_city.diana", "forest_city.menethil_waygate", allowed_items=set())
 
+    def _bidi_cfg(self, route):
+        scenes = copy.deepcopy(SCENES)
+        scenes["forest_city"]["edges"]["routes"]["menethil_waygate_to_diana"] = route
+        return make_cfg(scenes=scenes)
+
+    def test_bidirectional_route_expands_reverse(self):
+        reg = EntityRegistry.from_cfg(
+            self._bidi_cfg(
+                {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "bidirectional": True,
+                    "time": 5,
+                    "walk_mode": 2,
+                }
+            )
+        )
+        rev = reg.movement_fact("forest_city.diana_to_menethil_waygate")
+        assert str(rev.from_) == "forest_city.diana"
+        assert str(rev.to) == "forest_city.menethil_waygate"
+        assert rev.time == 5 and rev.walk_mode == 2
+        # 反向边可直接参与寻路
+        path = reg.find_path("forest_city.diana", "forest_city.menethil_waygate", allowed_items=set())
+        assert any(getattr(e, "ref", None) == "forest_city.diana_to_menethil_waygate" for e in path.edges)
+
+    def test_bidirectional_reverse_overrides(self):
+        reg = EntityRegistry.from_cfg(
+            self._bidi_cfg(
+                {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "bidirectional": True,
+                    "time": 5,
+                    "walk_mode": 2,
+                    "to_offset": [10, 0],
+                    "reverse_time": 8,
+                    "reverse_walk_mode": 1,
+                    "reverse_to_offset": [-20, 0],
+                }
+            )
+        )
+        rev = reg.movement_fact("forest_city.diana_to_menethil_waygate")
+        assert rev.time == 8 and rev.walk_mode == 1
+        # reverse_to_offset 生效：到达 menethil_waygate（coords [1326, 280]）加 x-20
+        assert rev.points[-1].data["coords"] == [1306, 280]
+        # 正向 to_offset 不外泄到反向边以外的方向：正向到达 diana 用 to_offset
+        fwd = reg.movement_fact("forest_city.menethil_waygate_to_diana")
+        assert fwd.points[-1].data["coords"] == [946, 432]
+
+    def test_bidirectional_forward_offset_not_carried_to_reverse(self):
+        reg = EntityRegistry.from_cfg(
+            self._bidi_cfg(
+                {
+                    "from": "forest_city.menethil_waygate",
+                    "to": "forest_city.diana",
+                    "bidirectional": True,
+                    "time": 5,
+                    "walk_mode": 2,
+                    "to_offset": [10, 0],
+                }
+            )
+        )
+        rev = reg.movement_fact("forest_city.diana_to_menethil_waygate")
+        # 无 reverse_to_offset 时回落锚点本身坐标（menethil_waygate 无 walk_offset）
+        assert rev.points[-1].data["coords"] == [1326, 280]
+
+    def test_bidirectional_region_from_rejected(self):
+        with pytest.raises(EntityRegistryError, match="区域起点"):
+            EntityRegistry.from_cfg(
+                self._bidi_cfg(
+                    {
+                        "from": "forest_city.*",
+                        "to": "forest_city.diana",
+                        "bidirectional": True,
+                        "time": 5,
+                        "walk_mode": 2,
+                    }
+                )
+            )
+
+    def test_bidirectional_explicit_points_rejected(self):
+        with pytest.raises(EntityRegistryError, match="points"):
+            EntityRegistry.from_cfg(
+                self._bidi_cfg(
+                    {
+                        "from": "forest_city.menethil_waygate",
+                        "to": "forest_city.diana",
+                        "bidirectional": True,
+                        "time": 5,
+                        "walk_mode": 2,
+                        "points": [{"anchor": "forest_city.diana"}],
+                    }
+                )
+            )
+
+    def test_bidirectional_collision_with_explicit_reverse_rejected(self):
+        scenes = copy.deepcopy(SCENES)
+        scenes["forest_city"]["edges"]["routes"]["menethil_waygate_to_diana"] = {
+            "from": "forest_city.menethil_waygate",
+            "to": "forest_city.diana",
+            "bidirectional": True,
+            "time": 5,
+            "walk_mode": 2,
+        }
+        scenes["forest_city"]["edges"]["routes"]["diana_to_menethil_waygate"] = {
+            "from": "forest_city.diana",
+            "to": "forest_city.menethil_waygate",
+            "time": 6,
+            "walk_mode": 2,
+        }
+        with pytest.raises(EntityRegistryError, match="只能留其一"):
+            EntityRegistry.from_cfg(make_cfg(scenes=scenes))
+
     def test_find_path_tie_prefers_fewer_edges(self):
         scenes = copy.deepcopy(SCENES)
         scenes["menethil"]["edges"]["routes"]["forest_entrance_to_forest_waygate"] = {
@@ -789,6 +922,47 @@ class TestAnchorsAndTeleportEdges:
         with pytest.raises(EntityRegistryError, match="orphan_gate"):
             reg.parse_state("menethil.orphan_gate")
         assert "orphan_gate" in reg.teleports("menethil")  # 传送边本身不受影响
+
+    def test_click_teleport_approach_anchor(self):
+        """click 传送边可声明同场景接近锚点；执行视图同时携带接近点与右键目标。"""
+        scenes = copy.deepcopy(SCENES)
+        scenes["menethil"]["anchors"]["portal_nearby"] = {
+            "name": "传送门附近",
+            "mini_coords": [10, 10],
+            "coords": [100, 100],
+        }
+        scenes["menethil"]["anchors"]["portal"] = {
+            "name": "传送门",
+            "mini_coords": [20, 20],
+            "coords": [200, 200],
+        }
+        scenes["menethil"]["edges"]["teleport"]["portal"] = {
+            "trigger": "click",
+            "walk_mode": 2,
+            "time": 2,
+            "approach_anchor": "menethil.portal_nearby",
+            "to": "palace.menethil_waygate",
+        }
+        reg = EntityRegistry.from_cfg(make_cfg(scenes=scenes))
+        point = reg.teleport_point("menethil.portal")
+        assert point["approach_mini_coords"] == [10, 10]
+        assert point["approach_coords"] == [100, 100]
+        assert point["coords"] == [200, 200]  # 右键目标仍是传送门本体
+
+    def test_click_teleport_approach_must_be_own_scene_anchor(self):
+        scenes = copy.deepcopy(SCENES)
+        scenes["menethil"]["edges"]["teleport"]["forest_waygate"]["trigger"] = "click"
+        scenes["menethil"]["edges"]["teleport"]["forest_waygate"]["approach_anchor"] = "forest_city.diana"
+        with pytest.raises(EntityRegistryError, match="须为场景 menethil 内的具体锚点"):
+            EntityRegistry.from_cfg(make_cfg(scenes=scenes))
+
+    def test_click_teleport_approach_requires_coords(self):
+        scenes = copy.deepcopy(SCENES)
+        scenes["menethil"]["anchors"]["portal_nearby"] = {"name": "传送门附近"}
+        scenes["menethil"]["edges"]["teleport"]["forest_waygate"]["trigger"] = "click"
+        scenes["menethil"]["edges"]["teleport"]["forest_waygate"]["approach_anchor"] = "menethil.portal_nearby"
+        with pytest.raises(EntityRegistryError, match="缺少字段"):
+            EntityRegistry.from_cfg(make_cfg(scenes=scenes))
 
     def test_teleport_to(self, reg):
         assert reg.teleport_to("menethil.forest_waygate") == State("anchor", "forest_city", "menethil_waygate")
@@ -935,3 +1109,115 @@ class TestUserNavigationRoutes:
         bad["id"] = "forest_city.menethil_waygate_to_diana"
         with pytest.raises(EntityRegistryError, match="撞 id"):
             EntityRegistry.from_cfg(make_cfg(), user_routes=[bad])
+
+
+class TestWorkTracks:
+    CONTENT = {
+        "type": "execution",
+        "name": "测试作业",
+        "scene": "forest_city",
+        "purpose": "atomic",
+        "points": [
+            {
+                "desc": "狄安娜附近",
+                "anchor": "forest_city.diana",
+                "offset": [0, 100],
+                "walk_mode": 0,
+                "time": 5,
+            }
+        ],
+    }
+
+    def test_pure_data_module_imports_no_dm_or_pywin32(self):
+        code = (
+            "import sys; "
+            "import GameBot.runner.business.war3.jiubing2.entity_registry; "
+            "print(any(n == 'dm' or n.startswith('dm.') or n == 'win32com' or n.startswith('win32com.') for n in sys.modules))"
+        )
+        result = subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, text=True)
+        assert result.stdout.strip() == "False"
+
+    def test_scene_routes_are_movement_facts(self, reg):
+        fact = reg.movement_fact("forest_city.diana_to_fishing_spot")
+        assert fact is reg.route("forest_city.diana_to_fishing_spot")
+        assert fact.ref in reg.movement_facts
+        assert fact.__class__.__name__ == "MovementFact"
+
+    def test_work_track_points_store_anchor_reference_not_coords(self, reg):
+        track = reg.work_track("demo", copy.deepcopy(self.CONTENT))
+        assert track.scene == "forest_city" and track.purpose == "atomic"
+        point = track.points[0]
+        assert str(point.anchor) == "forest_city.diana"
+        assert point.offset == (0, 100)
+        assert "coords" not in point.data and "mini_coords" not in point.data
+
+    def test_resolve_work_track_points_derives_coords_from_anchor(self, reg):
+        points = reg.resolve_work_track_points("demo", copy.deepcopy(self.CONTENT))
+        assert points == [
+            {
+                "desc": "狄安娜附近",
+                "walk_mode": 0,
+                "time": 5,
+                "mini_coords": [230, 986],
+                "coords": [936, 532],
+            }
+        ]
+
+    def test_inline_absolute_coords_rejected(self, reg):
+        content = copy.deepcopy(self.CONTENT)
+        content["points"][0]["coords"] = [936, 532]
+        with pytest.raises(EntityRegistryError, match="内联绝对坐标"):
+            reg.work_track("demo", content)
+
+    def test_pure_navigation_purpose_rejected(self, reg):
+        content = copy.deepcopy(self.CONTENT)
+        content["purpose"] = "stigmata_transfer"
+        with pytest.raises(EntityRegistryError, match="纯导航"):
+            reg.work_track("demo", content)
+
+    def test_anchor_must_be_in_track_scene(self, reg):
+        content = copy.deepcopy(self.CONTENT)
+        content["points"][0]["anchor"] = "menethil.resurrection_stone"
+        with pytest.raises(EntityRegistryError, match="场景 forest_city 内具体锚点"):
+            reg.work_track("demo", content)
+
+    def test_graph_distinguishes_movement_facts_and_work_tracks(self):
+        from GameBot.runner.business.war3.jiubing2.route_graph import render_mermaid
+
+        content = copy.deepcopy(self.CONTENT)
+        content["points"].append(
+            {"desc": "鱼点", "anchor": "forest_city.fishing_spot", "offset": [0, 0], "walk_mode": 1, "time": 3}
+        )
+        cfg = make_cfg()
+        cfg["war3"]["jiubing2"]["_work_tracks"] = {"demo": content}
+        reg = EntityRegistry.from_cfg(cfg)
+        text = render_mermaid(reg)
+        assert "移动事实·" in text
+        assert "作业轨迹 demo" in text
+        assert "作业轨迹：点位顺序（不用于寻路）" in text
+        assert all(not isinstance(edge.payload, type(reg.work_tracks["demo"])) for edge in reg.navigation_edges)
+
+
+def test_anchor_tags_are_exposed_and_queryable(reg):
+    assert reg.anchor("forest_city.fishing_spot").tags == ("fishing_spot",)
+    assert reg.position_refs_with_tag("fishing_spot") == ["forest_city.fishing_spot"]
+    assert reg.position_has_tag("forest_city.fishing_spot", "fishing_spot")
+    assert not reg.position_has_tag("forest_city.diana", "fishing_spot")
+    assert not reg.position_has_tag("forest_city.*", "fishing_spot")
+
+
+def test_anchor_tags_reject_invalid_values():
+    cfg = make_cfg()
+    cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["anchors"]["fishing_spot"]["tags"] = ["bad-tag"]
+    with pytest.raises(EntityRegistryError, match="非法"):
+        EntityRegistry.from_cfg(cfg)
+
+
+def test_anchor_tags_reject_duplicate_values():
+    cfg = make_cfg()
+    cfg["war3"]["jiubing2"]["scenes"]["forest_city"]["anchors"]["fishing_spot"]["tags"] = [
+        "fishing_spot",
+        "fishing_spot",
+    ]
+    with pytest.raises(EntityRegistryError, match="重复"):
+        EntityRegistry.from_cfg(cfg)

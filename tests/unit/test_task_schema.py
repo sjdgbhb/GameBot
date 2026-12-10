@@ -169,5 +169,4 @@ class TestFactoryTaskSnapshot:
         assert atomic["crystal_mining"]["reputation_per_run"] == 10
         assert atomic["quick_demolition"]["reputation_per_run"] == 10
         assert atomic["swift_beast"]["reputation_per_run"] == 10
-        assert atomic["black_magic"]["reputation_per_run"] == 5
         Config.reset()

@@ -1,6 +1,8 @@
 # Tasks
 
-> 前置：`add-entity-registry` 的路线模型修订（design.md D3）完成后本变更才可开工；
+> **已废弃（2026-12-07）**：本变更不再实施，以下任务全部失效；不要勾选或 apply。废弃原因与替代关系见 [DEPRECATED.md](DEPRECATED.md)。
+>
+> 原前置说明：`add-entity-registry` 的路线模型修订（design.md D3）完成后本变更才可开工；
 > 其修订任务记录在该变更的 tasks.md 中。
 
 ## 1. 积木契约

@@ -19,6 +19,7 @@ from GameBot.runner.business.claim import (
     self_kk_pid,
 )
 from GameBot.runner.driver.claim_registry import parent_pid, window_pid
+from GameBot.runner.driver.window import win32_enum_window_handles
 from GameBot.utils import WindowLostError, logger
 
 _user32 = ctypes.windll.user32
@@ -137,7 +138,9 @@ class WindowManagerMixin:
         window_title = self.war3_cfg.get("window_title", "")
 
         def _candidates() -> list:
-            return [w["hwnd"] for w in self.dm.find_windows(window_class, window_title)]
+            # 候选枚举是纯只读 Win32 查询；避免每个候选都走 dm_bridge RPC，
+            # 归属判定仍在下方用 PID/PPID 精确复核，多开隔离语义不变。
+            return win32_enum_window_handles(window_class, window_title)
 
         def _resolve(hwnd: int):
             """war3 归属判定（只读）：窗口进程的直接父 PID 与本账号 kk_pid 比对。"""

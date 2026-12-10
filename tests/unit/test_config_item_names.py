@@ -16,31 +16,31 @@ ITEMS = [
 
 class TestResolveItemNames:
     def test_resolve_item_by_name(self):
-        inv = [{"slot": 0, "item": "鱼竿"}]
+        inv = [{"slot": 1, "item": "鱼竿"}]
         assert resolve_item_names(inv, ITEMS) == 1
-        assert inv == [{"slot": 0, "item_id": 7}]
+        assert inv == [{"slot": 1, "item_id": 7}]
 
     def test_resolve_item_by_alias(self):
-        inv = [{"slot": 1, "item": "米奈希尔传送券"}]
+        inv = [{"slot": 2, "item": "米奈希尔传送券"}]
         resolve_item_names(inv, ITEMS)
         assert inv[0]["item_id"] == 4 and "item" not in inv[0]
 
     def test_resolve_item_by_key(self):
-        inv = [{"slot": 2, "item": "fishing_rod"}]
+        inv = [{"slot": 3, "item": "fishing_rod"}]
         resolve_item_names(inv, ITEMS)
         assert inv[0]["item_id"] == 7
 
     def test_resolve_item_unknown_warns_and_keeps(self, caplog):
-        inv = [{"slot": 3, "item": "不存在的物品"}]
+        inv = [{"slot": 4, "item": "不存在的物品"}]
         with caplog.at_level(logging.WARNING):
             assert resolve_item_names(inv, ITEMS) == 0
-        assert inv == [{"slot": 3, "item": "不存在的物品"}]
+        assert inv == [{"slot": 4, "item": "不存在的物品"}]
         assert "不存在的物品" in caplog.text
 
     def test_resolve_item_existing_id_untouched(self):
-        inv = [{"slot": 0, "item_id": 4, "item": "鱼竿"}]
+        inv = [{"slot": 1, "item_id": 4, "item": "鱼竿"}]
         assert resolve_item_names(inv, ITEMS) == 0
-        assert inv == [{"slot": 0, "item_id": 4, "item": "鱼竿"}]
+        assert inv == [{"slot": 1, "item_id": 4, "item": "鱼竿"}]
 
     def test_resolve_item_duplicate_first_wins(self):
         items = [{"id": 1, "name": "甲"}, {"id": 2, "name": "乙", "aliases": ["甲"]}]

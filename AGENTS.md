@@ -39,8 +39,8 @@ GameBot — 魔兽争霸3 RPG地图"九种兵器2"的 Python 自动化脚本系�
 
 ## GitHub 规则
 - dev/main 分支受保护：合入必须走 PR，直接 push 会被仓库规则拒绝
-- **未经用户明确同意，绝不将任何分支合入远程 dev/main**（含 PR merge）
-- **main 分支的合并永远由用户本人在网页端手动操作**，即使用户同意也不代劳
+- **dev 和 main 的 PR 合并永远由用户本人在网页端手动操作，AI 只能创建 PR**——即使用户在计划中列出"合并到 dev/main"步骤或口头同意，也绝不执行 `gh pr merge` 或任何等效操作（教训：2026-12-08 hotfix 同步时误将用户确认流程当作授权，擅自合并了 PR #25）
+- **服务端硬门禁（2026-12-08 建立）**：本机 gh/git 一律以机器账号 `sjdgbhb-bot` 认证（GameBot 协作者，write 权限）；仓库已公开，dev/main ruleset 要求 PR 至少 1 个审批——bot 作为 PR 作者无法自审，合并被 GitHub 服务端拒绝，不依赖 AI 自觉。**禁止切换回用户本人账号执行 GitHub 操作**；用户本人在本机的推送同样走 bot 凭证属预期行为
 - push 本身也需用户明确要求才执行
 - **shell 命令统一用 PowerShell，禁止使用 `bash`**：本机 bash 入口实为 WSL Ubuntu 24.04（用户 test，HOME=/home/test，Linux 版 git），读不到 `C:\Users\admin\.gitconfig`（LFS filter、提交身份），且跨文件系统操作仓库——用 bash 执行 `git add` 会把 LFS 大文件实体（100MB+ onnx）直接提交进库并产生行尾噪音；其他工具也可能因 HOME 错误读到错误配置
   - **强制机制**：`.devin/hooks.v1.json` 挂了 PreToolUse 钩子 `.devin/hooks/force-powershell.ps1`——未指定 `shell_flavor` 的 exec 调用会被透明改写为 powershell，显式用 bash/zsh/fish 会被直接阻断；该钩子随 `.devin/` 入库，新会话自动生效（hook 配置在会话启动时加载，不热重载）

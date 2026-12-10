@@ -1,0 +1,35 @@
+extends:
+  - war3.jiubing2
+this:
+  name: 破碎荒漠
+  layer: ingame
+  anchors:
+    patrol_shattered_desert_p01:
+      name: patrol_shattered_desert_p01
+      desc: 6点入口
+      mini_coords: [197, 946]
+      coords: [910, 557]
+    patrol_shattered_desert_p02:
+      name: patrol_shattered_desert_p02
+      desc: 7点（第1处怪聚集点）
+      mini_coords: [138, 935]
+      coords: [891, 499]
+    patrol_shattered_desert_p03:
+      name: patrol_shattered_desert_p03
+      desc: 9点
+      mini_coords: [68, 865]
+      coords: [873, 582]
+    patrol_shattered_desert_p04:
+      name: patrol_shattered_desert_p04
+      desc: 10点
+      mini_coords: [92, 824]
+      coords: [1007, 398]
+    patrol_shattered_desert_p05:
+      name: patrol_shattered_desert_p05
+      desc: boss区域下方（准备使用跳刀回到起点）
+      mini_coords: [194, 936]
+      coords: [1101, 445]
+    patrol_shattered_desert_p05_action1:
+      name: patrol_shattered_desert_p05_action1
+      desc: boss区域下方（准备使用跳刀回到起点） 的动作目标
+      coords: [1126, 646]

@@ -93,6 +93,8 @@ def get_task_view(cfg: dict, task_name: str) -> dict:
     ):
         view.pop("route", None)
         view.pop("points", None)
+    if isinstance(leaf_node, dict) and leaf_node.get("movement_transfer") is not None:
+        view.pop("route", None)
     return view
 
 

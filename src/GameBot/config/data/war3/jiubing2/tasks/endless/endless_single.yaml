@@ -3,7 +3,7 @@
 # endless.py  创建好密码房即可运行
 # endless_single.py  英雄在3点石笋位置即可运行
 # =============================================================================
-extends: [war3.jiubing2.heroes.hxd]  # heroes.hxd 传递依赖 jiubing2；物品栏快捷键由 kk.hotkeys 引用实体提供
+extends: [war3.jiubing2.scenes.endless, war3.jiubing2.heroes.hxd]  # heroes.hxd 传递依赖 jiubing2；物品栏快捷键由 kk.hotkeys 引用实体提供
 this:
   name: 局内无尽
   route: endless_main  # 路线实体引用，点位内容见 routes/endless_main.yaml

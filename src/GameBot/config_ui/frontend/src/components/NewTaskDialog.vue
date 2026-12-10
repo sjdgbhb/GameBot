@@ -60,7 +60,7 @@ const accountOptions = computed(() => store.accountOptions)
 const heroOptions = computed(() => store.heroOptions)
 
 // 英雄是否需要由模板任务类型决定：钓鱼/刷局数/定时退出/升级圣痕/节日活动不要求选择英雄
-const HERO_FREE_TASK_KEYS = new Set(['others.fishing', 'others.game_count', 'others.timed_quit', 'others.upgrade_stigmata', 'festival.ingame_special'])
+const HERO_FREE_TASK_KEYS = new Set(['others.fishing', 'others.fishing_planning', 'others.game_count', 'others.timed_quit', 'others.upgrade_stigmata', 'festival.ingame_special'])
 const heroRelevant = computed(() => form.template !== null && !HERO_FREE_TASK_KEYS.has(form.template))
 
 function templateMeta(taskKey: string | null) {
