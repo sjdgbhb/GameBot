@@ -61,6 +61,12 @@
 - 主进程和子进程都声明 DPI 感知，保证坐标系一致
 - 所有坐标基于客户区（非屏幕坐标），无需转换
 
+### war3 客户区尺寸兜底
+- 业务坐标按 `war3.client_size` 的逻辑客户区标定；窗口管理先尝试闭环 resize 精确对齐
+- resize 失败且偏差在 `war3.client_resize.max_scale_error_pct` 内时，`client_coords.py` 只为该 war3 hwnd 注册逻辑坐标归一化
+- 归一化在驱动边界生效：`InputMixin.move_to` 把逻辑坐标换算到当前物理客户区，WGC 把逻辑 bbox 映射到物理客户区取帧后缩放回逻辑尺寸；业务层不感知差异
+- 窗口重新对齐或释放认领时必须注销注册，避免 hwnd 复用沿用旧缩放
+
 ## 配置约定
 
 | 配置项 | 位置 | 语义 |
@@ -72,6 +78,7 @@
 | `war3.bind_foreground.*` | war3.toml | 前台绑定参数（normal 系鼠标/键盘；display 仅大漠输入注入配套用，截图走 WGC） |
 | `war3.bind_background.*` | war3.toml | 后台绑定参数（dx 系鼠标/键盘 + windows 键盘；display 仅保留配套，截图走 WGC） |
 | `war3.wgc_min_interval_ms` | war3.toml | WGC 最小出帧间隔（毫秒） |
+| `war3.client_resize.*` | war3.toml `[this.client_resize]` | 客户区闭环 resize 次数/等待与坐标归一化兜底策略 |
 | `base.paths.screenshot_path` | base.toml `[this.paths]` | 调试截图输出目录 |
 
 ## 禁忌

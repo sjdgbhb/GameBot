@@ -23,6 +23,7 @@
 
 import atexit
 import ctypes
+import math
 import threading
 import time
 from ctypes import wintypes
@@ -30,6 +31,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 
+from GameBot.runner.driver.client_coords import logical_client_size
 from GameBot.utils.debug_trace import trace
 from GameBot.utils.exception_handler import CaptureError
 from GameBot.utils.logger import logger
@@ -391,19 +393,46 @@ class WgcCapture:
         return self.latest_frame().copy()
 
     def grab_client(self, bbox: Tuple[int, int, int, int]) -> np.ndarray:
-        """按客户区坐标 bbox=(x1,y1,x2,y2) 裁剪最新帧，返回 BGRA ndarray 副本。"""
+        """按客户区坐标 bbox=(x1,y1,x2,y2) 裁剪最新帧，返回 BGRA ndarray 副本。
+
+        hwnd 启用客户区归一化时，bbox 仍按逻辑基准尺寸解释：先映射到当前
+        物理客户区裁剪，再缩放回逻辑 bbox 尺寸，保证 OCR/找图/AI 输入与
+        1902x1033 标定坐标一致。
+        """
         trace(f"wgc.grab.before_latest hwnd={self._hwnd} bbox={bbox}")
         frame = self.latest_frame()
         trace(f"wgc.grab.after_latest hwnd={self._hwnd} bbox={bbox} frame_shape={frame.shape}")
         (ox, oy), (cw, ch) = self._client_offset(frame)
         x1, y1, x2, y2 = (int(v) for v in bbox)
-        if not (0 <= x1 < x2 <= cw and 0 <= y1 < y2 <= ch):
-            raise CaptureError(f"bbox 超出客户区: bbox={bbox}, client={cw}x{ch}, hwnd={self._hwnd}")
+        logical = logical_client_size(self._hwnd)
+
+        if logical and logical != (cw, ch):
+            lw, lh = logical
+            if not (0 <= x1 < x2 <= lw and 0 <= y1 < y2 <= lh):
+                raise CaptureError(f"bbox 超出逻辑客户区: bbox={bbox}, logical={lw}x{lh}, hwnd={self._hwnd}")
+            # 边缘用 floor/ceil 覆盖完整逻辑区域；整客户区时精确取完整物理客户区
+            px1 = 0 if x1 == 0 else int(math.floor(x1 * cw / lw))
+            py1 = 0 if y1 == 0 else int(math.floor(y1 * ch / lh))
+            px2 = cw if x2 == lw else int(math.ceil(x2 * cw / lw))
+            py2 = ch if y2 == lh else int(math.ceil(y2 * ch / lh))
+            px1, py1 = max(0, px1), max(0, py1)
+            px2, py2 = min(cw, max(px1 + 1, px2)), min(ch, max(py1 + 1, py2))
+        else:
+            if not (0 <= x1 < x2 <= cw and 0 <= y1 < y2 <= ch):
+                raise CaptureError(f"bbox 超出客户区: bbox={bbox}, client={cw}x{ch}, hwnd={self._hwnd}")
+            px1, py1, px2, py2 = x1, y1, x2, y2
+
         trace(
-            f"wgc.grab.before_crop hwnd={self._hwnd} bbox={bbox} offset=({ox},{oy}) "
-            f"client=({cw},{ch}) frame_shape={frame.shape}"
+            f"wgc.grab.before_crop hwnd={self._hwnd} bbox={bbox} physical=({px1},{py1},{px2},{py2}) "
+            f"offset=({ox},{oy}) client=({cw},{ch}) frame_shape={frame.shape}"
         )
-        img = frame[oy + y1 : oy + y2, ox + x1 : ox + x2].copy()
+        img = frame[oy + py1 : oy + py2, ox + px1 : ox + px2].copy()
+        out_w, out_h = x2 - x1, y2 - y1
+        if img.shape[1] != out_w or img.shape[0] != out_h:
+            from PIL import Image
+
+            resample = getattr(getattr(Image, "Resampling", Image), "BILINEAR")
+            img = np.array(Image.fromarray(img).resize((out_w, out_h), resample))
         trace(f"wgc.grab.after_crop hwnd={self._hwnd} bbox={bbox} img_shape={img.shape}")
         return img
 
@@ -414,7 +443,10 @@ class WgcCapture:
         return img
 
     def client_size(self) -> Tuple[int, int]:
-        """当前帧客户区尺寸 (w, h)。"""
+        """客户区尺寸 (w, h)；启用归一化时返回业务逻辑尺寸。"""
+        logical = logical_client_size(self._hwnd)
+        if logical:
+            return logical
         frame = self.latest_frame()
         _, (cw, ch) = self._client_offset(frame)
         return cw, ch
