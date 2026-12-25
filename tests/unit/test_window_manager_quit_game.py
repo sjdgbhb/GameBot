@@ -9,6 +9,7 @@ import os
 import sys
 import unittest
 from contextlib import ExitStack, contextmanager
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -317,26 +318,32 @@ class TestMarkerOwnerParsing(unittest.TestCase):
     def test_identify_owner_reads_split_sender_line(self):
         """玩家名与 token 被 OCR 拆成两行时，应回看上一行解析玩家名。"""
         war3 = _make_war3()
-        war3.war3_cfg["multi_instance"] = {
+        war3_cfg = getattr(war3, "war3_cfg")
+        war3_cfg["multi_instance"] = {
             "chat_area_coords": [0, 0, 100, 100],
             "send_retries": 1,
             "verify_wait": 0,
         }
-        war3.set_client_size = MagicMock()
-        war3.send_msg = MagicMock()
-        war3.interruptible_wait = MagicMock()
+        setattr(war3, "set_client_size", MagicMock())
+        setattr(war3, "send_msg", MagicMock())
+        setattr(war3, "interruptible_wait", MagicMock())
 
         @contextmanager
         def bind_cm(*_args, **_kwargs):
             yield
 
-        war3.dm.bind_window.side_effect = bind_cm
+        dm = cast(MagicMock, war3.dm)
+        dm.bind_window.side_effect = bind_cm
         marker = f"gb{os.getpid():x}"
-        war3.ocr_lines = MagicMock(
-            return_value=[
-                {"text": "盟友：平安喜乐："},
-                {"text": f"{marker}abcd"},
-            ]
+        setattr(
+            war3,
+            "ocr_lines",
+            MagicMock(
+                return_value=[
+                    {"text": "盟友：平安喜乐："},
+                    {"text": f"{marker}abcd"},
+                ]
+            ),
         )
 
         self.assertEqual(war3._identify_owner_by_chat(700), "平安喜乐")
