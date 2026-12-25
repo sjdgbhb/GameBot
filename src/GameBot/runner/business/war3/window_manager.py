@@ -27,6 +27,57 @@ _user32.IsWindow.restype = wintypes.BOOL
 _user32.IsIconic.argtypes = [wintypes.HWND]
 _user32.IsIconic.restype = wintypes.BOOL
 
+_CHAT_CHANNEL_LABELS = {
+    "盟友",
+    "所有人",
+    "全部",
+    "观察者",
+    "裁判",
+    "all",
+    "allies",
+    "ally",
+    "observers",
+    "observer",
+    "private",
+}
+# 玩家名前面可能接阵营/称号后缀，取 token 前的最后一个分隔段作为玩家名
+_CHAT_PREFIX_DELIMITERS = ("：", ":", "]", "】", "〕", "〉", "》", ")", "）", ">", "＞", "|", "｜")
+_CHAT_TRAILING_SEPARATORS = "：:;；,，.。、|｜ "
+
+
+def _compact_chat_text(text: str) -> str:
+    """OCR 聊天文本去空白（token/玩家名匹配均按紧凑文本处理）。"""
+    return "".join(str(text or "").split())
+
+
+def _is_channel_label(name: str) -> bool:
+    """是否聊天频道/接收范围标签（不能作为玩家归属名写入注册表）。"""
+    compact = _compact_chat_text(name).casefold().strip("[]【】〔〕()（）<>＜＞{}")
+    return compact in _CHAT_CHANNEL_LABELS
+
+
+def _extract_sender_from_prefix(prefix: str) -> str:
+    """从 token 前的文本反向提取玩家名，剥离前置称号/阵营标签。"""
+    sender = _compact_chat_text(prefix).rstrip(_CHAT_TRAILING_SEPARATORS)
+    cut = -1
+    for sep in _CHAT_PREFIX_DELIMITERS:
+        cut = max(cut, sender.rfind(sep))
+    if cut >= 0:
+        sender = sender[cut + 1 :]
+    sender = sender.strip(_CHAT_TRAILING_SEPARATORS)
+    if not sender or _is_channel_label(sender):
+        return ""
+    return sender
+
+
+def _extract_marker_owner_from_line(text: str, marker: str) -> str:
+    """在单行 OCR 文本中定位 marker，并从 marker 前反向解析玩家名。"""
+    compact = _compact_chat_text(text)
+    pos = compact.find(marker)
+    if pos < 0:
+        return ""
+    return _extract_sender_from_prefix(compact[:pos])
+
 
 class WindowManagerMixin:
     """War3Business 的窗口管理 mixin。
@@ -158,7 +209,7 @@ class WindowManagerMixin:
         def _identify(hwnd: int) -> bool:
             """war3 聊天 token 自举（仅游戏内启动、kk_pid 未知时触发）。"""
             owner = self._identify_owner_by_chat(hwnd, stop_event)
-            if not owner:
+            if not owner or _is_channel_label(owner):
                 return False
             kk_pid = parent_pid(window_pid(hwnd))
             if kk_pid:
@@ -221,7 +272,7 @@ class WindowManagerMixin:
         token 进程级唯一（gb + pid16进制 + 随机hex），跨进程不会串；
         但同进程逐窗识别时旧 token 行会残留在共享聊天区，故归属判定
         优先整串命中本次 token，退化取最下方（最新）的 marker 行。
-        聊天行格式"玩家名：消息"，取 token 所在行分隔符前的文本为归属名。
+        聊天行可能带阵营/称号前缀，取 token 前最后一个分隔段为归属名。
 
         :return: 玩家名；token 未上屏/超时返回空字符串
         """
@@ -246,29 +297,39 @@ class WindowManagerMixin:
             # 多开同图时聊天广播共享：此前窗口发过的 marker 旧行会残留在聊天区，
             # 只查 marker 前缀取首个命中会错领归属——优先整串匹配本次 token，
             # OCR 丢/错读尾字符时退化为取最下方（最新）的 marker 行
-            owner = None  # None=无 marker 行；""=有 marker 行但无名字分隔符
-            for line in lines:
+            exact_matches = []
+            fallback_matches = []
+            for i, line in enumerate(lines):
                 text = line.get("text", "").strip()
-                if marker not in text:
+                compact = _compact_chat_text(text)
+                if marker not in compact:
                     continue
-                # 聊天行格式"〔盟友〕玩家名：消息"，取 ： 左边的发送者段
-                sender = next((text.split(sep, 1)[0].strip() for sep in ("：", ":") if sep in text), "")
-                if not sender:
-                    # OCR 漏识别"："（如"善木木Vgbxx"连读）：取 marker 前的文本段兜底
-                    compact = text.replace(" ", "")
-                    pos = compact.find(marker)
-                    if pos > 0:
-                        sender = compact[:pos].strip("：: ")
-                if token in text:
+                # 称号/阵营前缀格式多变，从 marker 往前反向取最后一个分隔段作为玩家名；
+                # token 与玩家名被 OCR 拆两行时回看上一行
+                sender = _extract_marker_owner_from_line(text, marker)
+                if not sender and i > 0:
+                    sender = _extract_sender_from_prefix(lines[i - 1].get("text", ""))
+                item = (sender, text)
+                if token in compact:
+                    exact_matches.append(item)
+                else:
+                    fallback_matches.append(item)
+            for sender, text in exact_matches:
+                if sender:
                     logger.debug(f"窗口 {hwnd} token 整串命中，归属行: {text}")
                     return sender
-                owner = sender
-            if owner is not None:
-                logger.debug(f"窗口 {hwnd} 取最新 marker 行判定归属: {owner}")
-                return owner
-            # 诊断：打出聊天区实际 OCR 内容，便于排查 token 未上屏原因
+                logger.debug(f"窗口 {hwnd} token 整串命中但归属名解析失败: {text}")
+            for sender, text in reversed(fallback_matches):
+                if sender:
+                    logger.debug(f"窗口 {hwnd} 取最新 marker 行判定归属: {sender}，归属行: {text}")
+                    return sender
+                logger.debug(f"窗口 {hwnd} marker 行归属名解析失败: {text}")
+            # 诊断：打出聊天区实际 OCR 内容，便于排查 token 未上屏/归属解析失败原因
             seen = [line.get("text", "").strip() for line in lines if line.get("text", "").strip()]
-            logger.debug(f"窗口 {hwnd} 第 {attempt}/{retries} 次 token 未上屏，聊天区 OCR: {seen}")
+            if exact_matches or fallback_matches:
+                logger.debug(f"窗口 {hwnd} 第 {attempt}/{retries} 次 token 已上屏但归属名解析失败，聊天区 OCR: {seen}")
+            else:
+                logger.debug(f"窗口 {hwnd} 第 {attempt}/{retries} 次 token 未上屏，聊天区 OCR: {seen}")
         return ""
 
     def find_game_window(self, capture: bool = True) -> int:
