@@ -5,9 +5,11 @@
 - U-07: quit_game 检测结算页面，出现时按回车，未出现时不按回车
 """
 
+import os
 import sys
 import unittest
 from contextlib import ExitStack, contextmanager
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -235,6 +237,18 @@ class TestClaimWar3Window(unittest.TestCase):
             )
             self.assertEqual(war3._kk_pid, 4567)
 
+    def test_identify_channel_label_not_written_to_registry(self):
+        """频道标签（如“盟友”）不是玩家名，禁止写入 kk_owner 污染注册表。"""
+        war3 = self._make_war3()
+        war3._identify_owner_by_chat = MagicMock(return_value="盟友")
+        with self._patched(kk_pid=0) as (reg, m_wpid, m_ppid, m_claim):
+            m_wpid.return_value = 9000
+            m_ppid.return_value = 4567
+            war3.claim_war3_window("善木木")
+            identify = m_claim.call_args.kwargs["identify"]
+            self.assertFalse(identify(700))
+            self.assertNotIn(unittest.mock.call(4567, "盟友"), reg.set_kk_owner.call_args_list)
+
     def test_claim_timeout_raises_claim_error(self):
         """认领超时抛 ClaimError。"""
         from GameBot.utils import ClaimError
@@ -266,3 +280,70 @@ class TestClaimWar3Window(unittest.TestCase):
         self.assertEqual(war3._claimed_hwnd, 0)
         self.assertEqual(war3.claimed_owner, "")
         reg.release_window.assert_called_once_with("war3", 700)
+
+
+class TestMarkerOwnerParsing(unittest.TestCase):
+    """聊天 token 行归属名反向解析测试。"""
+
+    def setUp(self):
+        self._orig = _mock_dm_modules()
+
+    def tearDown(self):
+        _restore_dm_modules(self._orig)
+
+    def test_extract_owner_backwards_strips_variable_prefixes(self):
+        """应从 marker 往前反向取玩家名，而不是取第一个冒号前的称号/频道。"""
+        from GameBot.runner.business.war3.window_manager import _extract_marker_owner_from_line
+
+        cases = {
+            "〔盟友〕平安喜乐：gb2dec9f31": "平安喜乐",
+            "盟友：平安喜乐：gb2dec9f31": "平安喜乐",
+            "[盟友]: 平安喜乐: gb2dec9f31": "平安喜乐",
+            "【赛季战神】平安喜乐：gb2dec9f31": "平安喜乐",
+            "平安喜乐：gb2dec9f31": "平安喜乐",
+            "平安喜乐 gb2dec9f31": "平安喜乐",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(_extract_marker_owner_from_line(text, "gb2dec"), expected)
+
+    def test_extract_owner_rejects_channel_label(self):
+        """纯频道标签不能作为玩家归属名，避免污染 kk_owner 注册表。"""
+        from GameBot.runner.business.war3.window_manager import _extract_marker_owner_from_line
+
+        for text in ("盟友：gb2dec9f31", "[盟友]: gb2dec9f31", "〔盟友〕gb2dec9f31"):
+            with self.subTest(text=text):
+                self.assertEqual(_extract_marker_owner_from_line(text, "gb2dec"), "")
+
+    def test_identify_owner_reads_split_sender_line(self):
+        """玩家名与 token 被 OCR 拆成两行时，应回看上一行解析玩家名。"""
+        war3 = _make_war3()
+        war3_cfg = getattr(war3, "war3_cfg")
+        war3_cfg["multi_instance"] = {
+            "chat_area_coords": [0, 0, 100, 100],
+            "send_retries": 1,
+            "verify_wait": 0,
+        }
+        setattr(war3, "set_client_size", MagicMock())
+        setattr(war3, "send_msg", MagicMock())
+        setattr(war3, "interruptible_wait", MagicMock())
+
+        @contextmanager
+        def bind_cm(*_args, **_kwargs):
+            yield
+
+        dm = cast(MagicMock, war3.dm)
+        dm.bind_window.side_effect = bind_cm
+        marker = f"gb{os.getpid():x}"
+        setattr(
+            war3,
+            "ocr_lines",
+            MagicMock(
+                return_value=[
+                    {"text": "盟友：平安喜乐："},
+                    {"text": f"{marker}abcd"},
+                ]
+            ),
+        )
+
+        self.assertEqual(war3._identify_owner_by_chat(700), "平安喜乐")
