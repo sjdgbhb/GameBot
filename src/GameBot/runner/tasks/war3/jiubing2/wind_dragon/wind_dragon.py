@@ -23,6 +23,7 @@ from GameBot.config import config, get_task_view, resolve_bind_cfg
 from GameBot.runner.business.war3 import War3Business
 from GameBot.runner.business.war3.jiubing2 import CombatHelper, GameUI, ItemTable, get_inventory_hotkeys
 from GameBot.runner.driver import create_dm_client
+from GameBot.runner.driver.client_coords import logical_client_size
 from GameBot.runner.ui import run_with_float_window
 from GameBot.utils import StopTaskError, logger, setup_global_exception_hook, setup_log_file
 
@@ -387,8 +388,13 @@ class WindDragonTask:
         子类（圣骑）裂隙重现时结束本轮，回外层重新走位开 boss。
         """
         self.war3.set_client_size(hwnd)
-        x1, y1, x2, y2 = self.dm.get_client_rect(hwnd)
-        self.client_center = [(x2 - x1) // 2, (y2 - y1) // 2]
+        logical_size = logical_client_size(hwnd)
+        if logical_size:
+            # 归一化模式下业务坐标仍按逻辑客户区解释，不能用物理客户区二次推导中心点
+            self.client_center = [logical_size[0] // 2, logical_size[1] // 2]
+        else:
+            x1, y1, x2, y2 = self.dm.get_client_rect(hwnd)
+            self.client_center = [(x2 - x1) // 2, (y2 - y1) // 2]
         self._last_cast = time.monotonic()
 
         # 喂宠物计时从进挂机循环起算，首次喂食在 feeding_interval 后触发

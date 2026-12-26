@@ -43,6 +43,16 @@ bind_mode = "foreground"
 
 hero_head_show_coords = [538,874,666,964] # 下方英雄头像（非左上角）显示区域（客户区坐标）
 
+# 客户区尺寸对齐策略。Windows 版本/DPI/主题会改变标题栏与边框厚度，同一个
+# 1920x1080 外框在不同机器上不一定得到相同客户区；先按实测误差闭环 resize，
+# 仍失败时用坐标归一化兜底，避免业务坐标整体偏移。
+[this.client_resize]
+policy = "resize_then_scale" # resize_then_scale=失败后坐标归一化兜底；resize_only=仅告警（旧行为）
+max_attempts = 4             # Win32 闭环 resize 最大次数
+settle_delay = 0.08          # 每次 Win32 resize 后等待窗口稳定（秒）
+dm_settle_delay = 0.08       # 大漠 SetClientSize 后等待窗口稳定（秒）
+max_scale_error_pct = 5.0    # 坐标归一化允许的最大尺寸偏差（百分比）；窗口最大化等严重异常不兜底
+
 # 等待 war3 窗口出现超时（wait_for_game_window）
 [this.wait_for_game_window]
 timeout = 60

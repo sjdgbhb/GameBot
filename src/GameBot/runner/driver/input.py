@@ -2,6 +2,8 @@
 
 import time
 
+from GameBot.runner.driver.client_coords import scale_point_to_physical
+
 
 class InputMixin:
     """键鼠输入相关操作：按键、点击、移动、字符串发送。
@@ -24,6 +26,10 @@ class InputMixin:
         self._com_call("KeyUpChar", char)
 
     def move_to(self, x: int, y: int):
+        # 绑定窗口被注册为逻辑坐标归一化时，在注入边界换算到真实客户区；
+        # 未注册窗口（如 KK）保持原坐标不变
+        hwnd = int(getattr(self, "_current_bind_hwnd", 0) or 0)
+        x, y = scale_point_to_physical(hwnd, x, y)
         self._com_call("MoveTo", x, y)
 
     def left_click(self):
