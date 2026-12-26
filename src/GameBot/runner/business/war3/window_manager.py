@@ -19,6 +19,12 @@ from GameBot.runner.business.claim import (
     self_kk_pid,
 )
 from GameBot.runner.driver.claim_registry import parent_pid, window_pid
+from GameBot.runner.driver.client_coords import register_client_coords, unregister_client_coords
+from GameBot.runner.driver.window_geometry import (
+    format_window_geometry,
+    get_window_geometry,
+    resize_client_closed_loop,
+)
 from GameBot.utils import WindowLostError, logger
 
 _user32 = ctypes.windll.user32
@@ -86,32 +92,96 @@ class WindowManagerMixin:
     """
 
     def set_client_size(self, hwnd, width: Optional[int] = None, height: Optional[int] = None):
+        """把 war3 客户区尽量调整到配置基准；失败时注册坐标归一化兜底。
+
+        大漠 SetClientSize 先执行一次（保留原行为）；未命中时不再做固定的
+        ``target-1 → target`` 机械重试，而是按 Win32 实测外框/客户区误差闭环
+        修正外框。仍无法精确命中时，默认注册逻辑坐标归一化，输入与 WGC 在
+        驱动边界自动换算，避免业务坐标整体偏移。
+        """
         width = self.war3_cfg.get("client_size", [1902, 1033])[0] if width is None else width
         height = self.war3_cfg.get("client_size", [1902, 1033])[1] if height is None else height
+        resize_cfg = self.war3_cfg.get("client_resize", {}) or {}
         # 已对齐则跳过：dx2 绑定状态下真实 resize 会重建交换链导致闪屏，尺寸正确时避免无谓触发
         if self._verify_client_size(hwnd, width, height):
+            unregister_client_coords(hwnd)
             return
-        self.dm.set_client_size(hwnd, width, height)
-        # 验证实际客户区尺寸是否与配置一致，不一致则重试一次
-        actual = self._verify_client_size(hwnd, width, height)
-        if not actual:
-            logger.warning("客户区尺寸验证失败，重试一次")
-            self.dm.set_client_size(hwnd, width - 1, height - 1)
-            time.sleep(0.1)
+
+        self._log_window_geometry(hwnd, "resize 前")
+        try:
             self.dm.set_client_size(hwnd, width, height)
-            actual = self._verify_client_size(hwnd, width, height)
-            if not actual:
-                logger.error(
-                    f"客户区尺寸无法对齐到 {width}x{height}（实际 {self._actual_client_size}），坐标可能偏移\n"
-                    f"请在 KK 平台 → 设置 → 图像设置 中，将 war3 分辨率和窗口尺寸均设为 1920x1080，然后重启 war3"
+        except Exception as e:
+            logger.warning(f"大漠 SetClientSize 调用失败，改用 Win32 闭环调整: {e}")
+        time.sleep(float(resize_cfg.get("dm_settle_delay", 0.08)))
+        if self._verify_client_size(hwnd, width, height):
+            unregister_client_coords(hwnd)
+            return
+
+        logger.warning("大漠 SetClientSize 未对齐客户区，改用 Win32 闭环调整")
+        success, final_geo, attempts = resize_client_closed_loop(
+            hwnd,
+            width,
+            height,
+            max_attempts=int(resize_cfg.get("max_attempts", 4)),
+            settle_delay=float(resize_cfg.get("settle_delay", 0.08)),
+        )
+        for item in attempts:
+            logger.info(f"客户区闭环 resize 记录: {item}")
+        self._log_window_geometry(hwnd, "resize 后")
+
+        if success:
+            unregister_client_coords(hwnd)
+            logger.info(f"客户区尺寸验证通过: {width}x{height}")
+            return
+
+        actual_size = final_geo.get("client_size") if final_geo else self._measure_client_size(hwnd)
+        actual_text = (
+            f"{actual_size[0]}x{actual_size[1]}" if actual_size else getattr(self, "_actual_client_size", "未知")
+        )
+        policy = resize_cfg.get("policy", "resize_then_scale")
+        if policy == "resize_then_scale" and actual_size:
+            scale_error_pct = (
+                max(
+                    abs(actual_size[0] - width) / width,
+                    abs(actual_size[1] - height) / height,
                 )
+                * 100
+            )
+            max_scale_error_pct = float(resize_cfg.get("max_scale_error_pct", 5.0))
+            if scale_error_pct <= max_scale_error_pct:
+                if register_client_coords(hwnd, (width, height), actual_size):
+                    logger.warning(
+                        f"客户区尺寸无法精确对齐到 {width}x{height}（实际 {actual_text}），"
+                        "已启用逻辑坐标归一化，任务继续运行"
+                    )
+                    return
+            else:
+                logger.error(
+                    f"客户区尺寸偏差 {scale_error_pct:.1f}% 超过归一化上限 {max_scale_error_pct:.1f}%，"
+                    "不启用坐标缩放兜底"
+                )
+
+        logger.error(
+            f"客户区尺寸无法对齐到 {width}x{height}（实际 {actual_text}），坐标可能偏移\n"
+            "请确认 war3 未处于最大化/最小化状态，KK 图像设置为 1920x1080；"
+            "窗口几何诊断与闭环 resize 记录见上方日志"
+        )
+
+    def _measure_client_size(self, hwnd: int):
+        """读取客户区尺寸，失败返回 None。"""
+        try:
+            x1, y1, x2, y2 = self.dm.get_client_rect(hwnd)
+            return x2 - x1, y2 - y1
+        except Exception:
+            return None
 
     def _verify_client_size(self, hwnd: int, expect_w: int, expect_h: int) -> bool:
         """验证窗口实际客户区尺寸是否与期望值一致。"""
         try:
-            x1, y1, x2, y2 = self.dm.get_client_rect(hwnd)
-            actual_w = x2 - x1
-            actual_h = y2 - y1
+            actual = self._measure_client_size(hwnd)
+            if actual is None:
+                raise RuntimeError("GetClientRect 无结果")
+            actual_w, actual_h = actual
             self._actual_client_size = f"{actual_w}x{actual_h}"
             if actual_w == expect_w and actual_h == expect_h:
                 logger.info(f"客户区尺寸验证通过: {actual_w}x{actual_h}")
@@ -121,6 +191,13 @@ class WindowManagerMixin:
         except Exception as e:
             logger.warning(f"客户区尺寸验证异常: {e}")
             return False
+
+    def _log_window_geometry(self, hwnd: int, label: str) -> None:
+        """输出窗口几何诊断（外框/客户区/样式/DPI），异常只记 debug。"""
+        try:
+            logger.info(f"窗口几何（{label}）: {format_window_geometry(get_window_geometry(hwnd))}")
+        except Exception as e:
+            logger.debug(f"窗口几何读取失败（{label}）: hwnd={hwnd}, {e}")
 
     def refresh_war3_window(self, hwnd: int, width: Optional[int] = None, height: Optional[int] = None):
         """利用大漠刷新窗口（替代手动最大化/还原）"""
@@ -259,6 +336,7 @@ class WindowManagerMixin:
         self._claimed_hwnd = 0
         self.claimed_owner = ""
         if hwnd:
+            unregister_client_coords(hwnd)
             try:
                 from GameBot.runner.business.claim import get_registry
 

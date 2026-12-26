@@ -112,8 +112,8 @@ class VisualMixin:
             return False
         click_x = x + offset_x
         click_y = y + offset_y
-        self._com_call("MoveTo", click_x, click_y)
-        self._com_call("LeftClick")
+        self.move_to(click_x, click_y)
+        self.left_click()
         logger.info(f"点击图片: {pic_name} 坐标({click_x},{click_y})")
         return True
 
